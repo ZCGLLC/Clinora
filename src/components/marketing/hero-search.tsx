@@ -53,42 +53,41 @@ export function HeroSearch() {
         ))}
       </div>
 
-      <form
-        onSubmit={onSearch}
-        className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr_1fr_auto]"
-      >
-        <Input
-          aria-label="Location"
-          placeholder="Location"
-          value={location}
-          onChange={(e) => setLocation(e.target.value)}
-        />
-        <Select
-          aria-label="Specialty"
-          value={specialty}
-          onChange={(e) => setSpecialty(e.target.value)}
-        >
-          <option>Dentistry</option>
-          <option>Dermatology</option>
-          <option>Aesthetic Medicine</option>
-        </Select>
-        <Select
-          aria-label="Service type"
-          value={service}
-          onChange={(e) => setService(e.target.value)}
-        >
-          <option>Any</option>
-          <option>Chair rental</option>
-          <option>Visiting assignment</option>
-          <option>Coverage</option>
-        </Select>
-        <Input
-          aria-label="Date"
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-        />
-        <Button type="submit" size="lg" className="w-full md:w-auto">
+      <form onSubmit={onSearch} className="grid gap-2">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <Input
+            aria-label="Location"
+            placeholder="Location"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+          />
+          <Select
+            aria-label="Specialty"
+            value={specialty}
+            onChange={(e) => setSpecialty(e.target.value)}
+          >
+            <option>Dentistry</option>
+            <option>Dermatology</option>
+            <option>Aesthetic Medicine</option>
+          </Select>
+          <Select
+            aria-label="Service type"
+            value={service}
+            onChange={(e) => setService(e.target.value)}
+          >
+            <option>Any</option>
+            <option>Chair rental</option>
+            <option>Visiting assignment</option>
+            <option>Coverage</option>
+          </Select>
+          <Input
+            aria-label="Date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
+        </div>
+        <Button type="submit" size="lg" className="w-full">
           <Search className="h-4 w-4" />
           Search
         </Button>
