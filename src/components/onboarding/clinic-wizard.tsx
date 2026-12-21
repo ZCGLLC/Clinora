@@ -43,8 +43,7 @@ export function ClinicWizard() {
     hourlyPrice: "4000",
     halfDayPrice: "16000",
     fullDayPrice: "28000",
-    photoUrl:
-      "https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=1600&q=80",
+    photoUrl: "/images/dental1.jpg",
     cancellationPolicy:
       "Cancel at least 24 hours before the booking start time.",
   });

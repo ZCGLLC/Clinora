@@ -55,7 +55,7 @@ export function HeroSearch() {
 
       <form
         onSubmit={onSearch}
-        className="grid gap-2 md:grid-cols-[1.1fr_1fr_1fr_1fr_auto]"
+        className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr_1fr_auto]"
       >
         <Input
           aria-label="Location"

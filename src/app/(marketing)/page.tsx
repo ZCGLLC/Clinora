@@ -37,7 +37,7 @@ export default async function HomePage() {
       <section className="relative overflow-hidden">
         <div className="absolute inset-0">
           <Image
-            src="https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=2400&q=80"
+            src="/images/dental1.jpg"
             alt="Contemporary dental clinic treatment room"
             fill
             priority

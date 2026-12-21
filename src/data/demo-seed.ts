@@ -29,37 +29,23 @@ export const DEMO_PASSWORD = "Demo@12345";
 export const DEMO_PASSWORD_HASH =
   "$2b$10$2Oue82OJZPCYyJRaZ9O0nuZuKUkRLnS/c9oBLsh7ei.T2Cb.wk2FO";
 
+/** Local licensed stock copies under /public/images for reliable demo rendering. */
 const unsplash = {
-  dental1:
-    "https://images.unsplash.com/photo-1629909613654-28e377c37b09?auto=format&fit=crop&w=1600&q=80",
-  dental2:
-    "https://images.unsplash.com/photo-1606811841689-23dfddce3e95?auto=format&fit=crop&w=1600&q=80",
-  dental3:
-    "https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&w=1600&q=80",
-  dental4:
-    "https://images.unsplash.com/photo-1598256989800-fe5f95da9787?auto=format&fit=crop&w=1600&q=80",
-  dental5:
-    "https://images.unsplash.com/photo-1609840114035-3c981b782dfe?auto=format&fit=crop&w=1600&q=80",
-  derma1:
-    "https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=1600&q=80",
-  derma2:
-    "https://images.unsplash.com/photo-1512290923902-8a9f81dc236c?auto=format&fit=crop&w=1600&q=80",
-  derma3:
-    "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=1600&q=80",
-  clinic1:
-    "https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=1600&q=80",
-  clinic2:
-    "https://images.unsplash.com/photo-1631217868264-e5b90bb7e133?auto=format&fit=crop&w=1600&q=80",
-  portrait1:
-    "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=800&q=80",
-  portrait2:
-    "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=800&q=80",
-  portrait3:
-    "https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=800&q=80",
-  portrait4:
-    "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=800&q=80",
-  portrait5:
-    "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=800&q=80",
+  dental1: "/images/dental1.jpg",
+  dental2: "/images/dental2.jpg",
+  dental3: "/images/dental3.jpg",
+  dental4: "/images/dental4.jpg",
+  dental5: "/images/dental5.jpg",
+  derma1: "/images/derma1.jpg",
+  derma2: "/images/derma2.jpg",
+  derma3: "/images/derma3.jpg",
+  clinic1: "/images/clinic1.jpg",
+  clinic2: "/images/clinic2.jpg",
+  portrait1: "/images/portrait1.jpg",
+  portrait2: "/images/portrait2.jpg",
+  portrait3: "/images/portrait3.jpg",
+  portrait4: "/images/portrait4.jpg",
+  portrait5: "/images/portrait5.jpg",
 };
 
 const areas = [
