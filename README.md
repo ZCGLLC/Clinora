@@ -35,11 +35,15 @@ In the same terminal, press `Ctrl + C`.
 
 ## Demonstration accounts
 
-| Role | Email | Password |
-|------|-------|----------|
-| Administrator | `admin@clinora.demo` | `Demo@12345` |
-| Practitioner | `sara.ahmed@clinora.demo` | `Demo@12345` |
-| Clinic owner | `owner@dental7.demo` | `Demo@12345` |
+Set `CLINORA_DEMO_PASSWORD` in `.env.local` (see `.env.example`), then sign in as:
+
+| Role | Email |
+|------|-------|
+| Administrator | `admin@clinora.demo` |
+| Practitioner | `sara.ahmed@clinora.demo` |
+| Clinic owner | `owner@dental7.demo` |
+
+Use the same password you configured in `CLINORA_DEMO_PASSWORD` for each account.
 
 All demonstration data is fictional and clearly labeled. Demonstration mode never accesses production data.
 

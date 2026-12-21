@@ -12,7 +12,8 @@ export default function ForgotPasswordPage() {
         <CardHeader>
           <CardTitle>Reset your password</CardTitle>
           <CardDescription>
-            In demonstration mode, a reset link is shown on screen instead of email delivery.
+            When email delivery is configured, reset instructions are sent only to the account inbox.
+            Demonstration mode does not email reset links.
           </CardDescription>
         </CardHeader>
         <CardContent>

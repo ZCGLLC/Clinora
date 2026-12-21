@@ -3,9 +3,9 @@ import { cookies } from "next/headers";
 import { sealData, unsealData } from "iron-session";
 import {
   appUrl,
+  getSessionPassword,
   isDemoMode,
   sessionCookieName,
-  sessionPassword,
 } from "@/lib/config";
 import type { ActiveDashboard, UserAccount, UserRole } from "@/types";
 
@@ -23,7 +23,7 @@ export async function getSession(): Promise<SessionPayload | null> {
   if (!value) return null;
   try {
     const data = await unsealData<SessionPayload>(value, {
-      password: sessionPassword,
+      password: getSessionPassword(),
     });
     if (!data?.userId) return null;
     return data;
@@ -40,7 +40,7 @@ export async function setSession(user: UserAccount): Promise<void> {
     activeDashboard: user.activeDashboard,
     fullName: user.fullName,
   };
-  const sealed = await sealData(payload, { password: sessionPassword });
+  const sealed = await sealData(payload, { password: getSessionPassword() });
   const cookieStore = await cookies();
   cookieStore.set(sessionCookieName, sealed, {
     httpOnly: true,

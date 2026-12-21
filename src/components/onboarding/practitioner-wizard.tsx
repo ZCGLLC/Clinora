@@ -97,17 +97,14 @@ export function PractitionerWizard() {
         graduationYear: form.graduationYear ? Number(form.graduationYear) : undefined,
         yearsExperience: Number(form.yearsExperience) || 0,
         bio: form.bio || "Independent healthcare professional on Clinora.",
-        procedures: form.selectedProcedures.map((name, index) => ({
-          id: `proc-${index}`,
+        procedures: form.selectedProcedures.map((name) => ({
           name,
           specialty: form.primarySpecialty as "Dentistry" | "Dermatology" | "Aesthetic Medicine",
           yearsExperience: Number(form.yearsExperience) || 0,
-          source: "self_reported" as const,
         })),
         employmentHistory: form.employer
           ? [
               {
-                id: "emp-1",
                 organization: form.employer,
                 position: form.position,
                 startDate: "2020-01-01",

@@ -5,7 +5,8 @@ import { getSession } from "@/lib/auth/session";
 import { updateDemoStore, getDemoStore } from "@/lib/demo/store";
 import { slugify } from "@/lib/utils";
 import type {
-  PractitionerProfile,
+  EmploymentRecord,
+  PractitionerProcedure,
   Specialty,
   VerificationStatus,
   WeeklyAvailability,
@@ -23,8 +24,48 @@ const emptyAvailability: WeeklyAvailability = {
   sunday: [],
 };
 
+type PractitionerOnboardingInput = {
+  legalName?: string;
+  displayName?: string;
+  phone?: string;
+  city?: string;
+  preferredLocations?: string[];
+  profession?: string;
+  primarySpecialty?: Specialty;
+  subspecialties?: string[];
+  pmdcNumber?: string;
+  registrationExpiry?: string;
+  education?: string;
+  institution?: string;
+  graduationYear?: number;
+  yearsExperience?: number;
+  bio?: string;
+  procedures?: Array<{
+    name: string;
+    specialty: Specialty;
+    yearsExperience: number;
+    notes?: string;
+  }>;
+  employmentHistory?: Array<{
+    organization: string;
+    position: string;
+    startDate: string;
+    endDate?: string;
+    responsibilities: string;
+    proceduresPerformed: string[];
+    references?: string;
+  }>;
+  travelRadiusKm?: number;
+  hourlyRateExpectation?: number;
+  willingToRentSpace?: boolean;
+  willingToAcceptVisiting?: boolean;
+  publicConsent?: boolean;
+  availability?: WeeklyAvailability;
+  submit?: boolean;
+};
+
 export async function savePractitionerOnboarding(
-  payload: Partial<PractitionerProfile> & { submit?: boolean },
+  payload: PractitionerOnboardingInput,
 ): Promise<OnboardingResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in." };
@@ -64,16 +105,106 @@ export async function savePractitionerOnboarding(
         isDemo: true,
       };
       store.practitioners.push(profile);
-      if (!session.roles.includes("practitioner")) {
-        const user = store.users.find((u) => u.id === session.userId);
-        if (user && !user.roles.includes("practitioner")) {
-          user.roles.push("practitioner");
-        }
+      const user = store.users.find((u) => u.id === session.userId);
+      if (user && !user.roles.includes("practitioner")) {
+        user.roles.push("practitioner");
       }
     }
 
-    Object.assign(profile, payload, { updatedAt: now });
-    delete (profile as { submit?: boolean }).submit;
+    // Whitelist only editable profile fields. Never accept id, userId,
+    // verificationStatus, credentials, or forged verified procedure sources.
+    if (payload.legalName !== undefined) profile.legalName = payload.legalName;
+    if (payload.displayName !== undefined) profile.displayName = payload.displayName;
+    if (payload.phone !== undefined) profile.phone = payload.phone;
+    if (payload.city !== undefined) profile.city = payload.city;
+    if (payload.preferredLocations !== undefined) {
+      profile.preferredLocations = payload.preferredLocations;
+    }
+    if (payload.profession !== undefined) profile.profession = payload.profession;
+    if (payload.primarySpecialty !== undefined) {
+      profile.primarySpecialty = payload.primarySpecialty;
+    }
+    if (payload.subspecialties !== undefined) {
+      profile.subspecialties = payload.subspecialties;
+    }
+    if (payload.pmdcNumber !== undefined) profile.pmdcNumber = payload.pmdcNumber;
+    if (payload.registrationExpiry !== undefined) {
+      profile.registrationExpiry = payload.registrationExpiry;
+    }
+    if (payload.education !== undefined) profile.education = payload.education;
+    if (payload.institution !== undefined) profile.institution = payload.institution;
+    if (payload.graduationYear !== undefined) {
+      profile.graduationYear = payload.graduationYear;
+    }
+    if (payload.yearsExperience !== undefined) {
+      profile.yearsExperience = payload.yearsExperience;
+    }
+    if (payload.bio !== undefined) profile.bio = payload.bio;
+    if (payload.travelRadiusKm !== undefined) {
+      profile.travelRadiusKm = payload.travelRadiusKm;
+    }
+    if (payload.hourlyRateExpectation !== undefined) {
+      profile.hourlyRateExpectation = payload.hourlyRateExpectation;
+    }
+    if (payload.willingToRentSpace !== undefined) {
+      profile.willingToRentSpace = payload.willingToRentSpace;
+    }
+    if (payload.willingToAcceptVisiting !== undefined) {
+      profile.willingToAcceptVisiting = payload.willingToAcceptVisiting;
+    }
+    if (payload.publicConsent !== undefined) {
+      profile.publicConsent = Boolean(payload.publicConsent);
+    }
+    if (payload.availability !== undefined) {
+      profile.availability = payload.availability;
+    }
+    if (payload.procedures !== undefined) {
+      profile.procedures = payload.procedures.map(
+        (proc, index): PractitionerProcedure => ({
+          id: `proc-${index}`,
+          name: proc.name,
+          specialty: proc.specialty,
+          yearsExperience: proc.yearsExperience,
+          source: "self_reported",
+          notes: proc.notes,
+        }),
+      );
+    }
+    if (payload.employmentHistory !== undefined) {
+      profile.employmentHistory = payload.employmentHistory.map(
+        (job, index): EmploymentRecord => ({
+          id: `emp-${index}`,
+          organization: job.organization,
+          position: job.position,
+          startDate: job.startDate,
+          endDate: job.endDate,
+          responsibilities: job.responsibilities,
+          proceduresPerformed: job.proceduresPerformed,
+          references: job.references,
+        }),
+      );
+    }
+
+    profile.email = session.email;
+    profile.userId = session.userId;
+    profile.updatedAt = now;
+
+    // Users cannot self-assign verified / rejected / suspended statuses.
+    if (
+      profile.verificationStatus === "verified" ||
+      profile.verificationStatus === "rejected" ||
+      profile.verificationStatus === "suspended" ||
+      profile.verificationStatus === "expired"
+    ) {
+      // Leave admin-set terminal statuses alone unless submitting again from draft paths.
+    } else if (!payload.submit) {
+      if (
+        profile.verificationStatus !== "pending_review" &&
+        profile.verificationStatus !== "additional_info_required"
+      ) {
+        profile.verificationStatus = "draft";
+      }
+    }
 
     profile.profileCompletion = Math.min(
       100,
@@ -205,7 +336,12 @@ export async function saveClinicOnboarding(input: {
       if (input.contactEmail !== undefined) clinic.contactEmail = input.contactEmail;
       if (input.amenities) clinic.amenities = input.amenities;
       if (input.cancellationPolicy) clinic.cancellationPolicy = input.cancellationPolicy;
+      clinic.ownerUserId = session.userId;
       clinic.updatedAt = now;
+      // Never allow clients to publish or self-verify.
+      if (clinic.verificationStatus === "draft" || clinic.verificationStatus === "additional_info_required") {
+        clinic.published = false;
+      }
     }
 
     if (input.photoUrl) {
@@ -244,6 +380,7 @@ export async function saveClinicOnboarding(input: {
 
     if (input.submit) {
       clinic.verificationStatus = "pending_review";
+      clinic.published = false;
       store.notifications.push({
         id: `notif-${crypto.randomUUID()}`,
         userId: "user-admin",
@@ -274,17 +411,22 @@ export async function addCredentialDocument(input: {
   if (input.entityType === "practitioner") {
     const profile = store.practitioners.find((p) => p.userId === session.userId);
     if (!profile) return { success: false, error: "Create your practitioner profile first." };
+    const safeName = input.fileName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
     await updateDemoStore((s) => {
       const p = s.practitioners.find((x) => x.id === profile.id);
       if (!p) return;
       p.credentials.push({
         id: `cred-${crypto.randomUUID()}`,
         type: input.type,
-        fileName: input.fileName,
-        storagePath: `demo/credentials/${profile.id}/${input.fileName}`,
+        fileName: safeName,
+        storagePath: `demo/credentials/${profile.id}/${safeName}`,
         uploadedAt: now,
         status: "pending_review" as VerificationStatus,
       });
+      if (p.verificationStatus === "verified") {
+        // Uploading new evidence does not keep an unverified self-upgrade path;
+        // verified status can only be set by admin review actions.
+      }
       p.updatedAt = now;
     });
   }

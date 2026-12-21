@@ -1,3 +1,6 @@
+import { randomBytes } from "crypto";
+import bcrypt from "bcryptjs";
+import { getDemoAccountPassword } from "@/lib/config";
 import type {
   Booking,
   Clinic,
@@ -24,10 +27,15 @@ const defaultAvailability: WeeklyAvailability = {
   sunday: [],
 };
 
-/** Password for all demo accounts: Demo@12345 */
-export const DEMO_PASSWORD = "Demo@12345";
-export const DEMO_PASSWORD_HASH =
-  "$2b$10$2Oue82OJZPCYyJRaZ9O0nuZuKUkRLnS/c9oBLsh7ei.T2Cb.wk2FO";
+/** Hash for seeded demo accounts. Uses CLINORA_DEMO_PASSWORD when set. */
+function demoAccountPasswordHash(): string {
+  const configured = getDemoAccountPassword();
+  if (configured) {
+    return bcrypt.hashSync(configured, 10);
+  }
+  // Unusable random hash so marketplace seed data exists without a known login password.
+  return bcrypt.hashSync(randomBytes(32).toString("hex"), 10);
+}
 
 /** Local licensed stock copies under /public/images for reliable demo rendering. */
 const unsplash = {
@@ -90,11 +98,12 @@ function isoDaysFromNow(days: number, hour = 10): string {
 
 function makeUsers(): UserAccount[] {
   const now = new Date().toISOString();
+  const passwordHash = demoAccountPasswordHash();
   const users: UserAccount[] = [
     {
       id: "user-admin",
       email: "admin@clinora.demo",
-      passwordHash: DEMO_PASSWORD_HASH,
+      passwordHash,
       fullName: "Clinora Admin",
       phone: "+92 300 0000001",
       emailVerified: true,
@@ -107,7 +116,7 @@ function makeUsers(): UserAccount[] {
     {
       id: "user-prac-1",
       email: "sara.ahmed@clinora.demo",
-      passwordHash: DEMO_PASSWORD_HASH,
+      passwordHash,
       fullName: "Dr. Sara Ahmed",
       phone: "+92 300 1111101",
       emailVerified: true,
@@ -121,7 +130,7 @@ function makeUsers(): UserAccount[] {
     {
       id: "user-clinic-1",
       email: "owner@dental7.demo",
-      passwordHash: DEMO_PASSWORD_HASH,
+      passwordHash,
       fullName: "Hassan Malik",
       phone: "+92 300 2222201",
       emailVerified: true,
@@ -137,7 +146,7 @@ function makeUsers(): UserAccount[] {
     users.push({
       id: `user-prac-${i}`,
       email: `practitioner${i}@clinora.demo`,
-      passwordHash: DEMO_PASSWORD_HASH,
+      passwordHash,
       fullName: practitionerNames[i - 1],
       phone: `+92 300 1111${String(i).padStart(3, "0")}`,
       emailVerified: true,
@@ -157,7 +166,7 @@ function makeUsers(): UserAccount[] {
     users.push({
       id: `user-clinic-${i}`,
       email: `clinic${i}@clinora.demo`,
-      passwordHash: DEMO_PASSWORD_HASH,
+      passwordHash,
       fullName: clinicOwnerNames[i - 1],
       phone: `+92 300 2222${String(i).padStart(3, "0")}`,
       emailVerified: true,

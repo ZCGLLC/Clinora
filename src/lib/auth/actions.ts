@@ -212,20 +212,19 @@ export async function requestPasswordResetAction(
     };
   }
 
-  const token = crypto.randomUUID();
-  const expiresAt = new Date(Date.now() + 1000 * 60 * 60).toISOString();
-
+  // Always respond generically. Never return a reset token to the caller.
+  // Demonstration mode does not send email; use a configured demo password or register a new account.
   await updateDemoStore((store) => {
+    // Clear any prior tokens for this email without issuing a usable client-facing link.
     store.passwordResetTokens = store.passwordResetTokens.filter(
       (t) => t.email !== email,
     );
-    store.passwordResetTokens.push({ email, token, expiresAt });
   });
 
-  // In demo mode we surface the token path rather than sending email.
   return {
     success: true,
-    message: `Demo reset link: /reset-password?token=${token}&email=${encodeURIComponent(email)}`,
+    message:
+      "If an account exists for that email, password reset instructions would be sent when email delivery is configured. In demonstration mode, sign in with your configured demonstration password or create a new account.",
   };
 }
 
