@@ -22,6 +22,7 @@ const registerSchema = credentialsSchema.extend({
 export type AuthResult = {
   success: boolean;
   error?: string;
+  message?: string;
 };
 
 export async function loginAction(
@@ -224,7 +225,7 @@ export async function requestPasswordResetAction(
   // In demo mode we surface the token path rather than sending email.
   return {
     success: true,
-    error: `Demo reset link: /reset-password?token=${token}&email=${encodeURIComponent(email)}`,
+    message: `Demo reset link: /reset-password?token=${token}&email=${encodeURIComponent(email)}`,
   };
 }
 

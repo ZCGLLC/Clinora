@@ -1,36 +1,126 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Clinora
 
-## Getting Started
+Clinora is a business-to-business healthcare marketplace for Pakistan, starting with dentistry and dermatology. It helps independent practitioners find clinical space and visiting assignments, and helps clinics list facilities and find qualified professionals.
 
-First, run the development server:
+This project runs in **demonstration mode by default**, so you can explore the full product without configuring Supabase.
+
+---
+
+## How to open the application
+
+1. Open a terminal in this project folder.
+2. Install dependencies (only needed once):
+
+```bash
+npm install
+```
+
+3. Start the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+4. Open your browser to:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+**http://localhost:3000**
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+You should see the Clinora homepage. A dark banner at the top confirms demonstration mode is active.
 
-## Learn More
+### Stop the application
 
-To learn more about Next.js, take a look at the following resources:
+In the same terminal, press `Ctrl + C`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Demonstration accounts
 
-## Deploy on Vercel
+| Role | Email | Password |
+|------|-------|----------|
+| Administrator | `admin@clinora.demo` | `Demo@12345` |
+| Practitioner | `sara.ahmed@clinora.demo` | `Demo@12345` |
+| Clinic owner | `owner@dental7.demo` | `Demo@12345` |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+All demonstration data is fictional and clearly labeled. Demonstration mode never accesses production data.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+---
+
+## How to test each user role
+
+### Practitioner
+1. Visit `/login` and sign in as `sara.ahmed@clinora.demo`.
+2. Open the practitioner dashboard.
+3. Browse clinics, request a booking, apply to opportunities, and review invitations.
+
+### Clinic owner
+1. Sign in as `owner@dental7.demo`.
+2. Review booking requests, opportunities, and applicants.
+
+### Administrator
+1. Sign in as `admin@clinora.demo`.
+2. Review verification queues and approve or request more information.
+
+### New registration
+1. Click **Get Started**.
+2. Choose practitioner or clinic owner.
+3. Complete registration and onboarding.
+
+---
+
+## Configure Supabase (optional)
+
+1. Create a Supabase project.
+2. Copy `.env.example` to `.env.local`.
+3. Set `CLINORA_DEMO_MODE=false` and your Supabase keys.
+4. Run `supabase/migrations/001_clinora_schema.sql` in the SQL editor.
+5. Create a private Storage bucket named `credentials`.
+6. Enable Email auth (and optionally Google OAuth).
+
+Never expose `SUPABASE_SERVICE_ROLE_KEY` to the browser.
+
+---
+
+## Create an administrative account securely
+
+In demo mode use `admin@clinora.demo`.
+
+In production, create the Auth user first, then assign the `admin` role with the service role key only. Users cannot self-assign admin privileges.
+
+---
+
+## Change the brand name
+
+Edit `src/lib/brand.ts` for name, tagline, contact, currency and timezone. Colors are in `src/app/globals.css`.
+
+---
+
+## Commands
+
+```bash
+npm run dev
+npm run build
+npm run start
+npm run lint
+npm run typecheck
+npm test
+```
+
+---
+
+## External integrations required later
+
+- Real email verification / password reset emails → Supabase Auth email provider
+- Google sign-in → Supabase Google OAuth credentials
+- Private credential storage → Supabase Storage private bucket
+- Production database → apply migrations
+- AI document extraction → future; V1 uses manual review
+
+## Deploy checklist
+
+1. Set production env vars with `CLINORA_DEMO_MODE=false`
+2. Apply SQL migrations
+3. Confirm credentials bucket is private
+4. Create first admin securely
+5. Run `npm run build` successfully
+
+Do not process real patient information during development.
