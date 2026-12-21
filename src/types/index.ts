@@ -1,0 +1,358 @@
+export type UserRole = "practitioner" | "clinic_owner" | "admin";
+
+export type ActiveDashboard = "practitioner" | "clinic" | "admin";
+
+export type VerificationStatus =
+  | "draft"
+  | "pending_review"
+  | "additional_info_required"
+  | "verified"
+  | "rejected"
+  | "expired"
+  | "suspended";
+
+export type BookingStatus =
+  | "requested"
+  | "approved"
+  | "declined"
+  | "cancelled"
+  | "completed"
+  | "no_show";
+
+export type OpportunityStatus =
+  | "draft"
+  | "open"
+  | "closed"
+  | "filled"
+  | "cancelled"
+  | "moderated";
+
+export type ApplicationStatus =
+  | "submitted"
+  | "shortlisted"
+  | "accepted"
+  | "declined"
+  | "withdrawn";
+
+export type InvitationStatus =
+  | "sent"
+  | "accepted"
+  | "declined"
+  | "expired"
+  | "withdrawn";
+
+export type ExperienceSource = "self_reported" | "verified";
+
+export type Specialty =
+  | "Dentistry"
+  | "Dermatology"
+  | "Aesthetic Medicine";
+
+export interface UserAccount {
+  id: string;
+  email: string;
+  passwordHash: string;
+  fullName: string;
+  phone?: string;
+  emailVerified: boolean;
+  roles: UserRole[];
+  activeDashboard: ActiveDashboard;
+  avatarUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+  suspended?: boolean;
+  isDemo?: boolean;
+}
+
+export interface PractitionerProfile {
+  id: string;
+  userId: string;
+  legalName: string;
+  displayName: string;
+  email: string;
+  phone: string;
+  city: string;
+  preferredLocations: string[];
+  photoUrl?: string;
+  profession: string;
+  primarySpecialty: Specialty;
+  subspecialties: string[];
+  pmdcNumber?: string;
+  registrationExpiry?: string;
+  education: string;
+  institution: string;
+  graduationYear?: number;
+  yearsExperience: number;
+  bio: string;
+  procedures: PractitionerProcedure[];
+  employmentHistory: EmploymentRecord[];
+  credentials: CredentialDocument[];
+  availability: WeeklyAvailability;
+  travelRadiusKm: number;
+  hourlyRateExpectation?: number;
+  procedureCompensation?: Record<string, number>;
+  willingToRentSpace: boolean;
+  willingToAcceptVisiting: boolean;
+  verificationStatus: VerificationStatus;
+  publicConsent: boolean;
+  profileCompletion: number;
+  createdAt: string;
+  updatedAt: string;
+  isDemo?: boolean;
+}
+
+export interface PractitionerProcedure {
+  id: string;
+  name: string;
+  specialty: Specialty;
+  yearsExperience: number;
+  source: ExperienceSource;
+  notes?: string;
+}
+
+export interface EmploymentRecord {
+  id: string;
+  organization: string;
+  position: string;
+  startDate: string;
+  endDate?: string;
+  responsibilities: string;
+  proceduresPerformed: string[];
+  references?: string;
+}
+
+export interface CredentialDocument {
+  id: string;
+  type:
+    | "identity"
+    | "registration"
+    | "degree"
+    | "certification"
+    | "employment_letter"
+    | "other";
+  fileName: string;
+  storagePath: string;
+  uploadedAt: string;
+  reviewNotes?: string;
+  status: VerificationStatus;
+}
+
+export interface WeeklyAvailability {
+  monday: DaySlot[];
+  tuesday: DaySlot[];
+  wednesday: DaySlot[];
+  thursday: DaySlot[];
+  friday: DaySlot[];
+  saturday: DaySlot[];
+  sunday: DaySlot[];
+}
+
+export interface DaySlot {
+  start: string;
+  end: string;
+}
+
+export interface Clinic {
+  id: string;
+  ownerUserId: string;
+  name: string;
+  slug: string;
+  description: string;
+  clinicType: string;
+  specialties: Specialty[];
+  address: string;
+  city: string;
+  area: string;
+  latitude: number;
+  longitude: number;
+  operatingHours: Record<string, string>;
+  contactPhone: string;
+  contactEmail: string;
+  photos: ClinicPhoto[];
+  coverPhotoId?: string;
+  amenities: string[];
+  verificationStatus: VerificationStatus;
+  published: boolean;
+  cancellationPolicy: string;
+  createdAt: string;
+  updatedAt: string;
+  isDemo?: boolean;
+}
+
+export interface ClinicPhoto {
+  id: string;
+  url: string;
+  alt: string;
+  isCover?: boolean;
+}
+
+export interface ClinicResource {
+  id: string;
+  clinicId: string;
+  name: string;
+  resourceType: string;
+  description: string;
+  equipment: string[];
+  supportingStaff: string[];
+  hourlyPrice: number;
+  halfDayPrice: number;
+  fullDayPrice: number;
+  equipmentCharges?: number;
+  assistantCharges?: number;
+  includedConsumables: string[];
+  available: boolean;
+  createdAt: string;
+}
+
+export interface Booking {
+  id: string;
+  clinicId: string;
+  resourceId: string;
+  practitionerId: string;
+  startAt: string;
+  endAt: string;
+  status: BookingStatus;
+  totalPrice: number;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Opportunity {
+  id: string;
+  clinicId: string;
+  title: string;
+  specialty: Specialty;
+  procedureCategory: string;
+  requiredQualifications: string[];
+  experienceYearsRequired: number;
+  startAt: string;
+  endAt: string;
+  durationHours: number;
+  compensation: number;
+  equipmentProvided: string[];
+  supportingStaff: string[];
+  applicationDeadline: string;
+  description: string;
+  status: OpportunityStatus;
+  createdAt: string;
+  updatedAt: string;
+  isDemo?: boolean;
+}
+
+export interface OpportunityApplication {
+  id: string;
+  opportunityId: string;
+  practitionerId: string;
+  proposedCompensation?: number;
+  coverMessage: string;
+  status: ApplicationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Invitation {
+  id: string;
+  opportunityId: string;
+  clinicId: string;
+  practitionerId: string;
+  message: string;
+  status: InvitationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Conversation {
+  id: string;
+  participantIds: string[];
+  subject: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Message {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+  readBy: string[];
+}
+
+export interface Review {
+  id: string;
+  fromUserId: string;
+  toEntityType: "clinic" | "practitioner";
+  toEntityId: string;
+  rating: number;
+  comment: string;
+  published: boolean;
+  createdAt: string;
+}
+
+export interface Favorite {
+  id: string;
+  userId: string;
+  entityType: "clinic" | "practitioner" | "opportunity";
+  entityId: string;
+  createdAt: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  userId: string;
+  title: string;
+  body: string;
+  href?: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface AuditLog {
+  id: string;
+  actorUserId: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface VerificationDecision {
+  id: string;
+  entityType: "practitioner" | "clinic";
+  entityId: string;
+  reviewerUserId: string;
+  previousStatus: VerificationStatus;
+  newStatus: VerificationStatus;
+  notes: string;
+  evidenceNotes?: string;
+  createdAt: string;
+}
+
+export interface DemoStore {
+  users: UserAccount[];
+  practitioners: PractitionerProfile[];
+  clinics: Clinic[];
+  resources: ClinicResource[];
+  bookings: Booking[];
+  opportunities: Opportunity[];
+  applications: OpportunityApplication[];
+  invitations: Invitation[];
+  conversations: Conversation[];
+  messages: Message[];
+  reviews: Review[];
+  favorites: Favorite[];
+  notifications: NotificationItem[];
+  auditLogs: AuditLog[];
+  verificationDecisions: VerificationDecision[];
+  passwordResetTokens: { email: string; token: string; expiresAt: string }[];
+}
+
+export interface MatchResult {
+  practitionerId: string;
+  score: number;
+  eligible: boolean;
+  reasons: string[];
+  blockers: string[];
+}
