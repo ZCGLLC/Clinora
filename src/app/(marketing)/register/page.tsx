@@ -37,6 +37,14 @@ export default async function RegisterPage({
             ]}
             footer={
               <p className="text-center text-sm text-[#64748B]">
+                Review earnings first?{" "}
+                <Link
+                  href={role === "clinic_owner" ? "/earnings-calculator?role=clinic" : "/earnings-calculator?role=practitioner"}
+                  className="text-[#087F78] hover:underline"
+                >
+                  Earnings Calculator
+                </Link>
+                <br />
                 Already registered?{" "}
                 <Link href="/login" className="text-[#087F78] hover:underline">
                   Log in

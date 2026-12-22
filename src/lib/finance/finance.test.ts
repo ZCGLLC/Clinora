@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import { calculateClinic, defaultClinicInput } from "@/lib/finance/clinic";
+import { compareEmployment, defaultEmploymentInput } from "@/lib/finance/employment";
+import { compareOwnership, defaultOwnershipInput } from "@/lib/finance/ownership";
+import {
+  calculatePractitioner,
+  defaultPractitionerInput,
+} from "@/lib/finance/practitioner";
+import { calculateVisiting, defaultVisitingInput } from "@/lib/finance/visiting";
+import { formatMoney, readNumber } from "@/lib/finance/numbers";
+import { clinicInsights } from "@/lib/finance/insights";
+
+describe("clinic revenue", () => {
+  it("matches the clinic owner base case", () => {
+    const result = calculateClinic(defaultClinicInput());
+    expect(result).not.toBeNull();
+    expect(result?.availableHours).toBe(200);
+    expect(result?.bookedHours).toBe(100);
+    expect(result?.grossMonthlyRevenue).toBe(300000);
+    expect(result?.annualGrossRevenue).toBe(3600000);
+    expect(result?.maximumMonthlyRevenue).toBe(600000);
+  });
+
+  it("matches the clinic owner expense case", () => {
+    const input = defaultClinicInput();
+    input.commissionPercent = 10;
+    input.expenses.other = 50000;
+    const result = calculateClinic(input);
+    expect(result?.grossMonthlyRevenue).toBe(300000);
+    expect(result?.commission).toBe(30000);
+    expect(result?.netMonthlyContribution).toBe(220000);
+    expect(result?.annualNetContribution).toBe(2640000);
+  });
+
+  it("matches maximum occupancy", () => {
+    const input = defaultClinicInput();
+    input.occupancyPercent = 100;
+    const result = calculateClinic(input);
+    expect(result?.grossMonthlyRevenue).toBe(600000);
+    expect(result?.annualGrossRevenue).toBe(7200000);
+  });
+
+  it("matches zero occupancy with expenses", () => {
+    const input = defaultClinicInput();
+    input.occupancyPercent = 0;
+    input.expenses.other = 25000;
+    const result = calculateClinic(input);
+    expect(result?.grossMonthlyRevenue).toBe(0);
+    expect(result?.netMonthlyContribution).toBe(-25000);
+    expect(formatMoney(result?.netMonthlyContribution ?? 0)).toBe("Negative Rs 25,000");
+  });
+
+  it("sums multiple rental spaces", () => {
+    const input = defaultClinicInput();
+    input.multiSpace = true;
+    input.rentalSpaces = [
+      {
+        id: "a",
+        name: "Dental Chair A",
+        type: "Dental Chair",
+        hourlyRate: 3500,
+        hoursPerDay: 4,
+        daysPerMonth: 25,
+        occupancyPercent: 60,
+      },
+      {
+        id: "b",
+        name: "Dental Chair B",
+        type: "Dental Chair",
+        hourlyRate: 3000,
+        hoursPerDay: 6,
+        daysPerMonth: 25,
+        occupancyPercent: 50,
+      },
+      {
+        id: "c",
+        name: "Consultation Room",
+        type: "Consultation Room",
+        hourlyRate: 2000,
+        hoursPerDay: 5,
+        daysPerMonth: 20,
+        occupancyPercent: 70,
+      },
+    ];
+    const result = calculateClinic(input);
+    expect(result?.spaces[0]?.grossMonthlyRevenue).toBe(210000);
+    expect(result?.spaces[1]?.grossMonthlyRevenue).toBe(225000);
+    expect(result?.spaces[2]?.grossMonthlyRevenue).toBe(140000);
+    expect(result?.grossMonthlyRevenue).toBe(575000);
+    expect(result?.annualGrossRevenue).toBe(6900000);
+  });
+
+  it("explains break-even above full occupancy", () => {
+    const input = defaultClinicInput();
+    input.expenses.other = 700000;
+    const result = calculateClinic(input);
+    expect(result?.breakEvenOccupancy).toBeGreaterThan(100);
+    expect(result?.breakEvenNote).toContain("exceed the earning potential");
+  });
+
+  it("rejects invalid clinic inputs", () => {
+    const input = defaultClinicInput();
+    input.hoursPerDay = 30;
+    expect(calculateClinic(input)).toBeNull();
+    expect(readNumber("", 1, 24)).toBeNull();
+    expect(readNumber("3.5", 1, 24)).toBe(3.5);
+  });
+});
+
+describe("practitioner earnings", () => {
+  it("matches the independent practitioner case", () => {
+    const result = calculatePractitioner(defaultPractitionerInput());
+    expect(result?.monthlyPatients).toBe(100);
+    expect(result?.grossMonthlyRevenue).toBe(800000);
+    expect(result?.rentalExpenses).toBe(240000);
+    expect(result?.materialExpenses).toBe(60000);
+    expect(result?.netMonthlyEarnings).toBe(500000);
+    expect(result?.annualEarnings).toBe(6000000);
+    expect(result?.breakEvenMonthlyPatients).toBe(33);
+    expect(result?.earningsMargin).toBe(62.5);
+  });
+
+  it("keeps rental cost when patient volume is zero", () => {
+    const input = defaultPractitionerInput();
+    input.patientsPerDay = 0;
+    const result = calculatePractitioner(input);
+    expect(result?.grossMonthlyRevenue).toBe(0);
+    expect(result?.rentalExpenses).toBe(240000);
+    expect(result?.netMonthlyEarnings).toBe(-240000);
+    expect(result?.earningsMargin).toBeNull();
+  });
+
+  it("does not mix procedure revenue with average patient revenue", () => {
+    const input = defaultPractitionerInput();
+    input.calculationMode = "procedure";
+    input.procedures = [
+      {
+        id: "p1",
+        name: "Consultation",
+        count: 10,
+        revenue: 3000,
+        materialCost: 200,
+        laboratoryCost: 0,
+        minutes: 20,
+      },
+    ];
+    const result = calculatePractitioner(input);
+    expect(result?.grossMonthlyRevenue).toBe(30000);
+    expect(result?.monthlyPatients).toBe(10);
+  });
+});
+
+describe("employment, ownership, and visiting", () => {
+  it("matches the employment comparison", () => {
+    const practice = calculatePractitioner(defaultPractitionerInput());
+    const comparison = compareEmployment(
+      defaultEmploymentInput(),
+      practice!,
+      20,
+    );
+    expect(comparison?.independentMonthly).toBe(500000);
+    expect(comparison?.employmentMonthlyValue).toBe(150000);
+    expect(comparison?.monthlyDifference).toBe(350000);
+    expect(comparison?.annualDifference).toBe(4200000);
+    expect(comparison?.requiredMonthlyPatients).toBe(53);
+  });
+
+  it("matches the visiting specialist example", () => {
+    const result = calculateVisiting(defaultVisitingInput());
+    expect(result?.monthlyGross).toBe(150000);
+    expect(result?.monthlyExpenses).toBe(15000);
+    expect(result?.monthlyNet).toBe(135000);
+    expect(result?.annualNet).toBe(1620000);
+  });
+
+  it("compares renting and owning without inventing a crossover claim", () => {
+    const result = compareOwnership(defaultOwnershipInput());
+    expect(result).not.toBeNull();
+    expect(result!.owningInitialCapital).toBeGreaterThan(result!.rentingInitialCapital);
+    expect(result!.series).toHaveLength(61);
+    expect(result!.crossoverNote.length).toBeGreaterThan(10);
+  });
+
+  it("builds insights from calculated values", () => {
+    const input = defaultClinicInput();
+    const result = calculateClinic(input)!;
+    const insights = clinicInsights(input, result);
+    expect(insights[0]?.text).toContain("300,000");
+    expect(insights.some((insight) => insight.text.includes("NaN"))).toBe(false);
+  });
+});

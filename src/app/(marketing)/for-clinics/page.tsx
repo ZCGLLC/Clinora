@@ -26,6 +26,9 @@ export default function Page() {
           <Button asChild variant="outline">
             <Link href="/clinics">Explore clinic listings</Link>
           </Button>
+          <Button asChild variant="outline">
+            <Link href="/earnings-calculator?role=clinic">Earnings Calculator</Link>
+          </Button>
         </div>
       </section>
 
