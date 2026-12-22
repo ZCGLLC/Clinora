@@ -130,6 +130,16 @@ describe("practitioner earnings", () => {
     expect(result?.earningsMargin).toBeNull();
   });
 
+  it("keeps average-mode laboratory expenses separate from other costs", () => {
+    const input = defaultPractitionerInput();
+    input.expenses.laboratory = 8000;
+    input.expenses.assistant = 2000;
+    const result = calculatePractitioner(input);
+    expect(result?.laboratoryExpenses).toBe(8000);
+    expect(result?.additionalExpenses).toBe(2000);
+    expect(result?.totalExpenses).toBe((result?.rentalExpenses || 0) + (result?.materialExpenses || 0) + 8000 + 2000);
+  });
+
   it("does not mix procedure revenue with average patient revenue", () => {
     const input = defaultPractitionerInput();
     input.calculationMode = "procedure";
@@ -147,6 +157,20 @@ describe("practitioner earnings", () => {
     const result = calculatePractitioner(input);
     expect(result?.grossMonthlyRevenue).toBe(30000);
     expect(result?.monthlyPatients).toBe(10);
+  });
+
+  it("keeps materials and laboratory expenses separate", () => {
+    const input = defaultPractitionerInput();
+    input.calculationMode = "procedure";
+    input.procedures = [
+      { id: "p1", name: "Crown", count: 2, revenue: 20000, materialCost: 3000, laboratoryCost: 4000, minutes: 60 },
+    ];
+    const result = calculatePractitioner(input);
+    expect(result?.materialExpenses).toBe(6000);
+    expect(result?.laboratoryExpenses).toBe(8000);
+    expect(result?.totalExpenses).toBe(
+      (result?.rentalExpenses || 0) + 6000 + 8000 + (result?.serviceFee || 0) + (result?.additionalExpenses || 0),
+    );
   });
 });
 
@@ -171,6 +195,36 @@ describe("employment, ownership, and visiting", () => {
     expect(result?.monthlyExpenses).toBe(15000);
     expect(result?.monthlyNet).toBe(135000);
     expect(result?.annualNet).toBe(1620000);
+  });
+
+  it("matches the visiting specialist product test", () => {
+    const result = calculateVisiting({
+      ...defaultVisitingInput(),
+      assignmentsPerMonth: 5,
+      compensationPerAssignment: 15000,
+      transportPerAssignment: 1000,
+      otherPerAssignment: 500,
+      materialsPerAssignment: 0,
+      platformFeePercent: 0,
+    });
+    expect(result?.monthlyNet).toBe(67500);
+  });
+
+  it("warns when employment matching exceeds appointment capacity", () => {
+    const practiceInput = defaultPractitionerInput();
+    practiceInput.rentalHoursPerDay = 4;
+    practiceInput.workingDays = 20;
+    practiceInput.appointmentMinutes = 40;
+    const practice = calculatePractitioner(practiceInput)!;
+    const comparison = compareEmployment(
+      { ...defaultEmploymentInput(), monthlySalary: 900000 },
+      practice,
+      20,
+      { rentalHoursPerDay: 4, workingDays: 20, appointmentMinutes: 40, hourlyRate: 3000 },
+    );
+    expect(comparison?.maxMonthlyAppointments).toBe(120);
+    expect(comparison?.capacityWarning).toContain("120 appointments");
+    expect(comparison?.additionalRentalHours).toBeGreaterThan(0);
   });
 
   it("compares renting and owning without inventing a crossover claim", () => {

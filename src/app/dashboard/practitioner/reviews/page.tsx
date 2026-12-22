@@ -1,39 +1,21 @@
 import { redirect } from "next/navigation";
-import { Inbox } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { practitionerNav } from "@/components/dashboard/nav-items";
-import { EmptyState } from "@/components/ui/empty-state";
+import { ReviewDashboard } from "@/components/reputation/review-dashboard";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
+import { reputationNowMs } from "@/lib/reputation/clock";
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
   if (!session.roles.includes("practitioner") && !session.roles.includes("admin")) redirect("/dashboard");
   const store = await getDemoStore();
-  const practitioner = store.practitioners.find((p) => p.userId === session.userId);
-  const reviews = store.reviews.filter((r) => r.toEntityType === "practitioner" && r.toEntityId === practitioner?.id);
+  const practitioner = store.practitioners.find((item) => item.userId === session.userId);
+  const { tab } = await searchParams;
   return (
     <DashboardShell session={session} title="Practitioner" items={practitionerNav}>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Reviews</h1>
-          <p className="mt-1 text-sm text-[#64748B]">Fictional demonstration records for product exploration.</p>
-        </div>
-        
-        {reviews.length === 0 ? (
-          <EmptyState icon={Inbox} title="No reviews yet" description="Published professional reviews will appear here." />
-        ) : (
-          <div className="space-y-3">
-            {reviews.map((r) => (
-              <div key={r.id} className="rounded-2xl border border-[#E5EAE9] bg-white p-4">
-                <p className="font-medium text-[#102A36]">{r.rating}/5</p>
-                <p className="text-sm text-[#64748B]">{r.comment}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <ReviewDashboard store={store} userId={session.userId} role="practitioner" targetId={practitioner?.id || ""} tab={tab || "pending"} nowMs={reputationNowMs()} />
     </DashboardShell>
   );
 }

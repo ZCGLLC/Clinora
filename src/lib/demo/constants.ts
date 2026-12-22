@@ -1,5 +1,5 @@
 /** Demonstration booking configuration. Fees are illustrative and optional. */
-export const DEMO_SCHEMA_VERSION = 3;
+export const DEMO_SCHEMA_VERSION = 7;
 
 export const DEMO_BOOKING_CONFIG = {
   /** Set to 0 so the demonstration never invents a mandatory platform charge. */

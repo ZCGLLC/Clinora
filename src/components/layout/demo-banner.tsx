@@ -1,8 +1,11 @@
 import { isDemoMode } from "@/lib/config";
-import { resetDemoAction } from "@/lib/auth/actions";
+import { DemoControls } from "@/components/layout/demo-controls";
+import { getSession } from "@/lib/auth/session";
 
-export function DemoBanner() {
+export async function DemoBanner() {
   if (!isDemoMode()) return null;
+  const session = await getSession();
+  const role = session?.activeDashboard === "clinic" || session?.activeDashboard === "practitioner" ? session.activeDashboard : undefined;
 
   return (
     <div className="demo-banner flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center">
@@ -10,14 +13,7 @@ export function DemoBanner() {
         You&apos;re exploring Clinora&apos;s interactive demo. All listings and
         transactions are illustrative.
       </span>
-      <form action={resetDemoAction}>
-        <button
-          type="submit"
-          className="underline decoration-white/40 underline-offset-2 hover:decoration-white"
-        >
-          Reset demo
-        </button>
-      </form>
+      <DemoControls role={role} />
     </div>
   );
 }

@@ -33,6 +33,11 @@ export function ClinicCard({
   onToggleSave,
   hrefSuffix = "",
   requestedDate,
+  publishedRating,
+  publishedReviewCount,
+  compareHref,
+  compared,
+  matchNotes,
 }: {
   clinic: Clinic;
   resource?: ClinicResource;
@@ -41,6 +46,11 @@ export function ClinicCard({
   onToggleSave?: () => void;
   hrefSuffix?: string;
   requestedDate?: string;
+  publishedRating?: number | null;
+  publishedReviewCount?: number;
+  compareHref?: string;
+  compared?: boolean;
+  matchNotes?: string[];
 }) {
   const cover =
     clinic.photos.find((p) => p.id === clinic.coverPhotoId) || clinic.photos[0];
@@ -101,13 +111,15 @@ export function ClinicCard({
             </Badge>
           ))}
         </div>
-        {clinic.rating ? (
+        {publishedReviewCount ? (
           <p className="flex items-center gap-1.5 text-sm text-[#102A36]">
             <Star className="h-3.5 w-3.5 fill-[#087F78] text-[#087F78]" />
-            {clinic.rating.toFixed(1)}
-            <span className="text-[#64748B]">({clinic.reviewCount} reviews)</span>
+            {publishedRating == null ? "No published rating yet" : publishedRating.toFixed(1)}
+            <span className="text-[#64748B]">({publishedReviewCount} demonstration reviews)</span>
           </p>
-        ) : null}
+        ) : (
+          <p className="text-sm text-[#64748B]">New profile · no published reviews yet</p>
+        )}
         <p className="text-sm text-[#64748B]">
           {equipment.join(" · ") || clinic.amenities.slice(0, 3).join(" · ")}
         </p>
@@ -117,6 +129,11 @@ export function ClinicCard({
         <p className="text-sm text-[#64748B]">
           {requestedDate ? "Selected date" : "Next open session"}: {nextOpenSession(clinic, requestedDate)}
         </p>
+        {matchNotes && matchNotes.length > 0 ? (
+          <ul className="space-y-1 text-xs text-[#087F78]">
+            {matchNotes.map((note) => <li key={note}>{note}</li>)}
+          </ul>
+        ) : null}
         <div className="flex items-end justify-between border-t border-[#E5EAE9] pt-3">
           <div>
             <p className="text-xs uppercase tracking-wide text-[#64748B]">From</p>
@@ -129,6 +146,11 @@ export function ClinicCard({
             {clinic.bookingMode === "instant" ? "Instant request" : "Approval required"}
           </p>
         </div>
+        {compareHref ? (
+          <Link href={compareHref} className="inline-block text-sm text-[#087F78] hover:underline">
+            {compared ? "Remove from comparison" : "Add to comparison"}
+          </Link>
+        ) : null}
       </div>
     </article>
   );

@@ -4,6 +4,8 @@ import { clinicNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { formatPKR } from "@/lib/utils";
+import { publishedReviewsFor } from "@/lib/reputation/engine";
+import { reputationFromStore } from "@/lib/reputation/dataset";
 
 export default async function Page() {
   const session = await getSession();
@@ -15,6 +17,7 @@ export default async function Page() {
   const clinicIds = new Set(clinics.map((c) => c.id));
   const resources = store.resources.filter((r) => clinicIds.has(r.clinicId));
   const bookings = store.bookings.filter((b) => clinicIds.has(b.clinicId));
+  const completedEngagements = (store.engagements || []).filter((item) => clinicIds.has(item.clinicId) && item.status === "completed");
   const opportunities = store.opportunities.filter((o) => clinicIds.has(o.clinicId) && o.status === "open");
   const approved = bookings.filter((b) => b.status === "approved" || b.status === "completed");
   const approvedHours = approved.reduce((sum, b) => {
@@ -45,6 +48,9 @@ export default async function Page() {
             ["Pending requests", bookings.filter((b) => b.status === "requested").length],
             ["Upcoming assignments", opportunities.length],
             ["Completed rental value", formatPKR(collected)],
+            ["Completed engagements", completedEngagements.length],
+            ["Published reviews", clinics.reduce((sum, clinic) => sum + publishedReviewsFor(reputationFromStore(store), "clinic", clinic.id).length, 0)],
+            ["Reviews to submit", (store.engagements || []).filter((item) => item.status === "completed" && item.clinicOwnerUserId === session.userId && !(store.marketplaceReviews || []).some((review) => review.engagementId === item.id && review.reviewerUserId === session.userId)).length],
           ].map(([label, value]) => (
             <div key={String(label)} className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
               <p className="text-sm text-[#64748B]">{String(label)}</p>

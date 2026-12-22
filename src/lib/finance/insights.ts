@@ -7,6 +7,7 @@ import {
   type PractitionerCalculation,
   type PractitionerCalculatorInput,
 } from "@/lib/finance/practitioner";
+import type { VisitingCalculation, VisitingInput } from "@/lib/finance/visiting";
 
 export type FinancialInsight = {
   id: string;
@@ -134,4 +135,24 @@ export function practitionerInsights(
     insights.push({ id: "practice-breakeven", tone: "caution", text: result.breakEvenNote });
   }
   return insights;
+}
+
+export function visitingInsights(input: VisitingInput, result: VisitingCalculation): FinancialInsight[] {
+  return [
+    {
+      id: "visiting-net",
+      tone: result.monthlyNet >= 0 ? "positive" : "caution",
+      text: `Based on ${formatQuantity(input.assignmentsPerMonth, 0)} assignments, estimated visiting earnings are ${formatMoney(result.monthlyNet)} a month after transport, professional expenses and any hypothetical fee.`,
+    },
+    {
+      id: "visiting-assignment",
+      tone: "neutral",
+      text: `Each assignment contributes ${formatMoney(result.netPerAssignment)} after ${formatMoney(result.expensesPerAssignment)} of assignment expenses.`,
+    },
+    {
+      id: "visiting-annual",
+      tone: "neutral",
+      text: `The same monthly assumptions project ${formatMoney(result.annualNet)} across a year. This is a projection, not recorded income.`,
+    },
+  ];
 }

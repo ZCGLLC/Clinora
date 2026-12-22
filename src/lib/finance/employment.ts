@@ -30,6 +30,11 @@ export type EmploymentComparison = {
   requiredDailyPatients: number | null;
   matchNote: string | null;
   favorable: "independent" | "employment" | "equal";
+  maxMonthlyAppointments: number | null;
+  capacityWarning: string | null;
+  additionalRentalHours: number | null;
+  additionalRentalCost: number | null;
+  adjustedRequiredMonthlyPatients: number | null;
 };
 
 export function defaultEmploymentInput(): EmploymentInput {
@@ -43,10 +48,33 @@ export function defaultEmploymentInput(): EmploymentInput {
   };
 }
 
+export type CapacitySchedule = {
+  rentalHoursPerDay: number;
+  workingDays: number;
+  appointmentMinutes: number;
+  hourlyRate: number;
+};
+
+export function monthlyAppointmentCapacity(schedule: CapacitySchedule): number | null {
+  if (
+    !Number.isFinite(schedule.rentalHoursPerDay) ||
+    !Number.isFinite(schedule.workingDays) ||
+    !Number.isFinite(schedule.appointmentMinutes) ||
+    schedule.rentalHoursPerDay <= 0 ||
+    schedule.workingDays <= 0 ||
+    schedule.appointmentMinutes <= 0
+  ) {
+    return null;
+  }
+  const minutes = schedule.rentalHoursPerDay * schedule.workingDays * 60;
+  return Math.floor(minutes / schedule.appointmentMinutes);
+}
+
 export function compareEmployment(
   employment: EmploymentInput,
   practice: PractitionerCalculation,
   practiceWorkingDays: number,
+  schedule?: CapacitySchedule,
 ): EmploymentComparison | null {
   const values = [
     employment.monthlySalary,
@@ -83,6 +111,32 @@ export function compareEmployment(
   const favorable =
     monthlyDifference > 0 ? "independent" : monthlyDifference < 0 ? "employment" : "equal";
 
+  const maxMonthlyAppointments = schedule ? monthlyAppointmentCapacity(schedule) : null;
+  let capacityWarning: string | null = null;
+  let additionalRentalHours: number | null = null;
+  let additionalRentalCost: number | null = null;
+  let adjustedRequiredMonthlyPatients = requiredMonthlyPatients;
+
+  if (
+    schedule &&
+    maxMonthlyAppointments !== null &&
+    requiredMonthlyPatients !== null &&
+    requiredMonthlyPatients > maxMonthlyAppointments
+  ) {
+    const requiredMinutes = requiredMonthlyPatients * schedule.appointmentMinutes;
+    const availableMinutes = schedule.rentalHoursPerDay * schedule.workingDays * 60;
+    additionalRentalHours = Math.ceil(((requiredMinutes - availableMinutes) / 60) * 10) / 10;
+    additionalRentalCost = additionalRentalHours * schedule.hourlyRate;
+    if (practice.contributionPerPatient && practice.contributionPerPatient > 0) {
+      adjustedRequiredMonthlyPatients = roundUp(
+        (employmentMonthlyValue + practice.rentalExpenses + additionalRentalCost + practice.additionalExpenses) /
+          practice.contributionPerPatient,
+      );
+    }
+    capacityWarning = `Your current rental schedule accommodates approximately ${maxMonthlyAppointments} appointments per month. Matching your entered employment income would require ${requiredMonthlyPatients} appointments.`;
+    matchNote = `${capacityWarning} Covering that volume would need about ${additionalRentalHours} additional rental hours, adding ${Math.round(additionalRentalCost).toLocaleString("en-PK")} in rental expense. After that cost, the income target is about ${adjustedRequiredMonthlyPatients ?? requiredMonthlyPatients} appointments. This schedule check is not a clinical recommendation.`;
+  }
+
   return {
     employmentGross,
     employmentExpenses: employment.monthlyExpenses,
@@ -106,5 +160,10 @@ export function compareEmployment(
         : safeDivide(requiredMonthlyPatients, practiceWorkingDays),
     matchNote,
     favorable,
+    maxMonthlyAppointments,
+    capacityWarning,
+    additionalRentalHours,
+    additionalRentalCost,
+    adjustedRequiredMonthlyPatients,
   };
 }

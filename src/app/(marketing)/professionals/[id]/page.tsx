@@ -6,6 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatPKR, initials } from "@/lib/utils";
 import { getPractitionerById } from "@/lib/demo/queries";
+import { ReputationPanel } from "@/components/reputation/reputation-panel";
+import { summarizeReputation } from "@/lib/reputation/engine";
+import { reputationFromStore } from "@/lib/reputation/dataset";
 import type { CredentialCheckStatus } from "@/types";
 
 const checkLabels: Record<string, string> = {
@@ -29,7 +32,8 @@ export default async function ProfessionalDetailPage({
   const { id } = await params;
   const data = await getPractitionerById(id);
   if (!data || !data.public) notFound();
-  const { practitioner, reviews } = data;
+  const { practitioner, store } = data;
+  const reputation = summarizeReputation(reputationFromStore(store), "practitioner", practitioner.id);
 
   return (
     <div className="container-page py-12 md:py-16">
@@ -137,13 +141,30 @@ export default async function ProfessionalDetailPage({
           </section>
 
           <section>
+            <p className="text-sm text-[#102A36]">
+              {reputation.overall === null ? "No published rating yet" : `${reputation.overall.toFixed(1)} overall`}
+              {" · "}
+              {reputation.reviewCount} published reviews
+              {" · "}
+              {reputation.completedEngagements} completed assignments
+              {" · "}
+              {reputation.uniqueCounterparts} clinics worked with
+              {" · "}
+              {reputation.recommendationPercent === null ? "Would work again: not enough data yet" : `${reputation.recommendationPercent}% would work with again`}
+            </p>
+            <p className="mt-2 text-sm text-[#64748B]">Marketplace ratings are separate from verified qualifications and procedure approval.</p>
+          </section>
+
+          <section>
             <h2 className="text-xl font-semibold text-[#102A36]">Professional performance</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {[
-                ["Completed assignments", practitioner.completedAssignments ?? 0],
-                ["Response time", `${practitioner.responseTimeHours ?? "—"} hours`],
-                ["Booking reliability", `${practitioner.bookingReliability ?? "—"}%`],
-                ["Repeat engagements", practitioner.repeatEngagements ?? 0],
+                ["Completed professional engagements", reputation.completedEngagements],
+                ["Completed visiting assignments", reputation.completedVisitingAssignments],
+                ["Unique clinics worked with", reputation.uniqueCounterparts],
+                ["Repeat clinic engagement rate", reputation.repeatRate === null ? "Not enough data yet" : `${reputation.repeatRate}%`],
+                ["Cancellation rate", reputation.cancellationRate === null ? "Not enough data yet" : `${reputation.cancellationRate}%`],
+                ["Average response time", reputation.responseHours === null ? "Not enough data yet" : `${reputation.responseHours} hours`],
               ].map(([label, value]) => (
                 <div key={String(label)} className="rounded-2xl border border-[#E5EAE9] p-4">
                   <p className="text-sm text-[#64748B]">{label}</p>
@@ -165,21 +186,16 @@ export default async function ProfessionalDetailPage({
             </dl>
           </section>
 
-          <section>
-            <h2 className="text-xl font-semibold text-[#102A36]">Reviews</h2>
-            {reviews.length === 0 ? (
-              <p className="mt-3 text-sm text-[#64748B]">No published reviews yet.</p>
-            ) : (
-              <div className="mt-4 space-y-3">
-                {reviews.map((review) => (
-                  <div key={review.id} className="rounded-2xl border border-[#E5EAE9] p-4">
-                    <p className="text-sm font-medium text-[#102A36]">{review.rating}/5</p>
-                    <p className="mt-1 text-sm text-[#64748B]">{review.comment}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+          <div id="reviews">
+            <ReputationPanel
+              store={store}
+              targetType="practitioner"
+              targetId={practitioner.id}
+              title="Professional Reviews & Reputation"
+              verificationLabel={practitioner.verificationStatus === "verified" ? "Verified professional" : "Verification pending"}
+              memberSince={practitioner.createdAt}
+            />
+          </div>
         </div>
       </div>
     </div>

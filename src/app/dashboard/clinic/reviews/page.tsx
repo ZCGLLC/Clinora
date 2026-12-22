@@ -1,28 +1,21 @@
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { clinicNav } from "@/components/dashboard/nav-items";
+import { ReviewDashboard } from "@/components/reputation/review-dashboard";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
+import { reputationNowMs } from "@/lib/reputation/clock";
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
   if (!session.roles.includes("clinic_owner") && !session.roles.includes("admin")) redirect("/dashboard");
   const store = await getDemoStore();
-  const clinics = store.clinics.filter((c) => c.ownerUserId === session.userId);
+  const clinic = store.clinics.find((item) => item.ownerUserId === session.userId);
+  const { tab } = await searchParams;
   return (
     <DashboardShell session={session} title="Clinic owner" items={clinicNav}>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Reviews</h1>
-          <p className="mt-1 text-sm text-[#64748B]">Fictional demonstration records for product exploration.</p>
-        </div>
-        
-        <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5 text-sm text-[#64748B]">
-          <p>Reviews for {clinics.length} clinic(s) under your account.</p>
-          <p className="mt-2">Use onboarding or marketplace tools to manage the underlying records.</p>
-        </div>
-      </div>
+      <ReviewDashboard store={store} userId={session.userId} role="clinic" targetId={clinic?.id || ""} tab={tab || "pending"} nowMs={reputationNowMs()} />
     </DashboardShell>
   );
 }

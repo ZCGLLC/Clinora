@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { getDemoAccountPassword } from "@/lib/config";
 import { AREA_COORDINATES, DEMO_SCHEMA_VERSION } from "@/lib/demo/constants";
+import { buildReputationSeed } from "@/lib/reputation/seed";
 import { sessionWithinClinicHours } from "@/lib/demo/hours";
 import { slugify } from "@/lib/utils";
 import type {
@@ -972,6 +973,8 @@ export function createDemoSeed(): DemoStore {
     },
   ];
 
+  const reputation = buildReputationSeed(clinics, practitioners);
+
   return {
     schemaVersion: DEMO_SCHEMA_VERSION,
     users,
@@ -979,6 +982,12 @@ export function createDemoSeed(): DemoStore {
     clinics,
     resources,
     bookings,
+    engagements: reputation.engagements,
+    marketplaceReviews: reputation.marketplaceReviews,
+    reviewResponses: reputation.reviewResponses,
+    reviewReports: reputation.reviewReports,
+    responseSamples: reputation.responseSamples,
+    bookingDecisions: reputation.bookingDecisions,
     opportunities,
     applications,
     invitations,

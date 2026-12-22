@@ -1,12 +1,6 @@
-"use client";
-
-import { useTransition } from "react";
-import { exploreDemoAction } from "@/lib/auth/actions";
 import { Button } from "@/components/ui/button";
 
 export function ExploreDemoButtons() {
-  const [pending, startTransition] = useTransition();
-
   return (
     <div className="rounded-xl bg-[#F3F6F5] p-4 text-left">
       <p className="font-medium text-[#102A36]">Explore demo</p>
@@ -14,21 +8,11 @@ export function ExploreDemoButtons() {
         Open a fictional practitioner or clinic dashboard. No registration or personal documents are required. Administrative access requires signing in.
       </p>
       <div className="mt-3 grid gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending}
-          onClick={() => startTransition(async () => { await exploreDemoAction("practitioner"); })}
-        >
-          Explore as a Practitioner
+        <Button asChild variant="outline">
+          <a href="/demo/enter?role=practitioner">Explore as a Practitioner</a>
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={pending}
-          onClick={() => startTransition(async () => { await exploreDemoAction("clinic"); })}
-        >
-          Explore as a Clinic Owner
+        <Button asChild variant="outline">
+          <a href="/demo/enter?role=clinic">Explore as a Clinic Owner</a>
         </Button>
       </div>
     </div>

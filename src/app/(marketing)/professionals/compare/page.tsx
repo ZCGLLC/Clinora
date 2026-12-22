@@ -2,6 +2,8 @@ import Link from "next/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { formatPKR } from "@/lib/utils";
 import { getDemoStore } from "@/lib/demo/store";
+import { summarizeReputation } from "@/lib/reputation/engine";
+import { reputationFromStore } from "@/lib/reputation/dataset";
 
 export const metadata = { title: "Compare professionals" };
 
@@ -37,6 +39,10 @@ export default async function ComparePage({
                     <Link href={`/professionals/${item.id}`} className="text-[#087F78] hover:underline">
                       {item.displayName}
                     </Link>
+                    <div className="mt-2 flex flex-col gap-1">
+                      <Link href={`/professionals/${item.id}#reviews`} className="text-xs text-[#64748B]">View reviews</Link>
+                      <Link href={`/professionals/compare?ids=${selected.filter((id) => id !== item.id).join(",")}`} className="text-xs text-[#64748B]">Remove</Link>
+                    </div>
                   </th>
                 ))}
               </tr>
@@ -50,19 +56,41 @@ export default async function ComparePage({
                 ["Location", (p: (typeof professionals)[number]) => p.preferredLocations.join(", ")],
                 ["Verified credentials", (p: (typeof professionals)[number]) => p.verificationChecks?.registration || p.verificationStatus],
                 ["Completed assignments", (p: (typeof professionals)[number]) => String(p.completedAssignments || 0)],
-                ["Feedback", (p: (typeof professionals)[number]) => p.rating ? `${p.rating.toFixed(1)} (${p.reviewCount})` : "No published feedback"],
-              ].map(([label, render]) => (
-                <tr key={String(label)}>
+                ["Specialty", (p: (typeof professionals)[number]) => p.primarySpecialty],
+                ["Verification status", (p: (typeof professionals)[number]) => p.verificationStatus],
+                ["Relevant experience", (p: (typeof professionals)[number]) => `${p.yearsExperience} years`],
+                ["Overall rating", (p: (typeof professionals)[number]) => {
+                  const summary = summarizeReputation(reputationFromStore(store), "practitioner", p.id);
+                  return summary.overall === null ? "No published rating yet" : summary.overall.toFixed(1);
+                }],
+                ["Review count", (p: (typeof professionals)[number]) => String(summarizeReputation(reputationFromStore(store), "practitioner", p.id).reviewCount)],
+                ["Punctuality rating", (p: (typeof professionals)[number]) => summarizeReputation(reputationFromStore(store), "practitioner", p.id).categories.find((item) => item.key === "punctuality")?.average?.toFixed(1) || "Not enough data yet"],
+                ["Reliability rating", (p: (typeof professionals)[number]) => summarizeReputation(reputationFromStore(store), "practitioner", p.id).categories.find((item) => item.key === "reliability")?.average?.toFixed(1) || "Not enough data yet"],
+                ["Repeat clinic rate", (p: (typeof professionals)[number]) => {
+                  const rate = summarizeReputation(reputationFromStore(store), "practitioner", p.id).repeatRate;
+                  return rate === null ? "Not enough data yet" : `${rate}%`;
+                }],
+                ["Recommendation", (p: (typeof professionals)[number]) => {
+                  const rate = summarizeReputation(reputationFromStore(store), "practitioner", p.id).recommendationPercent;
+                  return rate === null ? "Not enough data yet" : `${rate}%`;
+                }],
+              ].map(([label, render]) => {
+                const values = professionals.map((item) => (render as (p: (typeof professionals)[number]) => string)(item));
+                const differs = new Set(values).size > 1;
+                return (
+                <tr key={String(label)} className={differs ? "bg-[#F3F6F5]" : undefined}>
                   <td className="border-b border-[#E5EAE9] p-3 font-medium text-[#102A36]">{label as string}</td>
-                  {professionals.map((item) => (
-                    <td key={item.id} className="border-b border-[#E5EAE9] p-3 text-[#64748B]">
-                      {(render as (p: (typeof professionals)[number]) => string)(item)}
+                  {values.map((value, index) => (
+                    <td key={`${label}-${professionals[index].id}`} className="border-b border-[#E5EAE9] p-3 text-[#64748B]">
+                      {value}
                     </td>
                   ))}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
+          <Link href="/professionals" className="mt-4 inline-block text-sm text-[#087F78]">Clear comparison</Link>
         </div>
       )}
     </div>

@@ -13,6 +13,7 @@ export default async function Page() {
 
   const practitioner = store.practitioners.find((p) => p.userId === session.userId);
   const bookings = store.bookings.filter((b) => b.practitionerId === practitioner?.id);
+  const completedEngagements = (store.engagements || []).filter((item) => item.practitionerId === practitioner?.id && item.status === "completed");
   const applications = store.applications.filter((a) => a.practitionerId === practitioner?.id);
   const invitations = store.invitations.filter((i) => i.practitionerId === practitioner?.id && i.status === "sent");
   const notifications = store.notifications.filter((n) => n.userId === session.userId && !n.read);
@@ -30,12 +31,13 @@ export default async function Page() {
           {[
             ["Requested bookings", bookings.filter((b) => b.status === "requested").length],
             ["Confirmed bookings", bookings.filter((b) => b.status === "approved").length],
-            ["Completed bookings", bookings.filter((b) => b.status === "completed").length],
+            ["Completed bookings", Math.max(bookings.filter((b) => b.status === "completed").length, completedEngagements.length)],
             ["Cancelled bookings", bookings.filter((b) => b.status === "cancelled").length],
             ["Pending applications", applications.filter((a) => a.status === "submitted").length],
             ["Invitations", invitations.length],
             ["Saved clinics", savedClinics.length],
             ["Unread notifications", notifications.length],
+            ["Reviews to submit", (store.engagements || []).filter((item) => item.status === "completed" && item.practitionerUserId === session.userId && !(store.marketplaceReviews || []).some((review) => review.engagementId === item.id && review.reviewerUserId === session.userId)).length],
           ].map(([label, value]) => (
             <div key={String(label)} className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
               <p className="text-sm text-[#64748B]">{String(label)}</p>

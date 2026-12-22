@@ -184,6 +184,7 @@ export function filterPractitioners(
   const verified = params.verified === "1";
   const date = params.date || "";
   const maxRate = params.maxRate ? Number(params.maxRate) : undefined;
+  const minRate = params.minRate ? Number(params.minRate) : undefined;
   const travel = params.travel ? Number(params.travel) : undefined;
 
   return practitioners.filter((practitioner) => {
@@ -216,6 +217,7 @@ export function filterPractitioners(
     if (language && !(practitioner.languages || []).some((item) => item.toLowerCase() === language.toLowerCase())) return false;
     if (verified && practitioner.verificationStatus !== "verified") return false;
     if (maxRate !== undefined && (practitioner.hourlyRateExpectation || 0) > maxRate) return false;
+    if (minRate !== undefined && (practitioner.hourlyRateExpectation || 0) < minRate) return false;
     if (travel !== undefined && practitioner.travelRadiusKm < travel) return false;
     if (date) {
       const startAt = `${date}T${params.start || "10:00"}:00+05:00`;

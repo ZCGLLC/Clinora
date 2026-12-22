@@ -145,7 +145,8 @@ export function calculatePractitioner(
     return null;
   }
 
-  const additionalExpenses = sum(Object.values(input.expenses));
+  const laboratoryFromExpenses = input.calculationMode === "average" ? input.expenses.laboratory : 0;
+  const additionalExpenses = sum(Object.values(input.expenses)) - laboratoryFromExpenses;
   const scheduledHours = input.rentalHoursPerDay * input.workingDays;
   const rentalExpenses = scheduledHours * input.hourlyRate;
 
@@ -225,8 +226,9 @@ export function calculatePractitioner(
   const monthlyPatients = input.patientsPerDay * input.workingDays;
   const grossMonthlyRevenue = monthlyPatients * input.revenuePerPatient;
   const materialExpenses = monthlyPatients * input.materialCostPerPatient;
+  const laboratoryExpenses = input.expenses.laboratory;
   const serviceFee = grossMonthlyRevenue * (input.serviceFeePercent / 100);
-  const totalExpenses = rentalExpenses + materialExpenses + serviceFee + additionalExpenses;
+  const totalExpenses = rentalExpenses + materialExpenses + laboratoryExpenses + serviceFee + additionalExpenses;
   const netMonthlyEarnings = grossMonthlyRevenue - totalExpenses;
   const contributionPerPatient =
     input.revenuePerPatient * (1 - input.serviceFeePercent / 100) - input.materialCostPerPatient;
@@ -241,7 +243,7 @@ export function calculatePractitioner(
     grossMonthlyRevenue,
     rentalExpenses,
     materialExpenses,
-    laboratoryExpenses: 0,
+    laboratoryExpenses,
     serviceFee,
     additionalExpenses,
     totalExpenses,

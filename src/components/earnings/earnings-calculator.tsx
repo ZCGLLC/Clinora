@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { BarChart, BreakdownChart, LineChart } from "@/components/earnings/charts";
 import { DISCLAIMER, Metric, NumberField, PRIVACY, SelectField } from "@/components/earnings/fields";
@@ -18,7 +19,8 @@ import {
   type RentalSpaceInput,
 } from "@/lib/finance/clinic";
 import { compareEmployment, defaultEmploymentInput, type EmploymentInput } from "@/lib/finance/employment";
-import { clinicInsights, practitionerInsights } from "@/lib/finance/insights";
+import { clinicInsights, practitionerInsights, visitingInsights } from "@/lib/finance/insights";
+import { buildFinancialPdf, downloadBlob, moneyLine } from "@/lib/finance/pdf";
 import { formatMoney, formatPercent, formatQuantity, newId } from "@/lib/finance/numbers";
 import {
   OWN_MONTHLY_FIELDS,
@@ -47,7 +49,7 @@ import {
   writeSession,
   type SavedScenario,
 } from "@/lib/finance/storage";
-import { calculateVisiting, combineIncome, defaultVisitingInput, type VisitingInput } from "@/lib/finance/visiting";
+import { calculateVisiting, combineIncome, defaultVisitingInput, visitingScenarios, type VisitingInput } from "@/lib/finance/visiting";
 
 type Role = "clinic" | "practitioner";
 type PracticeView = "independent" | "employment" | "ownership" | "visiting";
@@ -80,7 +82,8 @@ function defaultSession(role: Role): SessionState {
   };
 }
 
-export function EarningsCalculator({ initialRole }: { initialRole: Role }) {
+export function EarningsCalculator({ initialRole, initialMode = "independent" }: { initialRole: Role; initialMode?: PracticeView }) {
+  const router = useRouter();
   const [state, setState] = useState<SessionState>(() => defaultSession(initialRole));
   const [ready, setReady] = useState(false);
   const [scenarios, setScenarios] = useState<SavedScenario[]>([]);
@@ -90,12 +93,12 @@ export function EarningsCalculator({ initialRole }: { initialRole: Role }) {
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       const stored = readSession(defaultSession(initialRole));
-      setState({ ...stored, role: initialRole });
+      setState({ ...stored, role: initialRole, practiceView: initialRole === "practitioner" ? initialMode : stored.practiceView });
       setScenarios(readScenarios());
       setReady(true);
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [initialRole]);
+  }, [initialRole, initialMode]);
 
   useEffect(() => {
     if (ready) writeSession(state);
@@ -106,9 +109,14 @@ export function EarningsCalculator({ initialRole }: { initialRole: Role }) {
   const employmentResult = useMemo(
     () =>
       practiceResult
-        ? compareEmployment(state.employment, practiceResult, state.practitioner.workingDays)
+        ? compareEmployment(state.employment, practiceResult, state.practitioner.workingDays, {
+            rentalHoursPerDay: state.practitioner.rentalHoursPerDay,
+            workingDays: state.practitioner.workingDays,
+            appointmentMinutes: state.practitioner.appointmentMinutes,
+            hourlyRate: state.practitioner.hourlyRate,
+          })
         : null,
-    [practiceResult, state.employment, state.practitioner.workingDays],
+    [practiceResult, state.employment, state.practitioner.workingDays, state.practitioner.appointmentMinutes, state.practitioner.hourlyRate, state.practitioner.rentalHoursPerDay],
   );
   const ownershipResult = useMemo(() => compareOwnership(state.ownership), [state.ownership]);
   const visitingResult = useMemo(() => calculateVisiting(state.visiting), [state.visiting]);
@@ -117,11 +125,126 @@ export function EarningsCalculator({ initialRole }: { initialRole: Role }) {
     setState((current) => ({ ...current, clinic: { ...current.clinic, ...patch } }));
   }
 
-  function printReport(filename: string) {
-    const previous = document.title;
-    document.title = filename.replace(/\.pdf$/, "");
-    window.print();
-    document.title = previous;
+  function downloadReport() {
+    const visitingMode = state.role === "practitioner" && state.practiceView === "visiting";
+    const employmentMode = state.role === "practitioner" && state.practiceView === "employment";
+    const ownershipMode = state.role === "practitioner" && state.practiceView === "ownership";
+    const sections = visitingMode && visitingResult
+      ? [
+          {
+            heading: "Assumptions",
+            lines: [
+              `Assignments per month: ${state.visiting.assignmentsPerMonth}`,
+              `Compensation arrangement: ${state.visiting.model}`,
+              moneyLine("Compensation per assignment", state.visiting.compensationPerAssignment),
+              `Hours per assignment: ${state.visiting.hoursPerAssignment}`,
+              moneyLine("Transport per assignment", state.visiting.transportPerAssignment),
+              moneyLine("Materials per assignment", state.visiting.materialsPerAssignment),
+              moneyLine("Other expenses per assignment", state.visiting.otherPerAssignment),
+              `Optional hypothetical platform fee: ${state.visiting.platformFeePercent}%`,
+            ],
+          },
+          {
+            heading: "Monthly and annual projections",
+            lines: [
+              moneyLine("Monthly gross", visitingResult.monthlyGross),
+              moneyLine("Monthly expenses", visitingResult.monthlyExpenses),
+              moneyLine("Monthly net", visitingResult.monthlyNet),
+              moneyLine("Annual net", visitingResult.annualNet),
+            ],
+          },
+          {
+            heading: "Expense breakdown",
+            lines: [
+              moneyLine("Transportation", visitingResult.monthlyTransport),
+              moneyLine("Total expenses", visitingResult.monthlyExpenses),
+              moneyLine("Remaining earnings", visitingResult.monthlyNet),
+            ],
+          },
+          {
+            heading: "Scenario comparison",
+            lines: visitingScenarios(state.visiting).map((scenario) => `${scenario.label}: ${scenario.result ? formatMoney(scenario.result.monthlyNet) : "Unavailable"}`),
+          },
+          { heading: "Break-even analysis", lines: ["Visiting assignments use the entered compensation and expenses. A break-even point is unavailable when assignments or compensation are zero."] },
+          { heading: "Capacity warnings", lines: ["No appointment-capacity warning applies to this visiting assignment model."] },
+          {
+            heading: "Financial insights",
+            lines: visitingInsights(state.visiting, visitingResult).map((insight) => insight.text),
+          },
+        ]
+      : state.role === "clinic" && clinicResult
+        ? [
+            { heading: "Assumptions", lines: [`Occupancy: ${state.clinic.occupancyPercent}%`, `Hours per day: ${state.clinic.hoursPerDay}`, `Days per month: ${state.clinic.daysPerMonth}`, `Rental spaces: ${state.clinic.multiSpace ? state.clinic.rentalSpaces.length : 1}`] },
+            { heading: "Monthly and annual projections", lines: [moneyLine("Gross monthly revenue", clinicResult.grossMonthlyRevenue), moneyLine("Net monthly contribution", clinicResult.netMonthlyContribution), moneyLine("Annual gross revenue", clinicResult.annualGrossRevenue), moneyLine("Annual net contribution", clinicResult.annualNetContribution)] },
+            { heading: "Expense breakdown", lines: [moneyLine("Commission", clinicResult.commission), moneyLine("Operating expenses", clinicResult.additionalExpenses), moneyLine("Total expenses", clinicResult.commission + clinicResult.additionalExpenses), moneyLine("Remaining earnings", clinicResult.netMonthlyContribution)] },
+            { heading: "Break-even analysis", lines: [clinicResult.breakEvenOccupancy === null ? "Break-even occupancy: Unavailable" : `Break-even occupancy: ${clinicResult.breakEvenOccupancy}%`, clinicResult.breakEvenNote || "Break-even occupancy is reachable within the entered assumptions."] },
+            { heading: "Scenario comparison", lines: clinicScenarios(state.clinic).map((scenario) => `${scenario.label}: ${scenario.result ? formatMoney(scenario.result.netMonthlyContribution) : "Unavailable"}`) },
+            { heading: "Capacity warnings", lines: ["Clinic projections use the entered hours and occupancy. They are not historical bookings."] },
+            { heading: "Financial insights", lines: clinicInsights(state.clinic, clinicResult).map((insight) => insight.text) },
+          ]
+        : employmentMode && employmentResult
+          ? [
+              { heading: "Assumptions", lines: [moneyLine("Monthly salary", state.employment.monthlySalary), `Working days: ${state.practitioner.workingDays}`, `Rental hours per day: ${state.practitioner.rentalHoursPerDay}`, `Appointment duration: ${state.practitioner.appointmentMinutes} minutes`] },
+              { heading: "Monthly and annual projections", lines: [moneyLine("Employment monthly value", employmentResult.employmentMonthlyValue), moneyLine("Independent monthly earnings", employmentResult.independentMonthly), moneyLine("Employment annual value", employmentResult.employmentAnnualValue), moneyLine("Independent annual earnings", employmentResult.independentAnnual)] },
+              { heading: "Break-even analysis", lines: [employmentResult.requiredMonthlyPatients === null ? "Required patient volume: Unavailable" : `Appointments needed to match employment: ${employmentResult.requiredMonthlyPatients}`] },
+              { heading: "Capacity warnings", lines: [employmentResult.capacityWarning || "The entered rental schedule covers the estimated matching volume.", employmentResult.matchNote || "No additional schedule note."] },
+              { heading: "Scenario comparison", lines: [moneyLine("Monthly difference", employmentResult.monthlyDifference), moneyLine("Annual difference", employmentResult.annualDifference)] },
+              { heading: "Financial insights", lines: practitionerInsights(state.practitioner, practiceResult!, employmentResult, ownershipResult).map((insight) => insight.text) },
+            ]
+          : ownershipMode && ownershipResult
+            ? [
+                { heading: "Assumptions", lines: ["Rent versus ownership comparison using the entered capital and monthly costs."] },
+                { heading: "Monthly and annual projections", lines: [moneyLine("Monthly owning costs", ownershipResult.owningMonthly), moneyLine("Monthly renting costs", ownershipResult.rentingMonthly), moneyLine("First-year cash, owning", ownershipResult.owningFirstYear), moneyLine("First-year cash, renting", ownershipResult.rentingFirstYear)] },
+                { heading: "Break-even analysis", lines: [ownershipResult.crossoverNote] },
+                { heading: "Scenario comparison", lines: [moneyLine("Five-year cash difference", ownershipResult.fiveYearDifference)] },
+                { heading: "Capacity warnings", lines: ["Ownership figures are planning estimates, not a recommendation to buy or rent."] },
+                { heading: "Financial insights", lines: practitionerInsights(state.practitioner, practiceResult!, employmentResult, ownershipResult).map((insight) => insight.text) },
+              ]
+        : practiceResult
+          ? [
+              { heading: "Assumptions", lines: [`Patients per day: ${state.practitioner.patientsPerDay}`, `Rental hours per day: ${state.practitioner.rentalHoursPerDay}`, `Working days: ${state.practitioner.workingDays}`, `Appointment duration: ${state.practitioner.appointmentMinutes} minutes`] },
+              { heading: "Monthly and annual projections", lines: [moneyLine("Gross monthly revenue", practiceResult.grossMonthlyRevenue), moneyLine("Net monthly earnings", practiceResult.netMonthlyEarnings), moneyLine("Annual earnings", practiceResult.annualEarnings)] },
+              { heading: "Expense breakdown", lines: [moneyLine("Materials", practiceResult.materialExpenses), moneyLine("Laboratory expenses", practiceResult.laboratoryExpenses), moneyLine("Clinic rental", practiceResult.rentalExpenses), moneyLine("Assistant and professional expenses", practiceResult.additionalExpenses), moneyLine("Platform fees", practiceResult.serviceFee), moneyLine("Total expenses", practiceResult.totalExpenses), moneyLine("Remaining earnings", practiceResult.netMonthlyEarnings)] },
+              { heading: "Break-even analysis", lines: [practiceResult.breakEvenMonthlyPatients === null ? "Break-even monthly patients: Unavailable" : `Break-even monthly patients: ${practiceResult.breakEvenMonthlyPatients}`, practiceResult.breakEvenNote || "Break-even volume is reachable with the entered assumptions."] },
+              { heading: "Scenario comparison", lines: practitionerScenarios(state.practitioner).map((scenario) => `${scenario.label}: ${scenario.result ? formatMoney(scenario.result.netMonthlyEarnings) : "Unavailable"}`) },
+              { heading: "Capacity warnings", lines: [practiceResult.capacityWarning || "No capacity warning.", employmentResult?.capacityWarning || "Employment comparison is within the entered schedule or not selected."] },
+              { heading: "Financial insights", lines: practitionerInsights(state.practitioner, practiceResult, employmentResult, ownershipResult).map((insight) => insight.text) },
+            ]
+          : [{ heading: "Inputs", lines: ["Check the calculator inputs before downloading a report."] }];
+
+    const charts = visitingMode && visitingResult
+      ? [
+          { title: "Visiting assignment income", rows: visitingScenarios(state.visiting).map((scenario) => ({ label: scenario.label, value: scenario.result?.monthlyNet ?? 0 })) },
+          { title: "Visiting expense breakdown", rows: [{ label: "Transportation", value: visitingResult.monthlyTransport }, { label: "Total expenses", value: visitingResult.monthlyExpenses }, { label: "Remaining earnings", value: visitingResult.monthlyNet }] },
+        ]
+      : state.role === "clinic" && clinicResult
+        ? [
+            { title: "Occupancy vs revenue", rows: [{ label: "Occupancy percent", value: clinicResult.occupancyPercent }, { label: "Gross monthly revenue", value: clinicResult.grossMonthlyRevenue }] },
+            { title: "Gross vs net revenue", rows: [{ label: "Gross monthly revenue", value: clinicResult.grossMonthlyRevenue }, { label: "Net monthly contribution", value: clinicResult.netMonthlyContribution }] },
+            { title: "Monthly and annual projections", rows: [{ label: "Monthly gross", value: clinicResult.grossMonthlyRevenue }, { label: "Annual gross", value: clinicResult.annualGrossRevenue }, { label: "Monthly net", value: clinicResult.netMonthlyContribution }, { label: "Annual net", value: clinicResult.annualNetContribution }] },
+            { title: "Expense breakdown", rows: [{ label: "Commission", value: clinicResult.commission }, { label: "Operating expenses", value: clinicResult.additionalExpenses }] },
+            { title: "Break-even occupancy", rows: [{ label: "Current occupancy percent", value: clinicResult.occupancyPercent }, { label: "Break-even occupancy percent", value: clinicResult.breakEvenOccupancy ?? 0 }] },
+            ...(clinicResult.spaces.length > 0 ? [{ title: "Revenue by rental space", rows: clinicResult.spaces.map((space) => ({ label: space.name, value: space.grossMonthlyRevenue })) }] : []),
+          ]
+        : practiceResult
+          ? [
+              { title: "Patient volume vs earnings", rows: practitionerScenarios(state.practitioner).map((scenario) => ({ label: scenario.label, value: scenario.result?.netMonthlyEarnings ?? 0 })) },
+              { title: "Expense breakdown", rows: [{ label: "Materials", value: practiceResult.materialExpenses }, { label: "Laboratory expenses", value: practiceResult.laboratoryExpenses }, { label: "Clinic rental", value: practiceResult.rentalExpenses }, { label: "Assistant and professional expenses", value: practiceResult.additionalExpenses }, { label: "Platform fees", value: practiceResult.serviceFee }, { label: "Remaining earnings", value: practiceResult.netMonthlyEarnings }] },
+              ...(employmentResult ? [{ title: "Employment vs independent practice", rows: [{ label: "Employment monthly value", value: employmentResult.employmentMonthlyValue }, { label: "Independent monthly earnings", value: employmentResult.independentMonthly }] }] : []),
+              ...(ownershipResult ? [{ title: "Renting vs clinic ownership", rows: [{ label: "Monthly renting costs", value: ownershipResult.rentingMonthly }, { label: "Monthly owning costs", value: ownershipResult.owningMonthly }] }] : []),
+            ]
+          : [];
+
+    const blob = buildFinancialPdf({
+      title: "Financial report",
+      role: state.role === "clinic" ? "Clinic owner" : "Practitioner",
+      mode: state.role === "clinic" ? "Clinic rental revenue" : state.practiceView,
+      generatedAt: new Date().toLocaleString("en-PK", { timeZone: "Asia/Karachi" }),
+      sections,
+      charts,
+      disclaimer: DISCLAIMER,
+    });
+    downloadBlob(blob, state.role === "clinic" ? "Clinora_Clinic_Revenue_Report.pdf" : "Clinora_Practitioner_Earnings_Report.pdf");
   }
 
   const roleScenarios = scenarios.filter((scenario) => scenario.role === state.role);
@@ -136,12 +259,12 @@ export function EarningsCalculator({ initialRole }: { initialRole: Role }) {
           Explore your financial potential, compare different working arrangements and make informed decisions about your practice.
         </p>
         <div className="mt-8 flex flex-wrap gap-2" role="tablist" aria-label="Calculator role">
-          <RoleTab active={state.role === "clinic"} onClick={() => setState((current) => ({ ...current, role: "clinic" }))}>
+          <RoleTab active={state.role === "clinic"} onClick={() => { setState((current) => ({ ...current, role: "clinic" })); router.replace("/earnings-calculator?role=clinic"); }}>
             I&apos;m a Clinic Owner
           </RoleTab>
           <RoleTab
             active={state.role === "practitioner"}
-            onClick={() => setState((current) => ({ ...current, role: "practitioner" }))}
+            onClick={() => { setState((current) => ({ ...current, role: "practitioner" })); router.replace(`/earnings-calculator?role=practitioner&mode=${state.practiceView}`); }}
           >
             I&apos;m a Practitioner
           </RoleTab>
@@ -158,9 +281,13 @@ export function EarningsCalculator({ initialRole }: { initialRole: Role }) {
               ? clinicResult
                 ? formatMoney(clinicResult.grossMonthlyRevenue)
                 : "Check inputs"
-              : practiceResult
-                ? formatMoney(practiceResult.netMonthlyEarnings)
-                : "Check inputs"}
+              : state.practiceView === "visiting"
+                ? visitingResult
+                  ? formatMoney(visitingResult.monthlyNet)
+                  : "Check inputs"
+                : practiceResult
+                  ? formatMoney(practiceResult.netMonthlyEarnings)
+                  : "Check inputs"}
           </p>
         </div>
       </div>
@@ -215,6 +342,25 @@ export function EarningsCalculator({ initialRole }: { initialRole: Role }) {
                       updateClinic({ occupancyPercent: scenario.occupancyPercent });
                     }
                   }}
+                />
+              ))
+            : state.practiceView === "visiting"
+            ? visitingScenarios(state.visiting).map((scenario) => (
+                <ScenarioCard
+                  key={scenario.id}
+                  title={scenario.label}
+                  rows={
+                    scenario.result
+                      ? [
+                          ["Assignments", formatQuantity(scenario.input.assignmentsPerMonth, 0)],
+                          ["Monthly gross", formatMoney(scenario.result.monthlyGross)],
+                          ["Monthly expenses", formatMoney(scenario.result.monthlyExpenses)],
+                          ["Estimated monthly earnings", formatMoney(scenario.result.monthlyNet)],
+                          ["Estimated annual earnings", formatMoney(scenario.result.annualNet)],
+                        ]
+                      : []
+                  }
+                  onApply={() => setState((current) => ({ ...current, visiting: scenario.input }))}
                 />
               ))
             : practitionerScenarios(state.practitioner).map((scenario) => (
@@ -393,9 +539,11 @@ export function EarningsCalculator({ initialRole }: { initialRole: Role }) {
         <div className="mt-6 grid gap-3">
           {(state.role === "clinic" && clinicResult
             ? clinicInsights(state.clinic, clinicResult)
-            : practiceResult
-              ? practitionerInsights(state.practitioner, practiceResult, employmentResult, ownershipResult)
-              : []
+            : state.practiceView === "visiting" && visitingResult
+              ? visitingInsights(state.visiting, visitingResult)
+              : practiceResult
+                ? practitionerInsights(state.practitioner, practiceResult, employmentResult, ownershipResult)
+                : []
           ).map((insight) => (
             <p key={insight.id} className="rounded-2xl border border-[#E5EAE9] bg-white p-4 text-sm leading-relaxed text-[#142D36]">
               {insight.text}
@@ -405,16 +553,7 @@ export function EarningsCalculator({ initialRole }: { initialRole: Role }) {
       </section>
 
       <section className="container-page flex flex-wrap gap-3 pb-8 no-print">
-        <Button
-          type="button"
-          onClick={() =>
-            printReport(
-              state.role === "clinic"
-                ? "Clinora_Clinic_Revenue_Report.pdf"
-                : "Clinora_Practitioner_Earnings_Report.pdf",
-            )
-          }
-        >
+        <Button type="button" onClick={downloadReport}>
           Download My Financial Report
         </Button>
         <Button type="button" variant="outline" onClick={() => window.print()}>
@@ -453,6 +592,8 @@ export function EarningsCalculator({ initialRole }: { initialRole: Role }) {
       </div>
 
       <PrintReport
+        visiting={state.role === "practitioner" && state.practiceView === "visiting" ? visitingResult : null}
+        visitingInput={state.visiting}
         role={state.role}
         clinic={state.clinic}
         clinicResult={clinicResult}
@@ -620,8 +761,10 @@ function ClinicPanel({
                 Consolidated occupancy is total booked hours divided by total available hours. Break-even uses each space&apos;s share of available hours and its hourly rate, after the optional commission. Shared expenses are counted once.
               </p>
             ) : null}
-            <BarChart title="Occupancy vs revenue" rows={occupancyRows} highlight={`${input.multiSpace ? Math.round(result.occupancyPercent) : input.occupancyPercent}%`} />
-            <LineChart title="Annual revenue projection" points={cumulative} />
+            <BarChart title="Occupancy vs revenue" rows={occupancyRows} highlight={`${input.multiSpace ? Math.round(result.occupancyPercent) : input.occupancyPercent}%`} scalable />
+            <BarChart title="Gross vs net revenue" rows={[{ label: "Gross monthly revenue", value: result.grossMonthlyRevenue }, { label: "Net monthly contribution", value: result.netMonthlyContribution }]} scalable />
+            <LineChart title="Monthly and annual revenue projection" points={cumulative} scalable />
+            <BarChart title="Break-even occupancy" rows={[{ label: "Current occupancy %", value: result.occupancyPercent }, { label: "Break-even occupancy %", value: result.breakEvenOccupancy ?? 0 }]} />
             <BreakdownChart
               title="Revenue breakdown"
               rows={[
@@ -741,7 +884,7 @@ function PractitionerPanel({
             ["visiting", "Visiting Specialist Earnings"],
           ] as const
         ).map(([id, label]) => (
-          <Button key={id} type="button" variant={state.practiceView === id ? "dark" : "outline"} onClick={() => onChange((current) => ({ ...current, practiceView: id }))}>
+          <Button key={id} type="button" variant={state.practiceView === id ? "dark" : "outline"} onClick={() => { onChange((current) => ({ ...current, practiceView: id })); window.history.replaceState(null, "", `/earnings-calculator?role=practitioner&mode=${id}`); }}>
             {label}
           </Button>
         ))}
@@ -829,7 +972,11 @@ function PractitionerPanel({
                   <Metric label="Gross monthly patient revenue" value={formatMoney(practice.grossMonthlyRevenue)} />
                   <Metric label="Monthly clinic rental expenses" value={formatMoney(practice.rentalExpenses)} />
                   <Metric label="Monthly material expenses" value={formatMoney(practice.materialExpenses)} />
-                  <Metric label="Additional professional expenses" value={formatMoney(practice.additionalExpenses)} />
+                  <Metric label="Monthly laboratory expenses" value={formatMoney(practice.laboratoryExpenses)} />
+                  <Metric label="Assistant and professional expenses" value={formatMoney(practice.additionalExpenses)} />
+                  <Metric label="Platform fees" value={formatMoney(practice.serviceFee)} />
+                  <Metric label="Total expenses" value={formatMoney(practice.totalExpenses)} />
+                  <Metric label="Remaining earnings" value={formatMoney(practice.netMonthlyEarnings)} />
                   <Metric label="Estimated monthly earnings" value={formatMoney(practice.netMonthlyEarnings)} />
                   <Metric label="Estimated annual earnings" value={formatMoney(practice.annualEarnings)} />
                   <Metric label="Average daily earnings" value={practice.dailyEarnings === null ? "Unavailable" : formatMoney(practice.dailyEarnings)} />
@@ -843,14 +990,17 @@ function PractitionerPanel({
                 <BreakdownChart
                   title="Monthly earnings breakdown"
                   rows={[
-                    { label: "Clinic rental costs", value: practice.rentalExpenses },
-                    { label: "Material costs", value: practice.materialExpenses + practice.laboratoryExpenses },
-                    { label: "Professional expenses", value: practice.additionalExpenses },
+                    { label: "Materials", value: practice.materialExpenses },
+                    { label: "Laboratory expenses", value: practice.laboratoryExpenses },
+                    { label: "Clinic rental", value: practice.rentalExpenses },
+                    { label: "Assistant and professional expenses", value: practice.additionalExpenses },
                     { label: "Platform fees", value: practice.serviceFee },
-                    { label: "Remaining earnings", value: Math.max(0, practice.netMonthlyEarnings) },
+                    { label: "Total expenses", value: practice.totalExpenses },
+                    { label: "Remaining earnings", value: practice.netMonthlyEarnings },
                   ]}
                 />
                 <BarChart
+                  scalable
                   title="Patient volume vs earnings"
                   rows={[0.6, 1, 1.4].map((factor) => {
                     const scenario = practitionerScenarios(input).find((item) => item.factor === factor);
@@ -931,9 +1081,12 @@ function PractitionerPanel({
                 <Metric label="Estimated annual financial difference" value={formatMoney(employment.annualDifference)} />
                 <Metric label="Percentage difference" value={formatPercent(employment.percentageDifference)} />
               </div>
-              {employment.requiredMonthlyPatients !== null ? (
+              {employment.capacityWarning ? (
+                <p className="rounded-2xl border border-[#F3D2A2] bg-[#FFF8EE] p-4 text-sm text-[#102A36]">{employment.matchNote}</p>
+              ) : employment.requiredMonthlyPatients !== null ? (
                 <p className="rounded-2xl bg-white p-4 text-sm text-[#142D36]">
                   Based on your assumptions, you would need approximately {formatQuantity(employment.requiredMonthlyPatients, 0)} patients per month to match your current employment income.
+                  {employment.maxMonthlyAppointments !== null ? ` Your current rental schedule accommodates approximately ${employment.maxMonthlyAppointments} appointments per month.` : ""}
                 </p>
               ) : (
                 <p className="text-sm text-[#B45309]">{employment.matchNote}</p>
@@ -1028,7 +1181,15 @@ function LabeledNumber({ label, value, onChange }: { label: string; value: numbe
   return (
     <label className="text-xs text-[#64748B]">
       {label}
-      <Input className="mt-1" type="number" value={value} onChange={(event) => onChange(Number(event.target.value))} />
+      <Input
+        className="mt-1"
+        type="number"
+        value={Number.isFinite(value) ? value : 0}
+        onChange={(event) => {
+          const next = Number(event.target.value);
+          onChange(Number.isFinite(next) ? next : 0);
+        }}
+      />
     </label>
   );
 }
@@ -1190,6 +1351,22 @@ function VisitingPanel({
             <Metric label="Effective hourly earnings" value={result.hourlyEarnings === null ? "Unavailable" : formatMoney(result.hourlyEarnings)} />
             <Metric label="Monthly transportation expenses" value={formatMoney(result.monthlyTransport)} />
             <Metric label="Total professional expenses" value={formatMoney(result.monthlyExpenses)} />
+            <BreakdownChart
+              title="Visiting assignment expense breakdown"
+              rows={[
+                { label: "Transportation", value: result.monthlyTransport },
+                { label: "Other assignment expenses", value: Math.max(0, result.monthlyExpenses - result.monthlyTransport) },
+                { label: "Remaining earnings", value: result.monthlyNet },
+              ]}
+            />
+            <BarChart
+              scalable
+              title="Visiting assignment income"
+              rows={visitingScenarios(input).map((scenario) => ({
+                label: scenario.label,
+                value: scenario.result?.monthlyNet ?? 0,
+              }))}
+            />
           </>
         ) : null}
         <div className="rounded-2xl border border-[#E5EAE9] bg-white p-4">
@@ -1290,6 +1467,8 @@ function PrintReport({
   practitioner,
   practiceResult,
   employment,
+  visiting,
+  visitingInput,
 }: {
   role: Role;
   clinic: ClinicCalculatorInput;
@@ -1297,6 +1476,8 @@ function PrintReport({
   practitioner: PractitionerCalculatorInput;
   practiceResult: ReturnType<typeof calculatePractitioner>;
   employment: ReturnType<typeof compareEmployment>;
+  visiting: ReturnType<typeof calculateVisiting>;
+  visitingInput: VisitingInput;
 }) {
   return (
     <section className="print-only container-page py-8">
@@ -1318,15 +1499,30 @@ function PrintReport({
           <p>Optional commission: {formatMoney(clinicResult.commission)}</p>
         </div>
       ) : null}
-      {role === "practitioner" && practiceResult ? (
+      {role === "practitioner" && visiting ? (
+        <div className="mt-6 space-y-2 text-sm">
+          <p>Calculator mode: Visiting specialist earnings</p>
+          <p>Assignments per month: {visitingInput.assignmentsPerMonth}</p>
+          <p>Compensation per assignment: {formatMoney(visitingInput.compensationPerAssignment)}</p>
+          <p>Transportation per assignment: {formatMoney(visitingInput.transportPerAssignment)}</p>
+          <p>Other expenses per assignment: {formatMoney(visitingInput.otherPerAssignment)}</p>
+          <p>Monthly gross: {formatMoney(visiting.monthlyGross)}</p>
+          <p>Monthly expenses: {formatMoney(visiting.monthlyExpenses)}</p>
+          <p>Monthly net earnings: {formatMoney(visiting.monthlyNet)}</p>
+          <p>Annual net earnings: {formatMoney(visiting.annualNet)}</p>
+        </div>
+      ) : null}
+      {role === "practitioner" && !visiting && practiceResult ? (
         <div className="mt-6 space-y-2 text-sm">
           <p>Monthly earnings: {formatMoney(practiceResult.netMonthlyEarnings)}</p>
           <p>Annual earnings: {formatMoney(practiceResult.annualEarnings)}</p>
           <p>Gross monthly revenue: {formatMoney(practiceResult.grossMonthlyRevenue)}</p>
           <p>Rental expenses: {formatMoney(practiceResult.rentalExpenses)}</p>
           <p>Material expenses: {formatMoney(practiceResult.materialExpenses)}</p>
+          <p>Laboratory expenses: {formatMoney(practiceResult.laboratoryExpenses)}</p>
           <p>Break-even monthly patients: {practiceResult.breakEvenMonthlyPatients ?? "Unavailable"}</p>
           {employment ? <p>Employment monthly value: {formatMoney(employment.employmentMonthlyValue)}</p> : null}
+          {employment?.capacityWarning ? <p>{employment.capacityWarning}</p> : null}
         </div>
       ) : null}
       <p className="mt-6 text-xs leading-relaxed text-[#64748B]">{DISCLAIMER}</p>

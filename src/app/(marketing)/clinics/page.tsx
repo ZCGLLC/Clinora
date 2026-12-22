@@ -6,6 +6,11 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { CLINICAL_AMENITIES, KARACHI_AREAS } from "@/lib/demo/constants";
 import { filterClinics } from "@/lib/demo/search";
+import { clinicMatchesReputation, matchReasons, rankByPreference, sortByReputation } from "@/lib/reputation/search";
+import { summarizeReputation } from "@/lib/reputation/engine";
+import { reputationFromStore } from "@/lib/reputation/dataset";
+import { PreferencePanel } from "@/components/marketplace/preference-panel";
+import { FilterShell } from "@/components/marketplace/filter-shell";
 import { getDemoStore } from "@/lib/demo/store";
 
 export const metadata = { title: "Find Clinics" };
@@ -17,12 +22,41 @@ export default async function ClinicsPage({
 }) {
   const params = await searchParams;
   const store = await getDemoStore();
-  const filtered = filterClinics({
+  const reputationFiltered = filterClinics({
     clinics: store.clinics,
     resources: store.resources,
     bookings: store.bookings,
     params,
+  }).filter((row) => clinicMatchesReputation(store, row.clinic, params));
+  const priorities = (params.priorities || "").split(",").filter(Boolean);
+  const sorted = sortByReputation(reputationFiltered, params.sort, (row) => {
+    const summary = summarizeReputation(reputationFromStore(store), "clinic", row.clinic.id);
+    return {
+      rating: summary.overall,
+      reviews: summary.reviewCount,
+      completed: summary.completedEngagements,
+      repeat: summary.repeatRate,
+      response: summary.responseHours,
+      price: row.startingPrice,
+      availability: row.nextAvailable ? 1 : 0,
+    };
   });
+  const filtered = !params.sort && priorities.length > 0
+    ? rankByPreference(sorted, (row) => {
+        const summary = summarizeReputation(reputationFromStore(store), "clinic", row.clinic.id);
+        return matchReasons(priorities, {
+          location: Boolean(params.location) && row.clinic.area === params.location,
+          price: Boolean(params.maxPrice) && row.startingPrice <= Number(params.maxPrice),
+          equipment: Boolean(params.equipment) && row.resources.some((resource) => resource.equipment.includes(params.equipment || "")),
+          cleanliness: (summary.categories.find((item) => item.key === "cleanliness")?.average || 0) >= 4,
+          staff: (summary.categories.find((item) => item.key === "staff")?.average || 0) >= 4,
+          availability: row.resources.some((resource) => resource.available),
+          reputation: (summary.overall || 0) >= 4,
+          repeat: (summary.repeatRate || 0) >= 50,
+        }).length;
+      })
+    : sorted;
+  const compare = (params.compare || "").split(",").filter(Boolean).slice(0, 3);
   const active = Object.entries(params).filter(
     ([key, value]) => value && value !== "Any" && value !== "Karachi" && key !== "view" && key !== "sort",
   );
@@ -43,7 +77,28 @@ export default async function ClinicsPage({
     verified: "Verified",
     parking: "Parking",
     service: "Space type",
+    minRating: "Minimum rating",
+    minReviews: "Minimum reviews",
+    cleanliness: "Cleanliness",
+    equipmentRating: "Equipment rating",
+    staffRating: "Staff rating",
+    communicationRating: "Communication rating",
+    valueRating: "Value rating",
+    minRepeat: "Returning practitioner rate",
+    minRecommend: "Would work here again",
+    minAccept: "Acceptance rate",
+    maxCancel: "Maximum cancellation",
+    maxResponse: "Response time",
+    includeNew: "Include new profiles",
+    priorities: "Priorities",
+    compare: "Comparison",
   };
+
+  function withoutFilter(key: string) {
+    const next = clean(params);
+    delete next[key];
+    return `/clinics?${new URLSearchParams(next).toString()}`;
+  }
 
   return (
     <div className="container-page py-12 md:py-16">
@@ -55,7 +110,8 @@ export default async function ClinicsPage({
         </p>
       </div>
 
-      <form method="get" className="mt-8 grid gap-3 rounded-2xl border border-[#E5EAE9] bg-white p-4 md:grid-cols-3 xl:grid-cols-4">
+      <FilterShell resultCount={filtered.length}>
+      <form method="get" className="grid gap-3 rounded-2xl border border-[#E5EAE9] bg-white p-4 md:grid-cols-3 xl:grid-cols-4">
         <div>
           <Label htmlFor="city">City</Label>
           <Select id="city" name="city" defaultValue={params.city || "Karachi"} className="mt-1.5">
@@ -138,17 +194,6 @@ export default async function ClinicsPage({
             <option value="approval">Approval required</option>
           </Select>
         </div>
-        <div>
-          <Label htmlFor="sort">Sort</Label>
-          <Select id="sort" name="sort" defaultValue={params.sort || "recommended"} className="mt-1.5">
-            <option value="recommended">Recommended</option>
-            <option value="price-asc">Lowest price</option>
-            <option value="price-desc">Highest price</option>
-            <option value="rating">Highest rated</option>
-            <option value="availability">Earliest availability</option>
-            <option value="distance">Distance</option>
-          </Select>
-        </div>
         <label className="flex items-center gap-2 self-end text-sm">
           <input type="checkbox" name="verified" value="1" defaultChecked={params.verified === "1"} />
           Verified clinics
@@ -159,6 +204,80 @@ export default async function ClinicsPage({
         </label>
         <input type="hidden" name="view" value={params.view || "list"} />
         {params.service ? <input type="hidden" name="service" value={params.service} /> : null}
+        <div>
+          <Label htmlFor="minRating">Minimum overall rating</Label>
+          <Select id="minRating" name="minRating" defaultValue={params.minRating || ""} className="mt-1.5">
+            <option value="">Any rating</option>
+            <option value="3">3+</option>
+            <option value="4">4+</option>
+            <option value="4.5">4.5+</option>
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor="minReviews">Minimum review count</Label>
+          <Input id="minReviews" name="minReviews" type="number" min="0" defaultValue={params.minReviews || ""} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="cleanliness">Cleanliness rating</Label>
+          <Input id="cleanliness" name="cleanliness" type="number" min="1" max="5" step="0.1" defaultValue={params.cleanliness || ""} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="equipmentRating">Equipment quality rating</Label>
+          <Input id="equipmentRating" name="equipmentRating" type="number" min="1" max="5" step="0.1" defaultValue={params.equipmentRating || ""} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="staffRating">Staff professionalism rating</Label>
+          <Input id="staffRating" name="staffRating" type="number" min="1" max="5" step="0.1" defaultValue={params.staffRating || ""} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="communicationRating">Communication rating</Label>
+          <Input id="communicationRating" name="communicationRating" type="number" min="1" max="5" step="0.1" defaultValue={params.communicationRating || ""} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="valueRating">Value for money rating</Label>
+          <Input id="valueRating" name="valueRating" type="number" min="1" max="5" step="0.1" defaultValue={params.valueRating || ""} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="minRepeat">Returning practitioner rate</Label>
+          <Input id="minRepeat" name="minRepeat" type="number" min="0" max="100" defaultValue={params.minRepeat || ""} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="minRecommend">Would work here again %</Label>
+          <Input id="minRecommend" name="minRecommend" type="number" min="0" max="100" defaultValue={params.minRecommend || ""} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="minAccept">Booking acceptance rate</Label>
+          <Input id="minAccept" name="minAccept" type="number" min="0" max="100" defaultValue={params.minAccept || ""} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="maxCancel">Maximum cancellation rate</Label>
+          <Input id="maxCancel" name="maxCancel" type="number" min="0" max="100" defaultValue={params.maxCancel || ""} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="maxResponse">Maximum response time (hours)</Label>
+          <Input id="maxResponse" name="maxResponse" type="number" min="0" defaultValue={params.maxResponse || ""} className="mt-1.5" />
+        </div>
+        <div>
+          <Label htmlFor="sort">Sort</Label>
+          <Select id="sort" name="sort" defaultValue={params.sort || ""} className="mt-1.5">
+            <option value="">Recommended</option>
+            <option value="rating">Highest rated</option>
+            <option value="reviews">Most reviewed</option>
+            <option value="completed">Most completed engagements</option>
+            <option value="repeat">Highest repeat engagement rate</option>
+            <option value="response">Fastest response</option>
+            <option value="price-asc">Lowest price</option>
+            <option value="price-desc">Highest price</option>
+            <option value="availability">Earliest availability</option>
+          </Select>
+        </div>
+        <label className="flex items-center gap-2 self-end text-sm">
+          <input type="checkbox" name="includeNew" value="1" defaultChecked={params.includeNew === "1"} />
+          Include newly registered clinics without established ratings
+        </label>
+        <div className="md:col-span-3 xl:col-span-4">
+          <PreferencePanel role="clinic" initial={params.priorities} />
+        </div>
         <div className="flex items-end gap-2 md:col-span-2">
           <Button type="submit">Apply filters</Button>
           <Button asChild variant="outline">
@@ -166,9 +285,15 @@ export default async function ClinicsPage({
           </Button>
         </div>
       </form>
+      </FilterShell>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[#64748B]">{filtered.length} clinics</p>
+        <p className="text-sm text-[#64748B]">{filtered.length} {filtered.length === 1 ? "clinic" : "clinics"}</p>
+        {compare.length > 0 ? (
+          <Button asChild size="sm">
+            <Link href={`/clinics/compare?ids=${compare.join(",")}`}>Compare {compare.length}</Link>
+          </Button>
+        ) : null}
         <div className="flex gap-2">
           <Button asChild variant={params.view === "map" ? "outline" : "default"} size="sm">
             <Link href={`/clinics?${new URLSearchParams({ ...clean(params), view: "list" }).toString()}`}>List</Link>
@@ -182,24 +307,59 @@ export default async function ClinicsPage({
       {active.length > 0 ? (
         <div className="mt-3 flex flex-wrap gap-2">
           {active.map(([key, value]) => (
-            <span key={key} className="rounded-full bg-[#DDF3EE] px-3 py-1 text-xs text-[#087F78]">
-              {filterLabels[key] || key}: {key === "date" && value ? formatChipDate(value) : value}
-            </span>
+            <Link key={key} href={withoutFilter(key)} className="rounded-full bg-[#DDF3EE] px-3 py-1 text-xs text-[#087F78]">
+              {filterLabels[key] || key}: {key === "date" && value ? formatChipDate(value) : value} ×
+            </Link>
           ))}
         </div>
       ) : null}
 
       <div className="mt-8">
         <ClinicResults
-          rows={filtered.map((row) => ({
-            clinic: row.clinic,
-            resources: row.resources,
-            resource: [...row.resources].sort((a, b) => a.hourlyPrice - b.hourlyPrice)[0],
-          }))}
+          rows={filtered.map((row) => {
+            const summary = summarizeReputation(reputationFromStore(store), "clinic", row.clinic.id);
+            return {
+              clinic: row.clinic,
+              resources: row.resources,
+              resource: [...row.resources].sort((a, b) => a.hourlyPrice - b.hourlyPrice)[0],
+              publishedRating: summary.overall,
+              publishedReviewCount: summary.reviewCount,
+              matchNotes: priorities.length > 0 ? matchReasons(priorities, {
+                location: Boolean(params.location) && row.clinic.area === params.location,
+                price: Boolean(params.maxPrice) && row.startingPrice <= Number(params.maxPrice),
+                equipment: Boolean(params.equipment) && row.resources.some((resource) => resource.equipment.includes(params.equipment || "")),
+                cleanliness: (summary.categories.find((item) => item.key === "cleanliness")?.average || 0) >= 4,
+                staff: (summary.categories.find((item) => item.key === "staff")?.average || 0) >= 4,
+                availability: row.resources.some((resource) => resource.available),
+                reputation: (summary.overall || 0) >= 4,
+                repeat: (summary.repeatRate || 0) >= 50,
+              }) : [],
+            };
+          })}
           view={params.view}
           date={params.date}
+          compare={compare}
+          compareBase={`/clinics?${new URLSearchParams(clean(params)).toString()}`}
         />
       </div>
+      {priorities.length > 0 ? (
+        <ul className="mt-4 space-y-1 text-sm text-[#64748B]">
+          {filtered.map((row) => {
+            const summary = summarizeReputation(reputationFromStore(store), "clinic", row.clinic.id);
+            const reasons = matchReasons(priorities, {
+              location: Boolean(params.location),
+              price: Boolean(params.maxPrice),
+              equipment: Boolean(params.equipment),
+              cleanliness: (summary.categories.find((item) => item.key === "cleanliness")?.average || 0) >= 4,
+              staff: (summary.categories.find((item) => item.key === "staff")?.average || 0) >= 4,
+              availability: Boolean(params.date),
+              reputation: (summary.overall || 0) >= 4,
+              repeat: (summary.repeatRate || 0) >= 50,
+            });
+            return <li key={row.clinic.id}>{row.clinic.name}: {reasons.join(" ") || "No selected preference matched yet."}</li>;
+          })}
+        </ul>
+      ) : null}
       {filtered.length === 0 ? (
         <p className="mt-10 text-center text-sm text-[#64748B]">No clinics match these filters.</p>
       ) : null}
