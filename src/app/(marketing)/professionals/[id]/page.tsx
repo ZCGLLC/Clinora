@@ -1,10 +1,25 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatPKR, initials } from "@/lib/utils";
 import { getPractitionerById } from "@/lib/demo/queries";
+import type { CredentialCheckStatus } from "@/types";
+
+const checkLabels: Record<string, string> = {
+  identity: "Identity",
+  registration: "Professional registration",
+  education: "Educational qualifications",
+  specialty: "Specialty certifications",
+  employment: "Employment history",
+  procedures: "Procedure-specific experience",
+};
+
+function statusLabel(status: CredentialCheckStatus | string) {
+  return status.replaceAll("_", " ");
+}
 
 export default async function ProfessionalDetailPage({
   params,
@@ -18,6 +33,7 @@ export default async function ProfessionalDetailPage({
 
   return (
     <div className="container-page py-12 md:py-16">
+      <Breadcrumbs items={[{ href: "/professionals", label: "Find Professionals" }, { label: practitioner.displayName }]} />
       <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
         <aside className="rounded-3xl border border-[#E5EAE9] bg-white p-6">
           <div className="relative mx-auto h-40 w-40 overflow-hidden rounded-3xl bg-[#DDF3EE]">
@@ -31,7 +47,7 @@ export default async function ProfessionalDetailPage({
           </div>
           <h1 className="mt-6 text-center text-2xl font-semibold text-[#102A36]">{practitioner.displayName}</h1>
           <p className="mt-1 text-center text-sm text-[#64748B]">
-            {practitioner.education} · {practitioner.yearsExperience} years experience
+            {practitioner.designation || practitioner.profession} · {practitioner.yearsExperience} years
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <Badge>{practitioner.primarySpecialty}</Badge>
@@ -39,55 +55,116 @@ export default async function ProfessionalDetailPage({
             {practitioner.isDemo ? <Badge variant="warning">Demo profile</Badge> : null}
           </div>
           <div className="mt-6 grid gap-2">
-            <Button asChild><Link href="/login">Invite to Opportunity</Link></Button>
-            <Button asChild variant="outline"><Link href="/login">Message</Link></Button>
+            <Button asChild><Link href="/login">Invite to opportunity</Link></Button>
+            <Button asChild variant="outline"><Link href="/login">Request availability</Link></Button>
+            <Button asChild variant="outline"><Link href="/login">Send message</Link></Button>
+            <Button asChild variant="ghost"><Link href={`/professionals/compare?ids=${practitioner.id}`}>Compare professional</Link></Button>
           </div>
           <dl className="mt-8 space-y-3 text-sm">
-            <div className="flex justify-between gap-4"><dt className="text-[#64748B]">Locations</dt><dd className="text-right text-[#102A36]">{practitioner.preferredLocations.join(", ")}</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-[#64748B]">Travel radius</dt><dd className="text-[#102A36]">{practitioner.travelRadiusKm} km</dd></div>
-            <div className="flex justify-between gap-4"><dt className="text-[#64748B]">Expected rate</dt><dd className="text-[#102A36]">{practitioner.hourlyRateExpectation ? formatPKR(practitioner.hourlyRateExpectation) + "/hr" : "On request"}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-[#64748B]">City</dt><dd>{practitioner.city}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-[#64748B]">Preferred locations</dt><dd className="text-right">{practitioner.preferredLocations.join(", ")}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-[#64748B]">Travel radius</dt><dd>{practitioner.travelRadiusKm} km</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-[#64748B]">Languages</dt><dd>{(practitioner.languages || []).join(", ")}</dd></div>
+            <div className="flex justify-between gap-4"><dt className="text-[#64748B]">Expected rate</dt><dd>{practitioner.hourlyRateExpectation ? `${formatPKR(practitioner.hourlyRateExpectation)}/hr` : "On request"}</dd></div>
           </dl>
         </aside>
 
         <div className="space-y-10">
           <section>
-            <h2 className="text-xl font-semibold text-[#102A36]">Biography</h2>
+            <h2 className="text-xl font-semibold text-[#102A36]">Professional overview</h2>
             <p className="mt-3 leading-relaxed text-[#475569]">{practitioner.bio}</p>
+            <p className="mt-2 text-sm text-[#64748B]">{practitioner.education} · {practitioner.institution}</p>
+            <p className="mt-1 text-sm text-[#64748B]">Subspecialty: {practitioner.subspecialties.join(", ") || "Not listed"}</p>
           </section>
+
           <section>
-            <h2 className="text-xl font-semibold text-[#102A36]">Verified credentials summary</h2>
-            <p className="mt-3 text-sm text-[#64748B]">
-              Registration and qualification documents were reviewed manually. Private identity documents, registration evidence files and references are not displayed publicly.
+            <h2 className="text-xl font-semibold text-[#102A36]">Verification centre</h2>
+            <p className="mt-2 text-sm text-[#64748B]">
+              Private identity documents and certification files are never displayed publicly.
             </p>
-          </section>
-          <section>
-            <h2 className="text-xl font-semibold text-[#102A36]">Procedural expertise</h2>
-            <div className="mt-4 space-y-3">
-              {practitioner.procedures.map((proc) => (
-                <div key={proc.id} className="rounded-2xl border border-[#E5EAE9] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-medium text-[#102A36]">{proc.name}</p>
-                    <Badge variant={proc.source === "verified" ? "success" : "secondary"}>
-                      {proc.source === "verified" ? "Verified experience" : "Self-reported"}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-sm text-[#64748B]">{proc.yearsExperience} years · {proc.specialty}</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {Object.entries(practitioner.verificationChecks || {}).map(([key, status]) => (
+                <div key={key} className="flex items-center justify-between rounded-xl border border-[#E5EAE9] px-4 py-3 text-sm">
+                  <span>{checkLabels[key] || key}</span>
+                  <Badge variant={status === "verified" ? "success" : "secondary"}>{statusLabel(status)}</Badge>
                 </div>
               ))}
             </div>
           </section>
+
           <section>
-            <h2 className="text-xl font-semibold text-[#102A36]">Experience timeline</h2>
+            <h2 className="text-xl font-semibold text-[#102A36]">Procedure-specific expertise</h2>
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className="text-left text-[#64748B]">
+                    <th className="py-2 pr-4">Procedure</th>
+                    <th className="py-2 pr-4">Years</th>
+                    <th className="py-2 pr-4">Procedures</th>
+                    <th className="py-2 pr-4">Status</th>
+                    <th className="py-2">Last review</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {practitioner.procedures.map((proc) => (
+                    <tr key={proc.id} className="border-t border-[#E5EAE9]">
+                      <td className="py-3 pr-4 font-medium text-[#102A36]">{proc.name}</td>
+                      <td className="py-3 pr-4">{proc.yearsExperience}</td>
+                      <td className="py-3 pr-4">{proc.proceduresPerformed ?? "—"}</td>
+                      <td className="py-3 pr-4">{proc.source === "verified" ? "Verified" : "Self-reported"}</td>
+                      <td className="py-3">{proc.lastReviewedAt ? proc.lastReviewedAt.slice(0, 10) : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-[#102A36]">Employment history</h2>
             <div className="mt-4 space-y-3">
               {practitioner.employmentHistory.map((job) => (
                 <div key={job.id} className="rounded-2xl border border-[#E5EAE9] p-4">
                   <p className="font-medium text-[#102A36]">{job.position}</p>
                   <p className="text-sm text-[#64748B]">{job.organization}</p>
+                  <p className="mt-1 text-sm text-[#64748B]">{job.startDate} – {job.endDate || "Present"}</p>
                   <p className="mt-2 text-sm text-[#64748B]">{job.responsibilities}</p>
+                  <p className="mt-1 text-sm text-[#64748B]">Procedures: {job.proceduresPerformed.join(", ")}</p>
+                  <Badge className="mt-2" variant="secondary">{statusLabel(job.verificationStatus || "self_reported")}</Badge>
                 </div>
               ))}
             </div>
           </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-[#102A36]">Professional performance</h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {[
+                ["Completed assignments", practitioner.completedAssignments ?? 0],
+                ["Response time", `${practitioner.responseTimeHours ?? "—"} hours`],
+                ["Booking reliability", `${practitioner.bookingReliability ?? "—"}%`],
+                ["Repeat engagements", practitioner.repeatEngagements ?? 0],
+              ].map(([label, value]) => (
+                <div key={String(label)} className="rounded-2xl border border-[#E5EAE9] p-4">
+                  <p className="text-sm text-[#64748B]">{label}</p>
+                  <p className="mt-1 text-xl font-semibold text-[#102A36]">{value}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-semibold text-[#102A36]">Availability</h2>
+            <dl className="mt-4 grid gap-2 sm:grid-cols-2">
+              {Object.entries(practitioner.availability).map(([day, slots]) => (
+                <div key={day} className="flex justify-between rounded-xl bg-[#FAFBFA] px-4 py-3 text-sm">
+                  <dt className="capitalize text-[#64748B]">{day}</dt>
+                  <dd>{slots.length ? slots.map((slot: { start: string; end: string }) => `${slot.start}–${slot.end}`).join(", ") : "Unavailable"}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
           <section>
             <h2 className="text-xl font-semibold text-[#102A36]">Reviews</h2>
             {reviews.length === 0 ? (

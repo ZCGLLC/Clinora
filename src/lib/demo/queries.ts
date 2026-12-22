@@ -1,4 +1,5 @@
 import "server-only";
+import { lowestStartingPrice } from "@/lib/demo/pricing";
 import { getDemoStore } from "@/lib/demo/store";
 import type {
   Clinic,
@@ -8,15 +9,19 @@ import type {
 } from "@/types";
 
 export async function getPublishedClinics(): Promise<
-  Array<{ clinic: Clinic; resource?: ClinicResource }>
+  Array<{ clinic: Clinic; resource?: ClinicResource; resources: ClinicResource[] }>
 > {
   const store = await getDemoStore();
   return store.clinics
     .filter((c) => c.published && c.verificationStatus === "verified")
-    .map((clinic) => ({
-      clinic,
-      resource: store.resources.find((r) => r.clinicId === clinic.id),
-    }));
+    .map((clinic) => {
+      const resources = store.resources.filter((r) => r.clinicId === clinic.id);
+      const available = resources.filter((r) => r.available);
+      const cheapest = [...(available.length ? available : resources)].sort(
+        (a, b) => a.hourlyPrice - b.hourlyPrice,
+      )[0];
+      return { clinic, resource: cheapest, resources };
+    });
 }
 
 export async function getClinicBySlug(slug: string) {
@@ -27,7 +32,22 @@ export async function getClinicBySlug(slug: string) {
   const reviews = store.reviews.filter(
     (r) => r.toEntityType === "clinic" && r.toEntityId === clinic.id && r.published,
   );
-  return { clinic, resources, reviews, store };
+  const bookings = store.bookings.filter((b) => b.clinicId === clinic.id);
+  const similar = store.clinics
+    .filter(
+      (item) =>
+        item.id !== clinic.id &&
+        item.published &&
+        item.verificationStatus === "verified" &&
+        item.specialties.some((specialty) => clinic.specialties.includes(specialty)),
+    )
+    .sort((a, b) => Number(b.area === clinic.area) - Number(a.area === clinic.area))
+    .slice(0, 3)
+    .map((item) => ({
+      clinic: item,
+      startingPrice: lowestStartingPrice(store.resources.filter((r) => r.clinicId === item.id)),
+    }));
+  return { clinic, resources, reviews, bookings, similar, store };
 }
 
 export async function getPublicPractitioners(): Promise<PractitionerProfile[]> {

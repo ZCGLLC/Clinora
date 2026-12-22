@@ -29,6 +29,23 @@ export function formatDate(
   }).format(date);
 }
 
+export function formatTime(value: string | Date): string {
+  return formatDate(value, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+export function formatSessionRange(start: string | Date, end: string | Date): string {
+  const startDate = typeof start === "string" ? new Date(start) : start;
+  const endDate = typeof end === "string" ? new Date(end) : end;
+  const sameDay = formatDate(startDate) === formatDate(endDate);
+  if (sameDay) {
+    return `${formatDate(startDate)} · ${formatTime(startDate)} – ${formatTime(endDate)}`;
+  }
+  return `${formatDateTime(startDate)} – ${formatDateTime(endDate)}`;
+}
+
 export function formatDateTime(value: string | Date): string {
   return formatDate(value, {
     day: "numeric",
@@ -49,6 +66,7 @@ export function slugify(value: string): string {
 
 export function initials(name: string): string {
   return name
+    .replace(/^Dr\.\s+/i, "")
     .split(" ")
     .filter(Boolean)
     .slice(0, 2)
@@ -58,4 +76,22 @@ export function initials(name: string): string {
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+/** Street address without repeating the neighbourhood already shown separately. */
+export function formatClinicLocation(
+  address: string,
+  area: string,
+  city: string,
+): string {
+  const street = address
+    .replace(new RegExp(`,?\\s*${escapeRegExp(area)}\\s*$`, "i"), "")
+    .replace(new RegExp(`,?\\s*${escapeRegExp(city)}\\s*$`, "i"), "")
+    .trim()
+    .replace(/,\s*$/, "");
+  return [street, area, city].filter(Boolean).join(", ");
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

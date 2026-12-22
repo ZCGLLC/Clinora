@@ -1,47 +1,119 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { createBookingRequest } from "@/lib/actions/marketplace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  clinicHoursForDate,
+  isClinicOpenOnDate,
+  resourceHasConflict,
+  sessionWithinHours,
+} from "@/lib/demo/hours";
+import { lowestStartingPrice, quoteBooking } from "@/lib/demo/pricing";
 import { formatPKR } from "@/lib/utils";
-import type { ClinicResource } from "@/types";
+import type { Booking, Clinic, ClinicResource } from "@/types";
 
 export function BookingPanel({
-  clinicId,
+  clinic,
   resources,
+  bookings,
+  initialDate = "",
+  selectedDate,
+  onDateChange,
 }: {
-  clinicId: string;
+  clinic: Clinic;
   resources: ClinicResource[];
+  bookings: Booking[];
+  initialDate?: string;
+  selectedDate?: string;
+  onDateChange?: (date: string) => void;
 }) {
   const [resourceId, setResourceId] = useState(resources[0]?.id || "");
-  const [date, setDate] = useState("");
+  const [internalDate, setInternalDate] = useState(initialDate);
+  const date = selectedDate ?? internalDate;
+  function setDate(value: string) {
+    setInternalDate(value);
+    onDateChange?.(value);
+  }
   const [start, setStart] = useState("10:00");
   const [end, setEnd] = useState("14:00");
   const [notes, setNotes] = useState("");
+  const [includeAssistant, setIncludeAssistant] = useState(false);
+  const [includeEquipment, setIncludeEquipment] = useState(false);
+  const [includeConsumables, setIncludeConsumables] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const resource = resources.find((r) => r.id === resourceId);
+  const submitted = message === "Booking request submitted.";
+
+  const hours = date ? clinicHoursForDate(clinic, date) : null;
+  const duration = useMemo(() => {
+    if (!start || !end) return 0;
+    const [sh, sm] = start.split(":").map(Number);
+    const [eh, em] = end.split(":").map(Number);
+    return (eh * 60 + em - (sh * 60 + sm)) / 60;
+  }, [start, end]);
+
+  const quote = resource
+    ? quoteBooking({
+        resource,
+        hours: Math.max(0, duration),
+        includeAssistant,
+        includeEquipment,
+        includeConsumables,
+      })
+    : null;
+
+  const validation = useMemo(() => {
+    if (!date) return null;
+    if (end <= start) return "End time must be after start time.";
+    if (!isClinicOpenOnDate(clinic, date)) return "The clinic is closed on the selected date.";
+    if (!sessionWithinHours(hours, start, end)) {
+      return hours
+        ? `Select a time within operating hours (${hours.start}–${hours.end}).`
+        : "The clinic is closed on the selected date.";
+    }
+    if (resourceId) {
+      const startAt = `${date}T${start}:00+05:00`;
+      const endAt = `${date}T${end}:00+05:00`;
+      if (resourceHasConflict(bookings, resourceId, startAt, endAt)) {
+        return "This resource already has a booking that overlaps the selected time.";
+      }
+    }
+    return null;
+  }, [bookings, clinic, date, end, hours, resourceId, start]);
 
   function submit() {
     if (!date || !resourceId) {
       setMessage("Select a resource and date.");
       return;
     }
-    const startAt = new Date(`${date}T${start}:00`);
-    const endAt = new Date(`${date}T${end}:00`);
+    if (validation) {
+      setMessage(validation);
+      return;
+    }
+    const startAt = new Date(`${date}T${start}:00+05:00`);
+    const endAt = new Date(`${date}T${end}:00+05:00`);
     startTransition(async () => {
       const result = await createBookingRequest({
-        clinicId,
+        clinicId: clinic.id,
         resourceId,
         startAt: startAt.toISOString(),
         endAt: endAt.toISOString(),
         notes,
+        includeAssistant,
+        includeEquipment,
+        includeConsumables,
       });
-      setMessage(result.success ? "Booking request submitted." : result.error || "Request failed.");
+      if (result.success) {
+        setMessage("Booking request submitted.");
+        return;
+      }
+      setMessage(result.error || "Request failed.");
     });
   }
 
@@ -49,44 +121,124 @@ export function BookingPanel({
     <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5 shadow-[0_12px_40px_rgba(16,42,54,0.08)]">
       <p className="text-sm text-[#64748B]">From</p>
       <p className="text-2xl font-semibold text-[#102A36]">
-        {formatPKR(resource?.hourlyPrice || 0)}
+        {formatPKR(lowestStartingPrice(resources))}
         <span className="text-sm font-normal text-[#64748B]"> / hour</span>
       </p>
+      {resource ? (
+        <p className="mt-1 text-sm text-[#64748B]">
+          Selected resource: {formatPKR(resource.hourlyPrice)} / hour
+        </p>
+      ) : null}
       <div className="mt-4 space-y-3">
         <div>
-          <Label>Resource</Label>
-          <Select className="mt-1.5" value={resourceId} onChange={(e) => setResourceId(e.target.value)}>
-            {resources.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
+          <Label htmlFor="booking-resource">Resource</Label>
+          <Select
+            id="booking-resource"
+            className="mt-1.5"
+            value={resourceId}
+            onChange={(e) => {
+              setResourceId(e.target.value);
+              setMessage(null);
+            }}
+          >
+            {resources.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
               </option>
             ))}
           </Select>
         </div>
         <div>
-          <Label>Date</Label>
-          <Input className="mt-1.5" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Label htmlFor="booking-date">Date</Label>
+          <Input
+            id="booking-date"
+            className="mt-1.5"
+            type="date"
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value);
+              setMessage(null);
+            }}
+          />
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <Label>Start</Label>
-            <Input className="mt-1.5" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+            <Label htmlFor="booking-start">Start</Label>
+            <Input
+              id="booking-start"
+              className="mt-1.5"
+              type="time"
+              value={start}
+              onChange={(e) => setStart(e.target.value)}
+            />
           </div>
           <div>
-            <Label>End</Label>
-            <Input className="mt-1.5" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <Label htmlFor="booking-end">End</Label>
+            <Input
+              id="booking-end"
+              className="mt-1.5"
+              type="time"
+              value={end}
+              onChange={(e) => setEnd(e.target.value)}
+            />
           </div>
         </div>
+        {resource?.assistantCharges ? (
+          <label className="flex items-center gap-2 text-sm text-[#142D36]">
+            <input type="checkbox" checked={includeAssistant} onChange={(e) => setIncludeAssistant(e.target.checked)} />
+            Add assistant support ({formatPKR(resource.assistantCharges)}, optional)
+          </label>
+        ) : null}
+        {resource?.equipmentCharges ? (
+          <label className="flex items-center gap-2 text-sm text-[#142D36]">
+            <input type="checkbox" checked={includeEquipment} onChange={(e) => setIncludeEquipment(e.target.checked)} />
+            Add equipment ({formatPKR(resource.equipmentCharges)}, optional)
+          </label>
+        ) : null}
+        {resource?.additionalCharges?.length ? (
+          <label className="flex items-center gap-2 text-sm text-[#142D36]">
+            <input type="checkbox" checked={includeConsumables} onChange={(e) => setIncludeConsumables(e.target.checked)} />
+            Add optional consumables
+          </label>
+        ) : null}
         <div>
-          <Label>Notes</Label>
-          <Textarea className="mt-1.5" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Procedure type, equipment needs…" />
+          <Label htmlFor="booking-notes">Notes</Label>
+          <Textarea
+            id="booking-notes"
+            className="mt-1.5"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Procedure type or equipment needs"
+          />
         </div>
-        <Button className="w-full" onClick={submit} disabled={pending || resources.length === 0}>
-          {pending ? "Submitting…" : "Request Booking"}
+        {quote && duration > 0 && date && !validation ? (
+          <div className="rounded-xl bg-[#FAFBFA] p-3 text-sm">
+            <p className="font-medium text-[#102A36]">Estimated total</p>
+            <ul className="mt-2 space-y-1 text-[#64748B]">
+              {quote.lines.map((line) => (
+                <li key={line.label} className="flex justify-between gap-3">
+                  <span>{line.label}</span>
+                  <span>{formatPKR(line.amount)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 flex justify-between font-semibold text-[#102A36]">
+              <span>Total</span>
+              <span>{formatPKR(quote.total)}</span>
+            </p>
+            <p className="mt-2 text-xs text-[#64748B]">
+              Figures are illustrative estimates in PKR. Optional charges apply only if selected.
+            </p>
+          </div>
+        ) : null}
+        <Button className="w-full" onClick={submit} disabled={pending || submitted || resources.length === 0 || !date || Boolean(validation)}>
+          {pending ? "Submitting…" : submitted ? "Request submitted" : "Request booking"}
         </Button>
+        {!date ? <p className="text-sm text-[#64748B]">Select a date to see the estimated total.</p> : null}
+        {validation && !submitted ? <p className="text-sm text-[#B45309]">{validation}</p> : null}
         {message ? <p className="text-sm text-[#64748B]">{message}</p> : null}
         <p className="text-xs text-[#64748B]">
-          Requests require a verified practitioner account. Approved bookings cannot overlap on the same resource.
+          Requests require a verified practitioner account. Confirmed sessions cannot overlap on the same resource.
         </p>
       </div>
     </div>

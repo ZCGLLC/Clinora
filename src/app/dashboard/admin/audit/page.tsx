@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/shell";
-import { adminNav } from "@/components/dashboard/sidebar";
+import { adminNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 
@@ -15,7 +15,7 @@ export default async function Page() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Audit Logs</h1>
-          <p className="mt-1 text-sm text-[#64748B]">Live data from the Clinora demonstration store.</p>
+          <p className="mt-1 text-sm text-[#64748B]">Fictional demonstration records for product exploration.</p>
         </div>
         
         <div className="space-y-3">

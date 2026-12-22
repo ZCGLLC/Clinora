@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Inbox } from "lucide-react";
+import { ApplicantActions } from "@/components/dashboard/applicant-actions";
 import { DashboardShell } from "@/components/dashboard/shell";
-import { clinicNav } from "@/components/dashboard/sidebar";
+import { clinicNav } from "@/components/dashboard/nav-items";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
@@ -20,21 +22,31 @@ export default async function Page() {
     <DashboardShell session={session} title="Clinic owner" items={clinicNav}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">View Applicants</h1>
-          <p className="mt-1 text-sm text-[#64748B]">Live data from the Clinora demonstration store.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Applicants</h1>
+          <p className="mt-1 text-sm text-[#64748B]">Review demonstration applications, shortlist professionals and send invitations.</p>
         </div>
-        
         {applications.length === 0 ? (
           <EmptyState icon={Inbox} title="No applicants yet" description="Applications to your opportunities will appear here." />
         ) : (
           <div className="space-y-3">
-            {applications.map((a) => {
-              const prac = store.practitioners.find((p) => p.id === a.practitionerId);
-              const opp = store.opportunities.find((o) => o.id === a.opportunityId);
+            {applications.map((application) => {
+              const prac = store.practitioners.find((p) => p.id === application.practitionerId);
+              const opp = store.opportunities.find((o) => o.id === application.opportunityId);
               return (
-                <div key={a.id} className="rounded-2xl border border-[#E5EAE9] bg-white p-4">
+                <div key={application.id} className="rounded-2xl border border-[#E5EAE9] bg-white p-4">
                   <p className="font-medium text-[#102A36]">{prac?.displayName}</p>
-                  <p className="text-sm text-[#64748B]">{opp?.title} · {a.status}</p>
+                  <p className="text-sm text-[#64748B]">{opp?.title} · {application.status}</p>
+                  <p className="mt-2 text-sm text-[#64748B]">{application.coverMessage}</p>
+                  {prac ? (
+                    <Link href={`/professionals/${prac.id}`} className="mt-2 inline-block text-sm text-[#087F78] hover:underline">
+                      View profile
+                    </Link>
+                  ) : null}
+                  <ApplicantActions
+                    applicationId={application.id}
+                    opportunityId={application.opportunityId}
+                    practitionerId={application.practitionerId}
+                  />
                 </div>
               );
             })}

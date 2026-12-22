@@ -2,6 +2,7 @@ import "server-only";
 import { promises as fs } from "fs";
 import path from "path";
 import { createDemoSeed } from "@/data/demo-seed";
+import { DEMO_SCHEMA_VERSION } from "@/lib/demo/constants";
 import type { DemoStore } from "@/types";
 
 /**
@@ -17,18 +18,32 @@ let memoryStore: DemoStore | null = null;
 let writeQueue: Promise<void> = Promise.resolve();
 let persistEnabled = true;
 
+function isCurrentSchema(store: DemoStore): boolean {
+  return (
+    store.schemaVersion === DEMO_SCHEMA_VERSION &&
+    store.clinics.length >= 15 &&
+    store.practitioners.length >= 30 &&
+    store.opportunities.length >= 20
+  );
+}
+
 async function ensureStore(): Promise<DemoStore> {
-  if (memoryStore) return memoryStore;
+  if (memoryStore && isCurrentSchema(memoryStore)) return memoryStore;
 
   try {
     const raw = await fs.readFile(STORE_PATH, "utf8");
-    memoryStore = JSON.parse(raw) as DemoStore;
-    return memoryStore;
+    const parsed = JSON.parse(raw) as DemoStore;
+    if (isCurrentSchema(parsed)) {
+      memoryStore = parsed;
+      return memoryStore;
+    }
   } catch {
-    memoryStore = createDemoSeed();
-    await persist(memoryStore);
-    return memoryStore;
+    // Missing or unreadable store — reseed from code.
   }
+
+  memoryStore = createDemoSeed();
+  await persist(memoryStore);
+  return memoryStore;
 }
 
 async function persist(store: DemoStore): Promise<void> {
@@ -37,7 +52,6 @@ async function persist(store: DemoStore): Promise<void> {
     await fs.mkdir(DATA_DIR, { recursive: true });
     await fs.writeFile(STORE_PATH, JSON.stringify(store, null, 2), "utf8");
   } catch {
-    // Hosted apps may have a read-only filesystem. Keep working in memory.
     persistEnabled = false;
   }
 }

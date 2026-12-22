@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth/session";
 import { bookingsOverlap } from "@/lib/demo/booking-conflicts";
+import { sessionWithinClinicHours } from "@/lib/demo/hours";
+import { quoteBooking } from "@/lib/demo/pricing";
 import { getDemoStore, updateDemoStore } from "@/lib/demo/store";
+import type { Opportunity, Specialty } from "@/types";
 
 export type ActionResult = { success: boolean; error?: string; id?: string };
 
@@ -13,6 +16,9 @@ export async function createBookingRequest(input: {
   startAt: string;
   endAt: string;
   notes?: string;
+  includeAssistant?: boolean;
+  includeEquipment?: boolean;
+  includeConsumables?: boolean;
 }): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in to request a booking." };
@@ -42,14 +48,31 @@ export async function createBookingRequest(input: {
   if (!resource || resource.clinicId !== input.clinicId) {
     return { success: false, error: "Resource not found." };
   }
+  if (!resource.available) {
+    return { success: false, error: "This resource is not available for booking." };
+  }
 
-  const hours = Math.max(1, (end.getTime() - start.getTime()) / (1000 * 60 * 60));
-  const totalPrice = Math.round(resource.hourlyPrice * hours);
+  const clinicForHours = store.clinics.find((c) => c.id === input.clinicId);
+  if (!clinicForHours) return { success: false, error: "Clinic not found." };
+  const hoursCheck = sessionWithinClinicHours(clinicForHours, input.startAt, input.endAt);
+  if (!hoursCheck.ok) {
+    return { success: false, error: hoursCheck.reason };
+  }
+
+  const hours = Math.max(0.5, (end.getTime() - start.getTime()) / (1000 * 60 * 60));
+  const quote = quoteBooking({
+    resource,
+    hours,
+    includeAssistant: input.includeAssistant,
+    includeEquipment: input.includeEquipment,
+    includeConsumables: input.includeConsumables,
+  });
+  const totalPrice = quote.total;
 
   const conflict = store.bookings.some(
     (b) =>
       b.resourceId === input.resourceId &&
-      b.status === "approved" &&
+      (b.status === "approved" || b.status === "requested") &&
       bookingsOverlap(b.startAt, b.endAt, input.startAt, input.endAt),
   );
   if (conflict) {
@@ -265,6 +288,181 @@ export async function respondToInvitation(
 
   revalidatePath("/dashboard/practitioner/invitations");
   return { success: true };
+}
+
+export async function createOpportunity(input: {
+  clinicId: string;
+  title: string;
+  specialty: Specialty;
+  procedureCategory: string;
+  experienceYearsRequired: number;
+  startAt: string;
+  endAt: string;
+  compensation: number;
+  description: string;
+  specialistQualification?: string;
+}): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Please sign in." };
+  const store = await getDemoStore();
+  const clinic = store.clinics.find((c) => c.id === input.clinicId);
+  if (!clinic || clinic.ownerUserId !== session.userId) {
+    return { success: false, error: "You can only post opportunities for your own clinic." };
+  }
+  const hoursCheck = sessionWithinClinicHours(clinic, input.startAt, input.endAt);
+  if (!hoursCheck.ok) return { success: false, error: hoursCheck.reason };
+
+  const id = `opp-${crypto.randomUUID()}`;
+  const now = new Date().toISOString();
+  const durationHours = Math.max(
+    1,
+    (new Date(input.endAt).getTime() - new Date(input.startAt).getTime()) / 3600000,
+  );
+  const opportunity: Opportunity = {
+    id,
+    clinicId: input.clinicId,
+    title: input.title,
+    specialty: input.specialty,
+    procedureCategory: input.procedureCategory,
+    requiredQualifications:
+      input.specialty === "Dentistry"
+        ? ["BDS", "Valid PM&DC dental registration"]
+        : ["MBBS", "Dermatology qualification"],
+    experienceYearsRequired: input.experienceYearsRequired,
+    startAt: input.startAt,
+    endAt: input.endAt,
+    durationHours,
+    compensation: input.compensation,
+    equipmentProvided: ["As listed on the clinic profile"],
+    supportingStaff: ["Reception"],
+    applicationDeadline: input.startAt,
+    description: input.description,
+    status: "open",
+    createdAt: now,
+    updatedAt: now,
+    isDemo: true,
+    specialistQualification: input.specialistQualification,
+    registrationRequirement:
+      input.specialty === "Dentistry"
+        ? "General dental registration is required. Specialist credentials are listed separately."
+        : "Medical registration is required.",
+    clinicalReviewNote: input.specialistQualification
+      ? "Demonstration requirement flagged for future clinical review."
+      : undefined,
+  };
+
+  await updateDemoStore((s) => {
+    s.opportunities.push(opportunity);
+  });
+  revalidatePath("/opportunities");
+  revalidatePath("/dashboard/clinic/opportunities");
+  return { success: true, id };
+}
+
+export async function invitePractitioner(input: {
+  opportunityId: string;
+  practitionerId: string;
+  message: string;
+}): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Please sign in." };
+  const store = await getDemoStore();
+  const opportunity = store.opportunities.find((o) => o.id === input.opportunityId);
+  const clinic = store.clinics.find((c) => c.id === opportunity?.clinicId);
+  if (!opportunity || !clinic || clinic.ownerUserId !== session.userId) {
+    return { success: false, error: "Only the clinic owner can send invitations." };
+  }
+  const id = `inv-${crypto.randomUUID()}`;
+  const now = new Date().toISOString();
+  await updateDemoStore((s) => {
+    s.invitations.push({
+      id,
+      opportunityId: input.opportunityId,
+      clinicId: clinic.id,
+      practitionerId: input.practitionerId,
+      message: input.message,
+      status: "sent",
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+  revalidatePath("/dashboard/clinic/applicants");
+  revalidatePath("/dashboard/practitioner/invitations");
+  return { success: true, id };
+}
+
+export async function reviewApplication(
+  applicationId: string,
+  decision: "shortlisted" | "accepted" | "declined",
+): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Unauthorized" };
+  const store = await getDemoStore();
+  const application = store.applications.find((a) => a.id === applicationId);
+  const opportunity = store.opportunities.find((o) => o.id === application?.opportunityId);
+  const clinic = store.clinics.find((c) => c.id === opportunity?.clinicId);
+  if (!application || !clinic || clinic.ownerUserId !== session.userId) {
+    return { success: false, error: "Forbidden" };
+  }
+  await updateDemoStore((s) => {
+    const row = s.applications.find((a) => a.id === applicationId);
+    if (row) {
+      row.status = decision;
+      row.updatedAt = new Date().toISOString();
+    }
+  });
+  revalidatePath("/dashboard/clinic/applicants");
+  return { success: true };
+}
+
+export async function createClinicResource(input: {
+  clinicId: string;
+  name: string;
+  resourceType: string;
+  description: string;
+  hourlyPrice: number;
+  halfDayPrice: number;
+  fullDayPrice: number;
+  equipment: string[];
+  supportingStaff: string[];
+  availableHours?: string;
+}): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Please sign in." };
+  const store = await getDemoStore();
+  const clinic = store.clinics.find((c) => c.id === input.clinicId);
+  if (!clinic || clinic.ownerUserId !== session.userId) {
+    return { success: false, error: "You can only add resources to your own clinic." };
+  }
+  const name = input.name.trim();
+  const resourceType = input.resourceType.trim();
+  if (!name) return { success: false, error: "Enter a resource name." };
+  if (!resourceType) return { success: false, error: "Enter a resource type." };
+  if (!Number.isFinite(input.hourlyPrice) || input.hourlyPrice <= 0) {
+    return { success: false, error: "Enter an hourly price greater than zero." };
+  }
+  const id = `resource-${crypto.randomUUID()}`;
+  await updateDemoStore((s) => {
+    s.resources.push({
+      id,
+      clinicId: input.clinicId,
+      name,
+      resourceType,
+      availableHours: input.availableHours,
+      description: input.description,
+      equipment: input.equipment,
+      supportingStaff: input.supportingStaff,
+      hourlyPrice: input.hourlyPrice,
+      halfDayPrice: input.halfDayPrice,
+      fullDayPrice: input.fullDayPrice,
+      includedConsumables: ["Gloves", "Masks"],
+      available: true,
+      createdAt: new Date().toISOString(),
+    });
+  });
+  revalidatePath("/dashboard/clinic/resources");
+  revalidatePath(`/clinics/${clinic.slug}`);
+  return { success: true, id };
 }
 
 export async function sendMessage(input: {

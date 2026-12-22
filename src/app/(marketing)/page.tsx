@@ -57,13 +57,13 @@ export default async function HomePage() {
               <br />
               Your terms.
             </h1>
-            <p className="mt-6 max-w-md text-base leading-relaxed text-white/80 md:text-lg">
-              Discover fully equipped clinics, connect with qualified healthcare
-              professionals and grow your independent practice.
+            <p className="mt-6 max-w-lg text-base leading-relaxed text-white/80 md:text-lg">
+              Rent fully equipped clinical spaces, discover visiting opportunities
+              and connect with qualified healthcare professionals across Pakistan.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg" className="bg-white text-[#102A36] hover:bg-[#DDF3EE]">
-                <Link href="/clinics">Explore Clinics</Link>
+                <Link href="/clinics">Rent a Clinic</Link>
               </Button>
               <Button
                 asChild
@@ -71,20 +71,33 @@ export default async function HomePage() {
                 variant="outline"
                 className="border-white/30 bg-transparent text-white hover:bg-white/10"
               >
-                <Link href="/get-started?role=practitioner">
-                  Join as a Professional
-                </Link>
+                <Link href="/get-started?role=clinic">List Your Clinic</Link>
               </Button>
             </div>
           </div>
 
-          <div className="lg:pt-16">
+          <div className="lg:pt-10">
             <HeroSearch />
           </div>
         </div>
       </section>
 
-      <section className="container-page py-20">
+      <section className="container-page py-16">
+        <div className="grid gap-4 md:grid-cols-3">
+          {[
+            { href: "/clinics", title: "Rent a Clinic", body: "Find equipped chairs and treatment rooms by neighbourhood, date and price." },
+            { href: "/professionals", title: "Find a Specialist", body: "Review verified professional profiles, procedures and availability." },
+            { href: "/opportunities", title: "Find Work", body: "Browse visiting assignments with clear hours, location and compensation." },
+          ].map((item) => (
+            <Link key={item.href} href={item.href} className="rounded-2xl border border-[#E5EAE9] bg-white p-6 transition hover:border-[#087F78]/40">
+              <h2 className="text-xl font-semibold text-[#102A36]">{item.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#64748B]">{item.body}</p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="container-page py-12">
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Featured clinics</p>
@@ -95,8 +108,8 @@ export default async function HomePage() {
           </Button>
         </div>
         <div className="mt-10 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-          {featuredClinics.map(({ clinic, resource }) => (
-            <ClinicCard key={clinic.id} clinic={clinic} resource={resource} />
+          {featuredClinics.map(({ clinic, resource, resources }) => (
+            <ClinicCard key={clinic.id} clinic={clinic} resource={resource} resources={resources} />
           ))}
         </div>
       </section>
@@ -107,7 +120,7 @@ export default async function HomePage() {
         <div className="container-page">
           <div className="mx-auto max-w-2xl text-center">
             <p className="eyebrow">Explore specialties</p>
-            <h2 className="section-heading mt-3">Launching where demand is clear</h2>
+            <h2 className="section-heading mt-3">Dentistry and dermatology first</h2>
           </div>
           <div className="mt-10 grid gap-5 md:grid-cols-3">
             {[
@@ -124,7 +137,7 @@ export default async function HomePage() {
               {
                 title: "Aesthetic Medicine",
                 icon: Building2,
-                body: "Within the approved clinical scope of dentistry and dermatology practices.",
+                body: "Within the clinical scope of dentistry and dermatology practices.",
               },
             ].map((item) => (
               <div
@@ -190,10 +203,6 @@ export default async function HomePage() {
               </div>
             ))}
           </div>
-          <p className="mt-6 text-sm text-white/60">
-            Opportunity listings in demonstration mode are fictional and clearly
-            labeled for product exploration.
-          </p>
         </div>
       </section>
 
@@ -203,10 +212,9 @@ export default async function HomePage() {
             <p className="eyebrow">Trust and verification</p>
             <h2 className="section-heading mt-3">Credentials before clinical access</h2>
             <p className="prose-muted mt-4">
-              Clinora reviews practitioner registrations, clinic licences and
-              supporting evidence through a manual verification workflow. AI
-              assistance is architected for future document extraction and
-              consistency checks — final clinical suitability decisions remain
+              Clinora reviews practitioner registrations, clinic documentation and
+              supporting evidence through a manual verification workflow. Document
+              extraction may be added later. Final suitability decisions remain
               with authorized human reviewers.
             </p>
             <Button asChild className="mt-6" variant="dark">
@@ -269,7 +277,7 @@ export default async function HomePage() {
               variant="outline"
               className="border-white/30 bg-transparent text-white hover:bg-white/10"
             >
-              <Link href="/get-started?role=clinic">Register Your Clinic</Link>
+              <Link href="/get-started?role=clinic">List Your Clinic</Link>
             </Button>
           </div>
         </div>

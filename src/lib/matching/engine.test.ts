@@ -39,6 +39,8 @@ function makePractitioner(
     profession: "Dentist",
     primarySpecialty: "Dentistry",
     subspecialties: ["Endodontics"],
+    pmdcNumber: "DEMO-PMDC-1000",
+    registrationExpiry: "2027-12-31",
     education: "BDS",
     institution: "Dow University",
     yearsExperience: 8,
@@ -83,14 +85,14 @@ describe("scoreMatch", () => {
       makePractitioner({ verificationStatus: "pending_review" }),
     );
     expect(result.eligible).toBe(false);
-    expect(result.blockers.join(" ")).toMatch(/not verified/i);
+    expect(result.blockers.join(" ")).toMatch(/not been verified/i);
   });
 
   it("scores verified matching practitioners as eligible", () => {
     const result = scoreMatch(baseOpportunity, makePractitioner());
     expect(result.eligible).toBe(true);
     expect(result.score).toBeGreaterThan(40);
-    expect(result.reasons.some((r) => /verified relevant/i.test(r))).toBe(true);
+    expect(result.reasons.some((r) => /verified/i.test(r))).toBe(true);
   });
 
   it("blocks specialty mismatches", () => {

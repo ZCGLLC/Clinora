@@ -1,11 +1,16 @@
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { getDemoAccountPassword } from "@/lib/config";
+import { AREA_COORDINATES, DEMO_SCHEMA_VERSION } from "@/lib/demo/constants";
+import { sessionWithinClinicHours } from "@/lib/demo/hours";
+import { slugify } from "@/lib/utils";
 import type {
   Booking,
   Clinic,
   ClinicResource,
+  Complaint,
   DemoStore,
+  Dispute,
   Invitation,
   NotificationItem,
   Opportunity,
@@ -13,87 +18,237 @@ import type {
   PractitionerProfile,
   Review,
   UserAccount,
+  VerificationChecks,
   VerificationDecision,
   WeeklyAvailability,
 } from "@/types";
 
-const defaultAvailability: WeeklyAvailability = {
-  monday: [{ start: "09:00", end: "17:00" }],
-  tuesday: [{ start: "09:00", end: "17:00" }],
-  wednesday: [{ start: "09:00", end: "17:00" }],
-  thursday: [{ start: "09:00", end: "17:00" }],
-  friday: [{ start: "09:00", end: "14:00" }],
-  saturday: [{ start: "10:00", end: "14:00" }],
-  sunday: [],
-};
-
-/** Hash for seeded demo accounts. Uses CLINORA_DEMO_PASSWORD when set. */
 function demoAccountPasswordHash(): string {
   const configured = getDemoAccountPassword();
   if (configured) {
     return bcrypt.hashSync(configured, 10);
   }
-  // Unusable random hash so marketplace seed data exists without a known login password.
   return bcrypt.hashSync(randomBytes(32).toString("hex"), 10);
 }
 
-/** Local licensed stock copies under /public/images for reliable demo rendering. */
-const unsplash = {
+const images = {
   dental1: "/images/dental1.jpg",
   dental2: "/images/dental2.jpg",
   dental3: "/images/dental3.jpg",
   dental4: "/images/dental4.jpg",
   dental5: "/images/dental5.jpg",
+  dental6: "/images/dental6.jpg",
+  dental7: "/images/dental7.jpg",
   derma1: "/images/derma1.jpg",
   derma2: "/images/derma2.jpg",
   derma3: "/images/derma3.jpg",
   clinic1: "/images/clinic1.jpg",
   clinic2: "/images/clinic2.jpg",
-  portrait1: "/images/portrait1.jpg",
-  portrait2: "/images/portrait2.jpg",
-  portrait3: "/images/portrait3.jpg",
-  portrait4: "/images/portrait4.jpg",
-  portrait5: "/images/portrait5.jpg",
+  clinic3: "/images/clinic3.jpg",
 };
+
+const portraits = [
+  "/images/portrait1.jpg",
+  "/images/portrait2.jpg",
+  "/images/portrait3.jpg",
+  "/images/portrait4.jpg",
+  "/images/portrait5.jpg",
+  "/images/portrait6.jpg",
+  "/images/portrait7.jpg",
+  "/images/portrait8.jpg",
+  "/images/portrait9.jpg",
+  "/images/portrait10.jpg",
+  "/images/portrait28.jpg",
+  "/images/portrait29.jpg",
+];
+
+const photoAlt: Record<string, string> = {
+  [images.dental1]: "Dental treatment room with chair, delivery unit and cabinetry",
+  [images.dental2]: "Clinician reviewing a dental radiograph with a seated patient",
+  [images.dental4]: "Dental operatory with treatment chair and overhead light",
+  [images.dental7]: "Open dental clinic floor with multiple treatment chairs",
+  [images.clinic1]: "Clinic reception desk and waiting lobby",
+  [images.derma1]: "Dermatology facial treatment in a clinical setting",
+  [images.derma2]: "Clinician examining a patient during a dermatology consultation",
+};
+
+const dentalPhotos = [
+  images.dental1,
+  images.dental4,
+  images.dental7,
+  images.clinic1,
+  images.dental2,
+];
+
+const dermaPhotos = [images.clinic1, images.derma1, images.derma2];
 
 const areas = [
   "Malir Cantt",
   "DHA",
   "Clifton",
+  "PECHS",
   "Gulshan-e-Iqbal",
   "North Nazimabad",
-  "PECHS",
   "Bahadurabad",
   "Gulistan-e-Johar",
+  "Shahrah-e-Faisal",
 ] as const;
 
-const dentalProcedures = [
-  "General dentistry",
-  "Root canal treatment",
-  "Dental implants",
-  "Orthodontics",
-  "Veneers",
-  "Smile makeovers",
-  "Extractions",
-  "Cosmetic dentistry",
-  "Pediatric dentistry",
-  "Oral surgery",
+function karachiParts(daysFromNow: number) {
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Karachi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const [year, month, day] = today.split("-").map(Number);
+  const utc = new Date(Date.UTC(year, month - 1, day + daysFromNow));
+  return {
+    year: utc.getUTCFullYear(),
+    month: String(utc.getUTCMonth() + 1).padStart(2, "0"),
+    day: String(utc.getUTCDate()).padStart(2, "0"),
+  };
+}
+
+function isoKarachi(daysFromNow: number, hour: number, minute = 0): string {
+  const { year, month, day } = karachiParts(daysFromNow);
+  return new Date(
+    `${year}-${month}-${day}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+05:00`,
+  ).toISOString();
+}
+
+function weekdayOffset(daysFromNow: number): string {
+  return new Date(isoKarachi(daysFromNow, 12)).toLocaleDateString("en-US", {
+    weekday: "long",
+    timeZone: "Asia/Karachi",
+  }).toLowerCase();
+}
+
+const defaultHours = {
+  monday: "09:00–20:00",
+  tuesday: "09:00–20:00",
+  wednesday: "09:00–20:00",
+  thursday: "09:00–20:00",
+  friday: "09:00–14:00",
+  saturday: "10:00–18:00",
+  sunday: "Closed",
+};
+
+function availabilityFor(index: number): WeeklyAvailability {
+  const morning = [{ start: "09:00", end: "13:00" }];
+  const afternoon = [{ start: "13:00", end: "18:00" }];
+  const full = [{ start: "09:00", end: "17:00" }];
+  const friday = [{ start: "09:00", end: "14:00" }];
+  return {
+    monday: index % 5 === 0 ? afternoon : full,
+    tuesday: index % 4 === 0 ? morning : full,
+    wednesday: full,
+    thursday: index % 3 === 0 ? afternoon : full,
+    friday,
+    saturday: index % 2 === 0 ? [{ start: "10:00", end: "14:00" }] : [],
+    sunday: [],
+  };
+}
+
+const practitionerNames = [
+  "Dr. Sara Ahmed",
+  "Dr. Ali Raza",
+  "Dr. Mehwish Khan",
+  "Dr. Bilal Hussain",
+  "Dr. Ayesha Siddiqui",
+  "Dr. Omar Farooq",
+  "Dr. Nadia Sheikh",
+  "Dr. Hamza Qureshi",
+  "Dr. Fatima Zahra",
+  "Dr. Usman Tariq",
+  "Dr. Hina Baig",
+  "Dr. Zain Malik",
+  "Dr. Rabia Noor",
+  "Dr. Imran Shah",
+  "Dr. Sana Iqbal",
+  "Dr. Danish Javed",
+  "Dr. Maham Rizvi",
+  "Dr. Farhan Ali",
+  "Dr. Kiran Latif",
+  "Dr. Saad Rehman",
+  "Dr. Amal Hussain",
+  "Dr. Yousuf Qureshi",
+  "Dr. Laiba Anwar",
+  "Dr. Taha Siddiqui",
+  "Dr. Maryam Shah",
+  "Dr. Haris Ahmed",
+  "Dr. Iqra Nadeem",
+  "Dr. Shahzaib Khan",
+  "Dr. Noor Fatima",
+  "Dr. Abdullah Rauf",
 ];
 
-const dermaProcedures = [
-  "General dermatology",
-  "Acne treatment",
-  "Laser procedures",
-  "Chemical peels",
-  "Hair treatments",
-  "Cosmetic dermatology",
+const clinicOwnerNames = [
+  "Hassan Malik",
+  "Amna Yousuf",
+  "Tariq Mehmood",
+  "Sobia Anwar",
+  "Kamran Sheikh",
+  "Lubna Hashmi",
+  "Naveed Akhtar",
+  "Shazia Parveen",
+  "Asim Butt",
+  "Maria Fernandes",
+  "Waqas Jamil",
+  "Hira Chaudhry",
+  "Faraz Qureshi",
+  "Nadia Rehman",
+  "Owais Siddiqui",
 ];
 
-function isoDaysFromNow(days: number, hour = 10): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  d.setHours(hour, 0, 0, 0);
-  return d.toISOString();
+type ClinicDef = {
+  name: string;
+  area: (typeof areas)[number];
+  specialty: "Dentistry" | "Dermatology" | "Aesthetic Medicine";
+  street: string;
+  parking: boolean;
+  bookingMode: "instant" | "approval";
+  hours?: Partial<typeof defaultHours>;
+  published?: boolean;
+  verificationStatus?: Clinic["verificationStatus"];
+};
+
+const clinicDefs: ClinicDef[] = [
+  { name: "Dental 7 Aesthetics", area: "Malir Cantt", specialty: "Dentistry", street: "Plot 10, Street 3", parking: true, bookingMode: "approval" },
+  { name: "Clifton Smile Studio", area: "Clifton", specialty: "Dentistry", street: "Block 5, Khayaban-e-Roomi", parking: true, bookingMode: "instant" },
+  { name: "DHA Oral Care Centre", area: "DHA", specialty: "Dentistry", street: "Phase 6, Khayaban-e-Shahbaz", parking: true, bookingMode: "approval" },
+  { name: "Gulshan Dental Hub", area: "Gulshan-e-Iqbal", specialty: "Dentistry", street: "Block 13-D, University Road", parking: false, bookingMode: "approval" },
+  { name: "North Nazimabad Dental Suite", area: "North Nazimabad", specialty: "Dentistry", street: "Block H, Shahrah-e-Sher Shah Suri", parking: true, bookingMode: "instant" },
+  { name: "PECHS Precision Dentistry", area: "PECHS", specialty: "Dentistry", street: "Block 2, Tariq Road", parking: false, bookingMode: "approval" },
+  { name: "Bahadurabad Bright Smiles", area: "Bahadurabad", specialty: "Dentistry", street: "Char Minar, Main Boulevard", parking: true, bookingMode: "approval" },
+  { name: "Johar Orthodontic Clinic", area: "Gulistan-e-Johar", specialty: "Dentistry", street: "Block 14, Rashid Minhas Road", parking: true, bookingMode: "instant" },
+  { name: "Clifton Dermatology Atelier", area: "Clifton", specialty: "Dermatology", street: "Block 2, Boat Basin", parking: true, bookingMode: "approval" },
+  { name: "DHA Skin & Laser Clinic", area: "DHA", specialty: "Dermatology", street: "Phase 5, Commercial Area", parking: true, bookingMode: "instant" },
+  { name: "Gulshan DermaCare", area: "Gulshan-e-Iqbal", specialty: "Dermatology", street: "Block 6, Main Rashid Minhas", parking: false, bookingMode: "approval", published: false, verificationStatus: "pending_review" },
+  { name: "PECHS Aesthetic Dermatology", area: "PECHS", specialty: "Aesthetic Medicine", street: "Block 6, Shahrah-e-Quaideen", parking: true, bookingMode: "approval", published: false, verificationStatus: "additional_info_required" },
+  { name: "Malir Cantt Dental Lounge", area: "Malir Cantt", specialty: "Dentistry", street: "Model Colony, Street 8", parking: true, bookingMode: "approval" },
+  { name: "Shahrah-e-Faisal Dental Centre", area: "Shahrah-e-Faisal", specialty: "Dentistry", street: "Nursery, Main Shahrah-e-Faisal", parking: true, bookingMode: "instant" },
+  { name: "North Nazimabad Skin Clinic", area: "North Nazimabad", specialty: "Dermatology", street: "Block B, Hyderi Market Road", parking: false, bookingMode: "approval" },
+];
+
+function amenitiesFor(def: ClinicDef, index: number): string[] {
+  const shared = ["Waiting area", "Sterilization equipment"];
+  if (def.parking) shared.push("Parking");
+  if (def.specialty === "Dentistry") {
+    const dental = [
+      ["Dental chair", "Digital X-ray", "Dental assistant", "Intraoral camera"],
+      ["Dental chair", "Sterilization equipment", "Consultation room"],
+      ["Dental chair", "Digital X-ray", "Dental assistant"],
+      ["Dental chair", "Intraoral camera", "Laser equipment"],
+    ][index % 4];
+    return [...new Set([...shared, ...dental])];
+  }
+  const derma = [
+    ["Consultation room", "Treatment bed", "Laser equipment"],
+    ["Consultation room", "Treatment bed"],
+    ["Consultation room", "Laser equipment", "Treatment bed"],
+  ][index % 3];
+  return [...new Set([...shared, ...derma])];
 }
 
 function makeUsers(): UserAccount[] {
@@ -122,7 +277,7 @@ function makeUsers(): UserAccount[] {
       emailVerified: true,
       roles: ["practitioner"],
       activeDashboard: "practitioner",
-      avatarUrl: unsplash.portrait1,
+      avatarUrl: portraits[0],
       createdAt: now,
       updatedAt: now,
       isDemo: true,
@@ -142,7 +297,7 @@ function makeUsers(): UserAccount[] {
     },
   ];
 
-  for (let i = 2; i <= 20; i++) {
+  for (let i = 2; i <= 30; i++) {
     users.push({
       id: `user-prac-${i}`,
       email: `practitioner${i}@clinora.demo`,
@@ -152,17 +307,14 @@ function makeUsers(): UserAccount[] {
       emailVerified: true,
       roles: ["practitioner"],
       activeDashboard: "practitioner",
-      avatarUrl:
-        [unsplash.portrait1, unsplash.portrait2, unsplash.portrait3, unsplash.portrait4, unsplash.portrait5][
-          i % 5
-        ],
+      avatarUrl: portraits[i - 1],
       createdAt: now,
       updatedAt: now,
       isDemo: true,
     });
   }
 
-  for (let i = 2; i <= 12; i++) {
+  for (let i = 2; i <= 15; i++) {
     users.push({
       id: `user-clinic-${i}`,
       email: `clinic${i}@clinora.demo`,
@@ -181,143 +333,6 @@ function makeUsers(): UserAccount[] {
   return users;
 }
 
-const practitionerNames = [
-  "Dr. Sara Ahmed",
-  "Dr. Ali Raza",
-  "Dr. Mehwish Khan",
-  "Dr. Bilal Hussain",
-  "Dr. Ayesha Siddiqui",
-  "Dr. Omar Farooq",
-  "Dr. Nadia Sheikh",
-  "Dr. Hamza Qureshi",
-  "Dr. Fatima Zahra",
-  "Dr. Usman Tariq",
-  "Dr. Hina Baig",
-  "Dr. Zain Malik",
-  "Dr. Rabia Noor",
-  "Dr. Imran Shah",
-  "Dr. Sana Iqbal",
-  "Dr. Danish Javed",
-  "Dr. Maham Rizvi",
-  "Dr. Farhan Ali",
-  "Dr. Kiran Latif",
-  "Dr. Saad Rehman",
-];
-
-const clinicOwnerNames = [
-  "Hassan Malik",
-  "Amna Yousuf",
-  "Tariq Mehmood",
-  "Sobia Anwar",
-  "Kamran Sheikh",
-  "Lubna Hashmi",
-  "Naveed Akhtar",
-  "Shazia Parveen",
-  "Asim Butt",
-  "Maria Fernandes",
-  "Waqas Jamil",
-  "Hira Chaudhry",
-];
-
-const clinicDefs = [
-  {
-    name: "Dental 7 Aesthetics",
-    area: "Malir Cantt",
-    specialty: "Dentistry" as const,
-    photo: unsplash.dental1,
-    lat: 24.8934,
-    lng: 67.2071,
-  },
-  {
-    name: "Clifton Smile Studio",
-    area: "Clifton",
-    specialty: "Dentistry" as const,
-    photo: unsplash.dental2,
-    lat: 24.8138,
-    lng: 67.0299,
-  },
-  {
-    name: "DHA Oral Care Centre",
-    area: "DHA",
-    specialty: "Dentistry" as const,
-    photo: unsplash.dental3,
-    lat: 24.8131,
-    lng: 67.067,
-  },
-  {
-    name: "Gulshan Dental Hub",
-    area: "Gulshan-e-Iqbal",
-    specialty: "Dentistry" as const,
-    photo: unsplash.dental4,
-    lat: 24.918,
-    lng: 67.097,
-  },
-  {
-    name: "North Nazimabad Dental Suite",
-    area: "North Nazimabad",
-    specialty: "Dentistry" as const,
-    photo: unsplash.dental5,
-    lat: 24.934,
-    lng: 67.037,
-  },
-  {
-    name: "PECHS Precision Dentistry",
-    area: "PECHS",
-    specialty: "Dentistry" as const,
-    photo: unsplash.clinic1,
-    lat: 24.873,
-    lng: 67.06,
-  },
-  {
-    name: "Bahadurabad Bright Smiles",
-    area: "Bahadurabad",
-    specialty: "Dentistry" as const,
-    photo: unsplash.dental2,
-    lat: 24.882,
-    lng: 67.068,
-  },
-  {
-    name: "Johar Orthodontic Clinic",
-    area: "Gulistan-e-Johar",
-    specialty: "Dentistry" as const,
-    photo: unsplash.dental3,
-    lat: 24.925,
-    lng: 67.137,
-  },
-  {
-    name: "Clifton Dermatology Atelier",
-    area: "Clifton",
-    specialty: "Dermatology" as const,
-    photo: unsplash.derma1,
-    lat: 24.809,
-    lng: 67.025,
-  },
-  {
-    name: "DHA Skin & Laser Clinic",
-    area: "DHA",
-    specialty: "Dermatology" as const,
-    photo: unsplash.derma2,
-    lat: 24.82,
-    lng: 67.075,
-  },
-  {
-    name: "Gulshan DermaCare",
-    area: "Gulshan-e-Iqbal",
-    specialty: "Dermatology" as const,
-    photo: unsplash.derma3,
-    lat: 24.91,
-    lng: 67.09,
-  },
-  {
-    name: "PECHS Aesthetic Dermatology",
-    area: "PECHS",
-    specialty: "Aesthetic Medicine" as const,
-    photo: unsplash.clinic2,
-    lat: 24.87,
-    lng: 67.055,
-  },
-];
-
 function makeClinics(): { clinics: Clinic[]; resources: ClinicResource[] } {
   const now = new Date().toISOString();
   const clinics: Clinic[] = [];
@@ -325,110 +340,143 @@ function makeClinics(): { clinics: Clinic[]; resources: ClinicResource[] } {
 
   clinicDefs.forEach((def, index) => {
     const id = `clinic-${index + 1}`;
-    const ownerUserId = `user-clinic-${index + 1}`;
     const isDental = def.specialty === "Dentistry";
+    const photos = (isDental ? dentalPhotos : dermaPhotos);
+    const cover = photos[index % photos.length];
+    const secondary = photos[(index + 2) % photos.length];
+    const tertiary = photos[(index + 4) % photos.length];
+    const coords = AREA_COORDINATES[def.area];
+    const amenities = amenitiesFor(def, index);
+    const verificationStatus = def.verificationStatus || "verified";
+    const published = def.published ?? true;
+
     clinics.push({
       id,
-      ownerUserId,
+      ownerUserId: `user-clinic-${index + 1}`,
       name: def.name,
-      slug: def.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      slug: slugify(def.name),
       description:
         def.name === "Dental 7 Aesthetics"
-          ? "Demonstration clinic listing near Malir Cantt, Karachi. This is fictional demonstration data for product exploration and is not affiliated with any real clinic."
-          : `Modern ${def.specialty.toLowerCase()} facility in ${def.area}, Karachi with fully equipped treatment rooms available for qualified independent practitioners. Demonstration listing for Clinora product exploration.`,
+          ? "Fictional demonstration clinic listing near Malir Cantt. This profile is illustrative product data and is not affiliated with, or a representation of, any real clinic."
+          : `A ${def.specialty.toLowerCase()} facility in ${def.area} offering equipped rooms for independent practitioners. Demonstration listing for Clinora.`,
       clinicType: isDental ? "Dental clinic" : "Dermatology clinic",
-      specialties:
-        def.specialty === "Aesthetic Medicine"
-          ? ["Dermatology", "Aesthetic Medicine"]
-          : [def.specialty],
-      address: `Plot ${10 + index}, Street ${index + 3}, ${def.area}`,
+      specialties: def.specialty === "Aesthetic Medicine" ? ["Dermatology", "Aesthetic Medicine"] : [def.specialty],
+      address: def.street,
       city: "Karachi",
       area: def.area,
-      latitude: def.lat,
-      longitude: def.lng,
-      operatingHours: {
-        monday: "09:00–20:00",
-        tuesday: "09:00–20:00",
-        wednesday: "09:00–20:00",
-        thursday: "09:00–20:00",
-        friday: "09:00–14:00",
-        saturday: "10:00–18:00",
-        sunday: "Closed",
-      },
+      latitude: coords.lat + (index % 3) * 0.004,
+      longitude: coords.lng + (index % 2) * 0.003,
+      operatingHours: { ...defaultHours, ...def.hours },
       contactPhone: `+92 21 3456${String(1000 + index)}`,
-      contactEmail: `front.desk@${def.name.toLowerCase().replace(/[^a-z0-9]+/g, "")}.demo`,
+      contactEmail: `front.desk@${slugify(def.name)}.demo`,
       photos: [
-        {
-          id: `${id}-photo-1`,
-          url: def.photo,
-          alt: `${def.name} treatment space`,
-          isCover: true,
-        },
-        {
-          id: `${id}-photo-2`,
-          url: isDental ? unsplash.dental4 : unsplash.derma2,
-          alt: `${def.name} reception area`,
-        },
+        { id: `${id}-photo-1`, url: cover, alt: photoAlt[cover] || `${def.name} clinic photograph`, isCover: true },
+        { id: `${id}-photo-2`, url: secondary, alt: photoAlt[secondary] || `${def.name} supporting photograph` },
+        { id: `${id}-photo-3`, url: tertiary, alt: photoAlt[tertiary] || `${def.name} supporting photograph` },
       ],
       coverPhotoId: `${id}-photo-1`,
-      amenities: [
-        "Air conditioning",
-        "Backup electricity",
-        "Internet access",
-        "Parking",
-        "Waiting area",
-        "Sterilization equipment",
-        ...(isDental ? ["Dental X-ray", "Dental assistants available"] : ["Laser suite", "Nursing assistance"]),
-      ],
-      verificationStatus: index < 10 ? "verified" : index === 10 ? "pending_review" : "additional_info_required",
-      published: index < 10,
+      amenities,
+      verificationStatus,
+      published,
       cancellationPolicy:
-        "Cancel at least 24 hours before the booking start time. Same-day cancellations may incur a fee equal to one hour of rental.",
+        "Cancel at least 24 hours before the session start time. Same-day cancellations may incur a fee equal to one hour of the selected resource.",
       createdAt: now,
       updatedAt: now,
       isDemo: true,
+      rating: published ? 4.2 + (index % 7) * 0.1 : undefined,
+      reviewCount: published ? 6 + index * 2 : 0,
+      parking: def.parking,
+      bookingMode: def.bookingMode,
+      facilities: amenities,
+      infectionControlNotes:
+        "Demonstration infection-control notes: surfaces are disinfected between sessions and single-use items are replaced. This is illustrative operational copy.",
+      equipmentResponsibilities:
+        "Practitioners are responsible for careful use of listed equipment and for reporting faults before leaving the session.",
     });
 
-    const baseHourly = isDental ? 3500 + index * 200 : 4000 + index * 250;
+    if (def.name === "Dental 7 Aesthetics") {
+      resources.push(
+        {
+          id: "resource-1-1",
+          clinicId: id,
+          name: "Dental Chair Suite A",
+          resourceType: "Dental chair",
+          description: "Primary dental chair with digital imaging access and assistant support.",
+          equipment: ["Dental chair", "Digital X-ray", "LED curing light", "Scaler"],
+          supportingStaff: ["Dental assistant"],
+          hourlyPrice: 3500,
+          halfDayPrice: 14000,
+          fullDayPrice: 24500,
+          equipmentCharges: 500,
+          assistantCharges: 1500,
+          includedConsumables: ["Gloves", "Masks", "Basic disposables"],
+          additionalCharges: [{ label: "Optional consumable pack", amount: 400 }],
+          available: true,
+          createdAt: now,
+          photoUrl: images.dental1,
+          availableHours: "Monday–Thursday 09:00–20:00, Friday 09:00–14:00, Saturday 10:00–18:00. Closed Sunday.",
+        },
+        {
+          id: "resource-1-2",
+          clinicId: id,
+          name: "Treatment Room B",
+          resourceType: "Treatment room",
+          description: "Secondary treatment room with a dental chair and intraoral camera.",
+          equipment: ["Dental chair", "Intraoral camera", "Sterilization equipment"],
+          supportingStaff: [],
+          hourlyPrice: 3100,
+          halfDayPrice: 12400,
+          fullDayPrice: 21700,
+          includedConsumables: ["Gloves", "Masks"],
+          available: true,
+          createdAt: now,
+          photoUrl: images.dental4,
+          availableHours: "Monday–Thursday 09:00–20:00, Friday 09:00–14:00, Saturday 10:00–18:00. Closed Sunday.",
+        },
+      );
+      return;
+    }
+
+    const baseHourly = isDental ? 3200 + index * 150 : 3800 + index * 180;
     resources.push({
       id: `resource-${index + 1}-1`,
       clinicId: id,
       name: isDental ? "Dental Chair Suite A" : "Consultation Room 1",
       resourceType: isDental ? "Dental chair" : "Consultation room",
-      description: `Fully equipped ${isDental ? "dental chair" : "consultation room"} with supporting infrastructure.`,
+      description: `Primary bookable ${isDental ? "dental chair" : "consultation room"} with supporting infrastructure.`,
       equipment: isDental
-        ? ["Dental chair", "LED curing light", "Scaler", "Autoclave access"]
-        : ["Examination couch", "Dermatoscope", "Procedure lamp"],
-      supportingStaff: isDental ? ["Dental assistant"] : ["Clinic nurse"],
+        ? ["Dental chair", amenities.includes("Digital X-ray") ? "Digital X-ray" : "Intraoral camera", "Sterilization equipment"]
+        : ["Treatment bed", amenities.includes("Laser equipment") ? "Laser equipment" : "Dermatoscope", "Procedure lamp"],
+      supportingStaff: amenities.includes("Dental assistant") ? ["Dental assistant"] : isDental ? [] : ["Clinic nurse"],
       hourlyPrice: baseHourly,
       halfDayPrice: baseHourly * 4,
       fullDayPrice: baseHourly * 7,
-      equipmentCharges: 500,
-      assistantCharges: 1500,
-      includedConsumables: isDental
-        ? ["Gloves", "Masks", "Basic disposables"]
-        : ["Gloves", "Masks", "Couch covers"],
+      equipmentCharges: index % 2 === 0 ? 600 : undefined,
+      assistantCharges: amenities.includes("Dental assistant") ? 1400 : undefined,
+      includedConsumables: ["Gloves", "Masks"],
       available: true,
       createdAt: now,
+      photoUrl: cover,
+      availableHours: "See clinic operating hours.",
     });
 
     if (index % 2 === 0) {
       resources.push({
         id: `resource-${index + 1}-2`,
         clinicId: id,
-        name: isDental ? "Treatment Room B" : "Laser Treatment Bay",
-        resourceType: isDental ? "Treatment room" : "Treatment room",
+        name: isDental ? "Treatment Room B" : "Procedure Bay",
+        resourceType: "Treatment room",
         description: "Secondary bookable clinical space.",
-        equipment: isDental
-          ? ["Dental chair", "Intraoral camera"]
-          : ["Laser device access", "Cooling system"],
+        equipment: isDental ? ["Dental chair", "Intraoral camera"] : ["Treatment bed", "Laser equipment"],
         supportingStaff: [],
-        hourlyPrice: baseHourly - 400,
-        halfDayPrice: (baseHourly - 400) * 4,
-        fullDayPrice: (baseHourly - 400) * 7,
+        hourlyPrice: baseHourly - 300,
+        halfDayPrice: (baseHourly - 300) * 4,
+        fullDayPrice: (baseHourly - 300) * 7,
         includedConsumables: ["Gloves", "Masks"],
         available: true,
         createdAt: now,
+        photoUrl: secondary,
+        availableHours: "See clinic operating hours.",
       });
     }
   });
@@ -436,78 +484,128 @@ function makeClinics(): { clinics: Clinic[]; resources: ClinicResource[] } {
   return { clinics, resources };
 }
 
+function checksFor(status: PractitionerProfile["verificationStatus"], verifiedProcedures: boolean): VerificationChecks {
+  if (status === "verified") {
+    return {
+      identity: "verified",
+      registration: "verified",
+      education: "verified",
+      specialty: "verified",
+      employment: "verified",
+      procedures: verifiedProcedures ? "verified" : "self_reported",
+    };
+  }
+  if (status === "pending_review") {
+    return {
+      identity: "pending_review",
+      registration: "pending_review",
+      education: "pending_review",
+      specialty: "self_reported",
+      employment: "pending_review",
+      procedures: "self_reported",
+    };
+  }
+  if (status === "additional_info_required") {
+    return {
+      identity: "additional_info_required",
+      registration: "verified",
+      education: "additional_info_required",
+      specialty: "self_reported",
+      employment: "pending_review",
+      procedures: "self_reported",
+    };
+  }
+  if (status === "expired") {
+    return {
+      identity: "verified",
+      registration: "expired",
+      education: "verified",
+      specialty: "expired",
+      employment: "verified",
+      procedures: "self_reported",
+    };
+  }
+  return {
+    identity: "self_reported",
+    registration: "self_reported",
+    education: "self_reported",
+    specialty: "self_reported",
+    employment: "self_reported",
+    procedures: "self_reported",
+  };
+}
+
 function makePractitioners(): PractitionerProfile[] {
   const now = new Date().toISOString();
   return practitionerNames.map((name, index) => {
     const isDental = index % 3 !== 2;
-    const specialty = isDental
-      ? ("Dentistry" as const)
-      : index % 6 === 2
-        ? ("Aesthetic Medicine" as const)
-        : ("Dermatology" as const);
-    const procs = isDental ? dentalProcedures : dermaProcedures;
-    const statusPool = [
-      "verified",
-      "verified",
-      "verified",
-      "pending_review",
-      "additional_info_required",
-      "draft",
-    ] as const;
-    const verificationStatus = statusPool[index % statusPool.length];
+    const specialty = isDental ? ("Dentistry" as const) : index % 6 === 2 ? ("Aesthetic Medicine" as const) : ("Dermatology" as const);
+    const yearsExperience = index === 1 ? 5 : 3 + (index % 16);
+    const statusPool = ["verified", "verified", "verified", "pending_review", "additional_info_required", "draft"] as const;
+    let verificationStatus: PractitionerProfile["verificationStatus"] = statusPool[index % statusPool.length];
+    if (index < 18) verificationStatus = "verified";
     const cityArea = areas[index % areas.length];
+    const coords = AREA_COORDINATES[cityArea];
+    const dentalSet = [
+      { name: "Root canal treatment", years: Math.min(5, yearsExperience), count: 80 + index * 12 },
+      { name: "Dental implants", years: Math.min(3, yearsExperience), count: 20 + index * 4 },
+      { name: "Veneers", years: Math.min(2, yearsExperience), count: 15 + index * 3 },
+      { name: "General dentistry", years: yearsExperience, count: 200 + index * 20 },
+    ];
+    const dermaSet = [
+      { name: "Acne treatment", years: Math.min(4, yearsExperience), count: 90 + index * 8 },
+      { name: "Laser procedures", years: Math.min(3, yearsExperience), count: 30 + index * 3 },
+      { name: "Chemical peels", years: Math.min(2, yearsExperience), count: 25 + index * 2 },
+      { name: "General dermatology", years: yearsExperience, count: 180 + index * 10 },
+    ];
+    const procs = (isDental ? dentalSet : dermaSet).map((proc, pIndex) => ({
+      id: `prac-${index + 1}-proc-${pIndex}`,
+      name: proc.name,
+      specialty: specialty === "Aesthetic Medicine" ? ("Dermatology" as const) : specialty,
+      yearsExperience: proc.years,
+      source: (pIndex < 2 && verificationStatus === "verified" ? "verified" : "self_reported") as "verified" | "self_reported",
+      proceduresPerformed: proc.count,
+      lastReviewedAt: pIndex < 2 && verificationStatus === "verified" ? isoKarachi(-20 - index, 11) : undefined,
+    }));
+
+    const photoUrl = portraits[index];
 
     return {
       id: `prac-${index + 1}`,
       userId: `user-prac-${index + 1}`,
       legalName: name.replace("Dr. ", ""),
       displayName: name,
-      email:
-        index === 0
-          ? "sara.ahmed@clinora.demo"
-          : `practitioner${index + 1}@clinora.demo`,
+      email: index === 0 ? "sara.ahmed@clinora.demo" : `practitioner${index + 1}@clinora.demo`,
       phone: `+92 300 1111${String(index + 1).padStart(3, "0")}`,
       city: "Karachi",
       preferredLocations: [cityArea, areas[(index + 2) % areas.length]],
-      photoUrl:
-        [unsplash.portrait1, unsplash.portrait2, unsplash.portrait3, unsplash.portrait4, unsplash.portrait5][
-          index % 5
-        ],
+      photoUrl,
       profession: isDental ? "Dentist" : "Dermatologist",
       primarySpecialty: specialty === "Aesthetic Medicine" ? "Dermatology" : specialty,
-      subspecialties:
-        specialty === "Dentistry"
-          ? ["Endodontics", "Cosmetic dentistry"].slice(0, (index % 2) + 1)
-          : ["Cosmetic dermatology", "Laser procedures"].slice(0, (index % 2) + 1),
+      subspecialties: isDental
+        ? index === 0 || index % 4 === 0
+          ? ["Endodontics", "Cosmetic dentistry"]
+          : ["General dentistry"]
+        : ["Cosmetic dermatology"],
       pmdcNumber: verificationStatus === "draft" ? undefined : `DEMO-PMDC-${1000 + index}`,
       registrationExpiry: "2027-12-31",
-      education: isDental ? "BDS" : "MBBS, FCPS Dermatology",
-      institution: ["Dow University", "Aga Khan University", "Jinnah Sindh Medical University"][
-        index % 3
-      ],
-      graduationYear: 2010 + (index % 12),
-      yearsExperience: 4 + (index % 15),
-      bio: `${name} is a demonstration professional profile for Clinora. Credentials shown are fictional and for product exploration only.`,
-      procedures: procs.slice(0, 4 + (index % 4)).map((proc, pIndex) => ({
-        id: `prac-${index + 1}-proc-${pIndex}`,
-        name: proc,
-        specialty: specialty === "Aesthetic Medicine" ? "Dermatology" : specialty,
-        yearsExperience: 2 + ((index + pIndex) % 8),
-        source: pIndex < 2 && verificationStatus === "verified" ? "verified" : "self_reported",
-        notes: pIndex < 2 ? "Reviewed by Clinora verification team (demo)." : undefined,
-      })),
+      education: isDental ? (index % 5 === 0 ? "BDS, MDS" : "BDS") : "MBBS, FCPS Dermatology",
+      institution: ["Dow University", "Aga Khan University", "Jinnah Sindh Medical University"][index % 3],
+      graduationYear: 2026 - yearsExperience - 1,
+      yearsExperience,
+      bio: `${name} is an independent ${isDental ? "dental" : "dermatology"} practitioner based in ${cityArea}. Profile details are fictional demonstration content.`,
+      procedures: procs,
       employmentHistory: [
         {
           id: `prac-${index + 1}-emp-1`,
-          organization: ["City Dental Hospital", "Skin Health Centre", "Private Practice"][
-            index % 3
-          ],
+          organization: ["City Dental Hospital", "Skin Health Centre", "Private Practice"][index % 3],
           position: isDental ? "Associate Dentist" : "Consultant Dermatologist",
-          startDate: "2018-01-01",
-          endDate: index % 4 === 0 ? undefined : "2023-06-30",
+          startDate: `${2026 - Math.min(yearsExperience, 8)}-01-01`,
+          endDate: index % 4 === 0 ? undefined : "2024-06-30",
           responsibilities: "Clinical care within specialty scope. Demonstration employment record.",
-          proceduresPerformed: procs.slice(0, 3),
-          references: "Available upon verification request (demo).",
+          proceduresPerformed: procs.slice(0, 3).map((proc) => proc.name),
+          references: "Available upon verification request.",
+          verificationStatus: verificationStatus === "verified" ? "verified" : "pending_review",
         },
       ],
       credentials:
@@ -517,8 +615,8 @@ function makePractitioners(): PractitionerProfile[] {
               {
                 id: `prac-${index + 1}-cred-1`,
                 type: "registration",
-                fileName: "pmdc-registration-demo.pdf",
-                storagePath: `demo/credentials/prac-${index + 1}/pmdc.pdf`,
+                fileName: "registration-demo.pdf",
+                storagePath: `demo/credentials/prac-${index + 1}/registration.pdf`,
                 uploadedAt: now,
                 status: verificationStatus,
               },
@@ -531,180 +629,126 @@ function makePractitioners(): PractitionerProfile[] {
                 status: verificationStatus,
               },
             ],
-      availability: defaultAvailability,
-      travelRadiusKm: 10 + (index % 5) * 5,
-      hourlyRateExpectation: 4000 + index * 250,
+      availability: availabilityFor(index),
+      travelRadiusKm: 8 + (index % 6) * 4,
+      hourlyRateExpectation: 3500 + index * 180,
       procedureCompensation: {
-        [procs[0]]: 8000 + index * 500,
-        [procs[1]]: 12000 + index * 400,
+        [procs[0].name]: 8000 + index * 250,
+        [procs[1].name]: 12000 + index * 200,
       },
       willingToRentSpace: index % 2 === 0,
       willingToAcceptVisiting: true,
       verificationStatus,
       publicConsent: verificationStatus === "verified",
-      profileCompletion:
-        verificationStatus === "draft" ? 45 : verificationStatus === "verified" ? 100 : 78,
+      profileCompletion: verificationStatus === "draft" ? 45 : verificationStatus === "verified" ? 100 : 78,
       createdAt: now,
       updatedAt: now,
       isDemo: true,
+      designation: isDental
+        ? index % 5 === 0
+          ? "Endodontist"
+          : "General Dentist"
+        : "Consultant Dermatologist",
+      languages: index % 2 === 0 ? ["English", "Urdu"] : ["English", "Urdu", "Sindhi"],
+      latitude: coords.lat,
+      longitude: coords.lng,
+      rating: verificationStatus === "verified" ? 4.1 + (index % 8) * 0.1 : undefined,
+      reviewCount: verificationStatus === "verified" ? 4 + index : 0,
+      completedAssignments: verificationStatus === "verified" ? 2 + (index % 11) : 0,
+      responseTimeHours: 2 + (index % 10),
+      bookingReliability: 86 + (index % 13),
+      repeatEngagements: index % 5,
+      verificationChecks: checksFor(verificationStatus, verificationStatus === "verified"),
     };
   });
 }
 
-function makeOpportunities(): Opportunity[] {
+function nextOpenDay(clinic: Clinic, startOffset: number): number {
+  for (let offset = startOffset; offset < startOffset + 21; offset++) {
+    const weekday = weekdayOffset(offset);
+    const hours = clinic.operatingHours[weekday];
+    if (hours && !/closed/i.test(hours)) return offset;
+  }
+  return startOffset;
+}
+
+function makeOpportunities(clinics: Clinic[]): Opportunity[] {
   const now = new Date().toISOString();
-  const titles = [
-    {
-      title: "Visiting Endodontist Required",
-      clinicId: "clinic-1",
-      specialty: "Dentistry" as const,
-      procedure: "Root Canal Treatment",
-      compensation: 15000,
-      hours: 2,
-    },
-    {
-      title: "Implant Placement Session Coverage",
-      clinicId: "clinic-2",
-      specialty: "Dentistry" as const,
-      procedure: "Dental implants",
-      compensation: 25000,
-      hours: 3,
-    },
-    {
-      title: "Orthodontic Review Clinic",
-      clinicId: "clinic-3",
-      specialty: "Dentistry" as const,
-      procedure: "Orthodontics",
-      compensation: 18000,
-      hours: 4,
-    },
-    {
-      title: "Cosmetic Veneer Case Support",
-      clinicId: "clinic-4",
-      specialty: "Dentistry" as const,
-      procedure: "Veneers",
-      compensation: 22000,
-      hours: 3,
-    },
-    {
-      title: "Pediatric Dentistry Afternoon",
-      clinicId: "clinic-5",
-      specialty: "Dentistry" as const,
-      procedure: "Pediatric dentistry",
-      compensation: 14000,
-      hours: 3,
-    },
-    {
-      title: "Oral Surgery Assist Day",
-      clinicId: "clinic-6",
-      specialty: "Dentistry" as const,
-      procedure: "Oral surgery",
-      compensation: 28000,
-      hours: 4,
-    },
-    {
-      title: "General Dentistry Locum Cover",
-      clinicId: "clinic-7",
-      specialty: "Dentistry" as const,
-      procedure: "General dentistry",
-      compensation: 12000,
-      hours: 6,
-    },
-    {
-      title: "Smile Makeover Consultation Block",
-      clinicId: "clinic-8",
-      specialty: "Dentistry" as const,
-      procedure: "Smile makeovers",
-      compensation: 16000,
-      hours: 2,
-    },
-    {
-      title: "Acne Clinic Locum Dermatologist",
-      clinicId: "clinic-9",
-      specialty: "Dermatology" as const,
-      procedure: "Acne treatment",
-      compensation: 18000,
-      hours: 3,
-    },
-    {
-      title: "Laser Procedure Session",
-      clinicId: "clinic-10",
-      specialty: "Dermatology" as const,
-      procedure: "Laser procedures",
-      compensation: 24000,
-      hours: 3,
-    },
-    {
-      title: "Chemical Peel Treatment Day",
-      clinicId: "clinic-11",
-      specialty: "Dermatology" as const,
-      procedure: "Chemical peels",
-      compensation: 15000,
-      hours: 4,
-    },
-    {
-      title: "Hair Treatment Specialist Needed",
-      clinicId: "clinic-12",
-      specialty: "Dermatology" as const,
-      procedure: "Hair treatments",
-      compensation: 20000,
-      hours: 3,
-    },
-    {
-      title: "Cosmetic Dermatology Evening Clinic",
-      clinicId: "clinic-9",
-      specialty: "Aesthetic Medicine" as const,
-      procedure: "Cosmetic dermatology",
-      compensation: 26000,
-      hours: 3,
-    },
-    {
-      title: "Extraction Session Coverage",
-      clinicId: "clinic-1",
-      specialty: "Dentistry" as const,
-      procedure: "Extractions",
-      compensation: 10000,
-      hours: 2,
-    },
-    {
-      title: "General Dermatology Walk-in Cover",
-      clinicId: "clinic-10",
-      specialty: "Dermatology" as const,
-      procedure: "General dermatology",
-      compensation: 17000,
-      hours: 5,
-    },
+  const defs = [
+    { title: "Visiting Endodontist Required", clinicId: "clinic-1", specialty: "Dentistry" as const, procedure: "Root canal treatment", compensation: 15000, hours: 2, specialist: "MDS Endodontics or equivalent specialist training preferred", experience: 4 },
+    { title: "Implant Placement Session Coverage", clinicId: "clinic-2", specialty: "Dentistry" as const, procedure: "Dental implants", compensation: 25000, hours: 3, experience: 5 },
+    { title: "Orthodontic Review Clinic", clinicId: "clinic-3", specialty: "Dentistry" as const, procedure: "Orthodontics", compensation: 18000, hours: 4, experience: 3 },
+    { title: "Cosmetic Veneer Case Support", clinicId: "clinic-4", specialty: "Dentistry" as const, procedure: "Veneers", compensation: 22000, hours: 3, experience: 3 },
+    { title: "Pediatric Dentistry Afternoon", clinicId: "clinic-5", specialty: "Dentistry" as const, procedure: "Pediatric dentistry", compensation: 14000, hours: 3, experience: 2 },
+    { title: "Oral Surgery Assist Day", clinicId: "clinic-6", specialty: "Dentistry" as const, procedure: "Oral surgery", compensation: 28000, hours: 3, experience: 6 },
+    { title: "General Dentistry Locum Cover", clinicId: "clinic-7", specialty: "Dentistry" as const, procedure: "General dentistry", compensation: 12000, hours: 4, experience: 2 },
+    { title: "Smile Makeover Consultation Block", clinicId: "clinic-8", specialty: "Dentistry" as const, procedure: "Smile makeovers", compensation: 16000, hours: 2, experience: 3 },
+    { title: "Acne Clinic Locum Dermatologist", clinicId: "clinic-9", specialty: "Dermatology" as const, procedure: "Acne treatment", compensation: 18000, hours: 3, experience: 3 },
+    { title: "Laser Procedure Session", clinicId: "clinic-10", specialty: "Dermatology" as const, procedure: "Laser procedures", compensation: 24000, hours: 3, experience: 4 },
+    { title: "Chemical Peel Treatment Day", clinicId: "clinic-15", specialty: "Dermatology" as const, procedure: "Chemical peels", compensation: 15000, hours: 3, experience: 2 },
+    { title: "Hair Treatment Specialist Needed", clinicId: "clinic-9", specialty: "Dermatology" as const, procedure: "Hair treatments", compensation: 20000, hours: 3, experience: 3 },
+    { title: "Cosmetic Dermatology Evening Clinic", clinicId: "clinic-10", specialty: "Aesthetic Medicine" as const, procedure: "Cosmetic dermatology", compensation: 26000, hours: 3, experience: 4 },
+    { title: "Extraction Session Coverage", clinicId: "clinic-1", specialty: "Dentistry" as const, procedure: "Extractions", compensation: 10000, hours: 2, experience: 2 },
+    { title: "General Dermatology Walk-in Cover", clinicId: "clinic-15", specialty: "Dermatology" as const, procedure: "General dermatology", compensation: 17000, hours: 4, experience: 3 },
+    { title: "Malir Cantt Root Canal Cover", clinicId: "clinic-13", specialty: "Dentistry" as const, procedure: "Root canal treatment", compensation: 16000, hours: 2, specialist: "Endodontic experience required", experience: 3 },
+    { title: "Shahrah-e-Faisal Chair Coverage", clinicId: "clinic-14", specialty: "Dentistry" as const, procedure: "General dentistry", compensation: 13000, hours: 4, experience: 2 },
+    { title: "DHA Implant Review Session", clinicId: "clinic-3", specialty: "Dentistry" as const, procedure: "Dental implants", compensation: 27000, hours: 3, experience: 5 },
+    { title: "Clifton Laser Follow-up Clinic", clinicId: "clinic-9", specialty: "Dermatology" as const, procedure: "Laser procedures", compensation: 21000, hours: 2, experience: 3 },
+    { title: "Recurring Saturday Dental Cover", clinicId: "clinic-2", specialty: "Dentistry" as const, procedure: "General dentistry", compensation: 14000, hours: 3, experience: 2, recurring: true },
+    { title: "Short-notice Endodontic Session", clinicId: "clinic-13", specialty: "Dentistry" as const, procedure: "Root canal treatment", compensation: 17500, hours: 2, specialist: "MDS Endodontics preferred", experience: 4, shortNotice: true },
+    { title: "North Nazimabad Skin Review", clinicId: "clinic-15", specialty: "Dermatology" as const, procedure: "General dermatology", compensation: 15500, hours: 3, experience: 2 },
   ];
 
-  return titles.map((item, index) => {
-    const startAt = isoDaysFromNow(3 + index, 10 + (index % 4));
-    const end = new Date(startAt);
-    end.setHours(end.getHours() + item.hours);
+  return defs.map((item, index) => {
+    const clinic = clinics.find((row) => row.id === item.clinicId)!;
+    let offset = nextOpenDay(clinic, 2 + (index % 12));
+    let startHour = 10;
+    let startAt = isoKarachi(offset, startHour);
+    let endAt = isoKarachi(offset, startHour + item.hours);
+    if (!sessionWithinClinicHours(clinic, startAt, endAt).ok) {
+      const weekday = weekdayOffset(offset);
+      const friday = weekday === "friday";
+      startHour = friday ? 9 : 10;
+      const hours = friday ? Math.min(item.hours, 4) : item.hours;
+      startAt = isoKarachi(offset, startHour);
+      endAt = isoKarachi(offset, startHour + hours);
+      if (!sessionWithinClinicHours(clinic, startAt, endAt).ok) {
+        offset = nextOpenDay(clinic, offset + 1);
+        startAt = isoKarachi(offset, 10);
+        endAt = isoKarachi(offset, 10 + Math.min(item.hours, 4));
+      }
+    }
+
+    const isDental = item.specialty === "Dentistry";
     return {
       id: `opp-${index + 1}`,
       clinicId: item.clinicId,
       title: item.title,
       specialty: item.specialty,
       procedureCategory: item.procedure,
-      requiredQualifications:
-        item.specialty === "Dentistry" ? ["BDS", "Valid PM&DC registration"] : ["MBBS", "Dermatology qualification"],
-      experienceYearsRequired: 2 + (index % 5),
+      requiredQualifications: isDental ? ["BDS", "Valid PM&DC dental registration"] : ["MBBS", "Dermatology qualification"],
+      experienceYearsRequired: item.experience,
       startAt,
-      endAt: end.toISOString(),
-      durationHours: item.hours,
+      endAt,
+      durationHours: Math.round((new Date(endAt).getTime() - new Date(startAt).getTime()) / 3600000),
       compensation: item.compensation,
-      equipmentProvided:
-        item.specialty === "Dentistry"
-          ? ["Dental chair", "Sterile kit", "Assistant support"]
-          : ["Procedure room", "Laser access where applicable", "Nursing support"],
-      supportingStaff: ["Reception", item.specialty === "Dentistry" ? "Dental assistant" : "Clinic nurse"],
-      applicationDeadline: isoDaysFromNow(1 + (index % 3), 18),
-      description:
-        "Demonstration opportunity for Clinora product exploration. No real patient information is included. Compensation figures are fictional.",
-      status: index === 14 ? "filled" : index === 13 ? "closed" : "open",
+      equipmentProvided: isDental ? ["Dental chair", "Sterile kit", "Assistant support"] : ["Procedure room", "Laser access where applicable", "Nursing support"],
+      supportingStaff: ["Reception", isDental ? "Dental assistant" : "Clinic nurse"],
+      applicationDeadline: isoKarachi(Math.max(1, offset - 1), 18),
+      description: `Demonstration assignment at ${clinic.name}, ${clinic.area}. No patient information is included. Compensation figures are fictional.`,
+      status: "open" as const,
       createdAt: now,
       updatedAt: now,
       isDemo: true,
+      recurring: Boolean(item.recurring),
+      shortNotice: Boolean(item.shortNotice),
+      specialistQualification: item.specialist,
+      registrationRequirement: isDental
+        ? "General dental registration is required. Specialist credentials, where requested, are listed separately."
+        : "Medical registration is required. Specialty qualifications are listed separately.",
+      clinicalReviewNote: item.specialist
+        ? "Demonstration requirement flagged for future clinical review. Specialist qualification is distinct from general registration."
+        : undefined,
     };
   });
 }
@@ -714,7 +758,7 @@ export function createDemoSeed(): DemoStore {
   const users = makeUsers();
   const practitioners = makePractitioners();
   const { clinics, resources } = makeClinics();
-  const opportunities = makeOpportunities();
+  const opportunities = makeOpportunities(clinics);
 
   const bookings: Booking[] = [
     {
@@ -722,8 +766,8 @@ export function createDemoSeed(): DemoStore {
       clinicId: "clinic-1",
       resourceId: "resource-1-1",
       practitionerId: "prac-1",
-      startAt: isoDaysFromNow(2, 10),
-      endAt: isoDaysFromNow(2, 14),
+      startAt: isoKarachi(nextOpenDay(clinics[0], 2), 10),
+      endAt: isoKarachi(nextOpenDay(clinics[0], 2), 14),
       status: "approved",
       totalPrice: 14000,
       notes: "Demonstration approved booking.",
@@ -735,8 +779,8 @@ export function createDemoSeed(): DemoStore {
       clinicId: "clinic-2",
       resourceId: "resource-2-1",
       practitionerId: "prac-2",
-      startAt: isoDaysFromNow(1, 9),
-      endAt: isoDaysFromNow(1, 13),
+      startAt: isoKarachi(nextOpenDay(clinics[1], 1), 9),
+      endAt: isoKarachi(nextOpenDay(clinics[1], 1), 13),
       status: "requested",
       totalPrice: 14800,
       notes: "Pending clinic approval.",
@@ -746,12 +790,12 @@ export function createDemoSeed(): DemoStore {
     {
       id: "booking-3",
       clinicId: "clinic-1",
-      resourceId: "resource-1-1",
+      resourceId: "resource-1-2",
       practitionerId: "prac-3",
-      startAt: isoDaysFromNow(5, 11),
-      endAt: isoDaysFromNow(5, 15),
+      startAt: isoKarachi(nextOpenDay(clinics[0], 5), 11),
+      endAt: isoKarachi(nextOpenDay(clinics[0], 5), 14),
       status: "requested",
-      totalPrice: 14000,
+      totalPrice: 9300,
       createdAt: now,
       updatedAt: now,
     },
@@ -760,10 +804,22 @@ export function createDemoSeed(): DemoStore {
       clinicId: "clinic-9",
       resourceId: "resource-9-1",
       practitionerId: "prac-3",
-      startAt: isoDaysFromNow(-3, 10),
-      endAt: isoDaysFromNow(-3, 14),
+      startAt: isoKarachi(-3, 10),
+      endAt: isoKarachi(-3, 14),
       status: "completed",
       totalPrice: 16000,
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "booking-5",
+      clinicId: "clinic-1",
+      resourceId: "resource-1-1",
+      practitionerId: "prac-4",
+      startAt: isoKarachi(-8, 10),
+      endAt: isoKarachi(-8, 12),
+      status: "cancelled",
+      totalPrice: 7000,
       createdAt: now,
       updatedAt: now,
     },
@@ -783,9 +839,9 @@ export function createDemoSeed(): DemoStore {
     {
       id: "app-2",
       opportunityId: "opp-1",
-      practitionerId: "prac-4",
+      practitionerId: "prac-5",
       proposedCompensation: 16000,
-      coverMessage: "Available with proposed compensation adjustment.",
+      coverMessage: "Available with a proposed compensation adjustment.",
       status: "shortlisted",
       createdAt: now,
       updatedAt: now,
@@ -795,7 +851,7 @@ export function createDemoSeed(): DemoStore {
       opportunityId: "opp-9",
       practitionerId: "prac-3",
       proposedCompensation: 18000,
-      coverMessage: "Dermatology coverage application (demo).",
+      coverMessage: "Dermatology coverage application.",
       status: "submitted",
       createdAt: now,
       updatedAt: now,
@@ -808,7 +864,7 @@ export function createDemoSeed(): DemoStore {
       opportunityId: "opp-2",
       clinicId: "clinic-2",
       practitionerId: "prac-1",
-      message: "We would like to invite you to cover this implant session. Demonstration invitation.",
+      message: "We would like to invite you to cover this implant session.",
       status: "sent",
       createdAt: now,
       updatedAt: now,
@@ -836,6 +892,16 @@ export function createDemoSeed(): DemoStore {
       published: true,
       createdAt: now,
     },
+    {
+      id: "review-3",
+      fromUserId: "user-prac-2",
+      toEntityType: "clinic",
+      toEntityId: "clinic-2",
+      rating: 4,
+      comment: "Clear booking process and a well-kept treatment room.",
+      published: true,
+      createdAt: now,
+    },
   ];
 
   const notifications: NotificationItem[] = [
@@ -843,7 +909,7 @@ export function createDemoSeed(): DemoStore {
       id: "notif-1",
       userId: "user-prac-1",
       title: "New invitation",
-      body: "Dental 7 Aesthetics invited you to an implant placement opportunity.",
+      body: "A clinic invited you to an implant placement opportunity.",
       href: "/dashboard/practitioner/invitations",
       read: false,
       createdAt: now,
@@ -852,7 +918,7 @@ export function createDemoSeed(): DemoStore {
       id: "notif-2",
       userId: "user-clinic-1",
       title: "New booking request",
-      body: "A practitioner requested Dental Chair Suite A.",
+      body: "A practitioner requested Treatment Room B.",
       href: "/dashboard/clinic/bookings",
       read: false,
       createdAt: now,
@@ -861,7 +927,7 @@ export function createDemoSeed(): DemoStore {
       id: "notif-3",
       userId: "user-admin",
       title: "Verification queue",
-      body: "Two practitioner profiles await review.",
+      body: "Practitioner and clinic profiles await review.",
       href: "/dashboard/admin/practitioners",
       read: false,
       createdAt: now,
@@ -877,12 +943,37 @@ export function createDemoSeed(): DemoStore {
       previousStatus: "pending_review",
       newStatus: "verified",
       notes: "Manual review completed for demonstration profile.",
-      evidenceNotes: "Registration and degree documents reviewed (demo files).",
+      evidenceNotes: "Registration and degree documents reviewed.",
+      createdAt: now,
+    },
+  ];
+
+  const complaints: Complaint[] = [
+    {
+      id: "complaint-1",
+      subject: "Late session start",
+      submittedBy: "Dr. Sara Ahmed",
+      relatedEntityType: "booking",
+      relatedEntityId: "booking-1",
+      status: "reviewing",
+      notes: "Demonstration complaint for administrative preview.",
+      createdAt: now,
+    },
+  ];
+
+  const disputes: Dispute[] = [
+    {
+      id: "dispute-1",
+      subject: "Cancelled session fee",
+      bookingId: "booking-5",
+      status: "open",
+      notes: "Demonstration dispute. No payment has been collected.",
       createdAt: now,
     },
   ];
 
   return {
+    schemaVersion: DEMO_SCHEMA_VERSION,
     users,
     practitioners,
     clinics,
@@ -905,7 +996,7 @@ export function createDemoSeed(): DemoStore {
         id: "msg-1",
         conversationId: "conv-1",
         senderId: "user-prac-1",
-        body: "Hello, confirming arrival time for the approved booking.",
+        body: "Confirming arrival time for the approved booking.",
         createdAt: now,
         readBy: ["user-prac-1"],
       },
@@ -913,27 +1004,15 @@ export function createDemoSeed(): DemoStore {
         id: "msg-2",
         conversationId: "conv-1",
         senderId: "user-clinic-1",
-        body: "Please arrive 15 minutes early for orientation. Demonstration message.",
+        body: "Please arrive 15 minutes early for orientation.",
         createdAt: now,
         readBy: ["user-clinic-1", "user-prac-1"],
       },
     ],
     reviews,
     favorites: [
-      {
-        id: "fav-1",
-        userId: "user-prac-1",
-        entityType: "clinic",
-        entityId: "clinic-1",
-        createdAt: now,
-      },
-      {
-        id: "fav-2",
-        userId: "user-prac-1",
-        entityType: "opportunity",
-        entityId: "opp-1",
-        createdAt: now,
-      },
+      { id: "fav-1", userId: "user-prac-1", entityType: "clinic", entityId: "clinic-1", createdAt: now },
+      { id: "fav-2", userId: "user-prac-1", entityType: "opportunity", entityId: "opp-1", createdAt: now },
     ],
     notifications,
     auditLogs: [
@@ -949,5 +1028,7 @@ export function createDemoSeed(): DemoStore {
     ],
     verificationDecisions,
     passwordResetTokens: [],
+    complaints,
+    disputes,
   };
 }
