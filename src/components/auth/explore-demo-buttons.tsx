@@ -11,7 +11,7 @@ export function ExploreDemoButtons() {
     <div className="rounded-xl bg-[#F3F6F5] p-4 text-left">
       <p className="font-medium text-[#102A36]">Explore demo</p>
       <p className="mt-1 text-xs leading-relaxed">
-        Open a fictional dashboard preview. No registration or personal documents are required.
+        Open a fictional practitioner or clinic dashboard. No registration or personal documents are required. Administrative access requires signing in.
       </p>
       <div className="mt-3 grid gap-2">
         <Button
@@ -29,14 +29,6 @@ export function ExploreDemoButtons() {
           onClick={() => startTransition(async () => { await exploreDemoAction("clinic"); })}
         >
           Explore as a Clinic Owner
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={pending}
-          onClick={() => startTransition(async () => { await exploreDemoAction("admin"); })}
-        >
-          Open administrative preview
         </Button>
       </div>
     </div>
