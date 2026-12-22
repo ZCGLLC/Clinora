@@ -171,26 +171,19 @@ export async function exploreDemoAction(
   if (!isDemoMode()) {
     return { success: false, error: "Demonstration previews are available in demonstration mode only." };
   }
+  // Administrative access requires the account password. A public preview must not open it.
+  if (role !== "practitioner" && role !== "clinic") {
+    return { success: false, error: "Administrative access requires signing in." };
+  }
   const store = await getDemoStore();
-  const email =
-    role === "admin"
-      ? "admin@clinora.demo"
-      : role === "clinic"
-        ? "owner@dental7.demo"
-        : "sara.ahmed@clinora.demo";
+  const email = role === "clinic" ? "owner@dental7.demo" : "sara.ahmed@clinora.demo";
   const user = store.users.find((u) => u.email === email);
   if (!user) return { success: false, error: "Demonstration preview is unavailable." };
   await setSession({
     ...user,
-    activeDashboard: role === "clinic" ? "clinic" : role === "admin" ? "admin" : "practitioner",
+    activeDashboard: role === "clinic" ? "clinic" : "practitioner",
   });
-  redirect(
-    role === "admin"
-      ? "/dashboard/admin"
-      : role === "clinic"
-        ? "/dashboard/clinic"
-        : "/dashboard/practitioner",
-  );
+  redirect(role === "clinic" ? "/dashboard/clinic" : "/dashboard/practitioner");
 }
 
 export async function resetDemoAction(): Promise<void> {
