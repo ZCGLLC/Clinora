@@ -57,6 +57,12 @@ export default async function GetStartedPage({
           </span>
         </Link>
       </div>
+      <p className="mt-8 text-center text-sm text-[#64748B]">
+        Want to review the numbers first?{" "}
+        <Link href="/earnings-calculator" className="font-medium text-[#087F78] hover:underline">
+          Open the earnings calculator
+        </Link>
+      </p>
       <p className="mt-10 text-center text-sm text-[#64748B]">
         Already have an account?{" "}
         <Link href="/login" className="font-medium text-[#087F78] hover:underline">

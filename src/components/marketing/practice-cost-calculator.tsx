@@ -1,16 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatPKR } from "@/lib/utils";
-
-function readNumber(value: string, min: number, max: number): number | null {
-  if (value.trim() === "") return null;
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed < min || parsed > max) return null;
-  return parsed;
-}
+import { formatMoney, readNumber } from "@/lib/finance/numbers";
+import { compareOwnership, defaultOwnershipInput } from "@/lib/finance/ownership";
 
 export function PracticeCostCalculator() {
   const [setup, setSetup] = useState("8000000");
@@ -26,7 +21,7 @@ export function PracticeCostCalculator() {
     const staffCost = readNumber(staff, 0, 100000000);
     const equipmentCost = readNumber(equipment, 0, 100000000);
     const workingHours = readNumber(hours, 1, 400);
-    const hourlyRate = readNumber(rate, 0, 100000);
+    const hourlyRate = readNumber(rate, 100, 100000);
     if (
       setupCost === null ||
       monthlyRent === null ||
@@ -37,13 +32,51 @@ export function PracticeCostCalculator() {
     ) {
       return null;
     }
-    const ownership = monthlyRent + staffCost + equipmentCost;
-    const rental = workingHours * hourlyRate;
+    const days = workingHours <= 24 ? 1 : Math.ceil(workingHours / 24);
+    const hoursPerDay = workingHours / days;
+    const comparison = compareOwnership({
+      ...defaultOwnershipInput(),
+      ownUpfront: {
+        ...defaultOwnershipInput().ownUpfront,
+        deposit: 0,
+        renovation: 0,
+        chairs: setupCost,
+        instruments: 0,
+        furniture: 0,
+        sterilization: 0,
+        technology: 0,
+        licensing: 0,
+        inventory: 0,
+        marketing: 0,
+        other: 0,
+      },
+      ownMonthly: {
+        rent: monthlyRent,
+        staff: staffCost,
+        utilities: 0,
+        maintenance: equipmentCost,
+        cleaning: 0,
+        consumables: 0,
+        marketing: 0,
+        software: 0,
+        financing: 0,
+        other: 0,
+      },
+      hourlyRate,
+      rentalHoursPerDay: hoursPerDay,
+      workingDays: days,
+      rentEquipment: 0,
+      rentStaff: 0,
+      rentConsumables: 0,
+      rentOther: 0,
+      rentUpfront: 0,
+    });
+    if (!comparison) return null;
     return {
       setup: setupCost,
-      ownership,
-      rental,
-      difference: ownership - rental,
+      ownership: comparison.owningMonthly,
+      rental: comparison.rentingMonthly,
+      difference: comparison.monthlyExpenseDifference,
     };
   }, [equipment, hours, rate, rent, setup, staff]);
 
@@ -59,20 +92,25 @@ export function PracticeCostCalculator() {
         <Field label="Monthly staff expenses (PKR)" value={staff} onChange={setStaff} min={0} />
         <Field label="Equipment and maintenance (PKR)" value={equipment} onChange={setEquipment} min={0} />
         <Field label="Expected independent working hours" value={hours} onChange={setHours} min={1} max={400} />
-        <Field label="Average hourly clinic rental rate (PKR)" value={rate} onChange={setRate} min={0} />
+        <Field label="Average hourly clinic rental rate (PKR)" value={rate} onChange={setRate} min={100} />
       </div>
       {result ? (
         <dl className="mt-6 grid gap-3 sm:grid-cols-2">
-          <Stat label="Estimated upfront investment" value={formatPKR(result.setup)} />
-          <Stat label="Estimated monthly ownership costs" value={formatPKR(result.ownership)} />
-          <Stat label="Estimated monthly rental costs" value={formatPKR(result.rental)} />
-          <Stat label="Illustrative monthly cost difference" value={formatPKR(result.difference)} />
+          <Stat label="Estimated upfront investment" value={formatMoney(result.setup)} />
+          <Stat label="Estimated monthly ownership costs" value={formatMoney(result.ownership)} />
+          <Stat label="Estimated monthly rental costs" value={formatMoney(result.rental)} />
+          <Stat label="Illustrative monthly cost difference" value={formatMoney(result.difference)} />
         </dl>
       ) : (
         <p className="mt-6 text-sm text-[#B45309]">
           Enter non-negative costs, at least one working hour, and an hourly rental rate to compare estimates.
         </p>
       )}
+      <p className="mt-5 text-sm">
+        <Link href="/earnings-calculator?role=practitioner" className="font-medium text-[#087F78] hover:underline">
+          Open the full earnings calculator
+        </Link>
+      </p>
     </div>
   );
 }

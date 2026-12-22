@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      {
+        source: "/revenue-calculator",
+        destination: "/earnings-calculator?role=clinic",
+        permanent: false,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       new URL("https://images.unsplash.com/**"),

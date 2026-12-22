@@ -68,6 +68,23 @@ body {
   outline-offset: 2px;
 }
 
+.print-only {
+  display: none;
+}
+
+@media print {
+  header,
+  footer,
+  .no-print,
+  .calculator-screen {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+}
+
 .container-narrow {
   width: min(760px, calc(100% - 2rem));
   margin-inline: auto;

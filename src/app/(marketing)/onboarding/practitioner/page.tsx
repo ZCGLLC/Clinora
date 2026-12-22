@@ -14,9 +14,14 @@ export default async function PractitionerOnboardingPage() {
         <p className="prose-muted mt-3 max-w-xl">
           Practitioner onboarding saves to your account. Use Explore as a Practitioner on the login page to try the demonstration workflow.
         </p>
-        <Button asChild className="mt-6">
-          <Link href="/login">Log in</Link>
-        </Button>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Button asChild>
+            <Link href="/login">Log in</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/earnings-calculator?role=practitioner">Earnings Calculator</Link>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -28,6 +33,11 @@ export default async function PractitionerOnboardingPage() {
         <h1 className="section-heading mt-3">Build your professional profile</h1>
         <p className="prose-muted mt-3">
           Complete each step at your own pace. You can save and resume. Live clinical assignments require verification.
+        </p>
+        <p className="mt-3 text-sm">
+          <Link href="/earnings-calculator?role=practitioner" className="font-medium text-[#087F78] hover:underline">
+            Earnings Calculator
+          </Link>
         </p>
       </div>
       <PractitionerWizard />

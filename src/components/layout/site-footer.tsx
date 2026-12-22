@@ -17,6 +17,7 @@ const columns = [
       { href: "/how-it-works", label: "How It Works" },
       { href: "/for-clinics", label: "For Clinics" },
       { href: "/for-practitioners", label: "For Practitioners" },
+      { href: "/earnings-calculator", label: "Earnings Calculator" },
       { href: "/trust", label: "Trust & Verification" },
       { href: "/get-started?role=clinic", label: "List Your Clinic" },
       { href: "/login", label: "Explore demo" },

@@ -18,6 +18,7 @@ const primary = [
 const secondary = [
   { href: "/for-clinics", label: "For Clinics" },
   { href: "/for-practitioners", label: "For Practitioners" },
+  { href: "/earnings-calculator", label: "Earnings Calculator" },
   { href: "/trust", label: "Trust & Verification" },
 ];
 

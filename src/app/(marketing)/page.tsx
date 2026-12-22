@@ -7,6 +7,7 @@ import {
   Sparkles,
   Stethoscope,
 } from "lucide-react";
+import { HomepageEarnings } from "@/components/earnings/homepage-earnings";
 import { FaqSection } from "@/components/marketing/faq-section";
 import { HeroSearch } from "@/components/marketing/hero-search";
 import { HowItWorksSection } from "@/components/marketing/how-it-works";
@@ -255,6 +256,8 @@ export default async function HomePage() {
       </section>
 
       <FaqSection />
+
+      <HomepageEarnings />
 
       <section className="container-page pb-20">
         <div className="overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,#102A36_0%,#087F78_100%)] px-8 py-14 text-center text-white md:px-16">
