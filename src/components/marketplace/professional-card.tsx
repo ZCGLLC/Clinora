@@ -6,8 +6,12 @@ import type { PractitionerProfile } from "@/types";
 
 export function ProfessionalCard({
   practitioner,
+  compareHref,
+  compared,
 }: {
   practitioner: PractitionerProfile;
+  compareHref?: string;
+  compared?: boolean;
 }) {
   return (
     <article className="rounded-2xl border border-[#E5EAE9] bg-white p-5 shadow-[0_1px_2px_rgba(16,42,54,0.04)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(16,42,54,0.08)]">
@@ -35,7 +39,7 @@ export function ProfessionalCard({
             {practitioner.displayName}
           </Link>
           <p className="mt-0.5 text-sm text-[#64748B]">
-            {practitioner.education} · {practitioner.yearsExperience} yrs
+            {practitioner.designation || practitioner.education} · {practitioner.yearsExperience} yrs
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             <Badge>{practitioner.primarySpecialty}</Badge>
@@ -45,9 +49,7 @@ export function ProfessionalCard({
           </div>
         </div>
       </div>
-      <p className="mt-4 line-clamp-2 text-sm text-[#64748B]">
-        {practitioner.bio}
-      </p>
+      <p className="mt-4 line-clamp-2 text-sm text-[#64748B]">{practitioner.bio}</p>
       <div className="mt-4 flex items-center justify-between border-t border-[#E5EAE9] pt-3 text-sm">
         <span className="text-[#64748B]">
           {practitioner.preferredLocations.slice(0, 2).join(", ")}
@@ -58,6 +60,11 @@ export function ProfessionalCard({
             : "Rate on request"}
         </span>
       </div>
+      {compareHref ? (
+        <Link href={compareHref} className="mt-3 inline-block text-sm text-[#087F78] hover:underline">
+          {compared ? "Remove from comparison" : "Add to comparison"}
+        </Link>
+      ) : null}
     </article>
   );
 }

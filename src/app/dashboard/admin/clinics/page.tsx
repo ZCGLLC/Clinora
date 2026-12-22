@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { ClinicReviewButtons } from "@/app/dashboard/admin/clinics/review-buttons";
 import { DashboardShell } from "@/components/dashboard/shell";
-import { adminNav } from "@/components/dashboard/sidebar";
+import { adminNav } from "@/components/dashboard/nav-items";
 import { Badge } from "@/components/ui/badge";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";

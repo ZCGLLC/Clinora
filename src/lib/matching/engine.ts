@@ -1,20 +1,29 @@
+import { AREA_COORDINATES } from "@/lib/demo/constants";
+import { distanceKm } from "@/lib/demo/distance";
+import { practitionerAvailableForSession } from "@/lib/demo/hours";
 import type {
+  Clinic,
   MatchResult,
   Opportunity,
   PractitionerProfile,
 } from "@/types";
 
+export interface MatchContext {
+  clinic?: Clinic;
+}
+
 /**
- * Rules-based matching engine (V1).
- * Mandatory eligibility first, then ranked soft factors.
- * Does not invent AI verification or clinical competence scores.
+ * Rules-based demonstration matching.
+ * Mandatory eligibility is checked first. Scores describe marketplace
+ * compatibility only and are not a measure of clinical competence.
  */
 export function matchPractitionersToOpportunity(
   opportunity: Opportunity,
   practitioners: PractitionerProfile[],
+  context: MatchContext = {},
 ): MatchResult[] {
   return practitioners
-    .map((practitioner) => scoreMatch(opportunity, practitioner))
+    .map((practitioner) => scoreMatch(opportunity, practitioner, context))
     .sort((a, b) => {
       if (a.eligible !== b.eligible) return a.eligible ? -1 : 1;
       return b.score - a.score;
@@ -24,15 +33,22 @@ export function matchPractitionersToOpportunity(
 export function scoreMatch(
   opportunity: Opportunity,
   practitioner: PractitionerProfile,
+  context: MatchContext = {},
 ): MatchResult {
   const blockers: string[] = [];
   const reasons: string[] = [];
 
   if (practitioner.verificationStatus !== "verified") {
-    blockers.push("Practitioner is not verified for live clinical assignments.");
+    blockers.push("Professional registration has not been verified.");
+  }
+  if (!practitioner.pmdcNumber) {
+    blockers.push("A professional registration number is required.");
+  }
+  if (practitioner.registrationExpiry && new Date(practitioner.registrationExpiry) < new Date()) {
+    blockers.push("Professional registration appears expired.");
   }
   if (!practitioner.publicConsent) {
-    blockers.push("Practitioner has not consented to public professional discovery.");
+    blockers.push("Practitioner has not consented to professional discovery.");
   }
   if (!practitioner.willingToAcceptVisiting) {
     blockers.push("Practitioner is not open to visiting assignments.");
@@ -50,6 +66,31 @@ export function scoreMatch(
     blockers.push("Primary specialty does not match the opportunity requirement.");
   }
 
+  if (opportunity.specialistQualification) {
+    const specialistEvidence = practitioner.subspecialties.some((item) =>
+      opportunity.procedureCategory.toLowerCase().includes("root canal")
+        ? /endodont/i.test(item)
+        : practitioner.education.toLowerCase().includes(item.toLowerCase()) ||
+          practitioner.subspecialties.length > 0,
+    );
+    if (!specialistEvidence && /endodontist/i.test(opportunity.title)) {
+      blockers.push("Specialist qualification for this assignment is not listed.");
+    }
+  }
+
+  const requiredEducation = opportunity.requiredQualifications.find((item) =>
+    /BDS|MBBS|MDS|FCPS/i.test(item),
+  );
+  if (requiredEducation && !practitioner.education.toLowerCase().includes(requiredEducation.split(" ")[0].toLowerCase())) {
+    const hasEquivalent =
+      practitioner.education.length > 0 &&
+      ((opportunity.specialty === "Dentistry" && /BDS|MDS/i.test(practitioner.education)) ||
+        (opportunity.specialty !== "Dentistry" && /MBBS|FCPS/i.test(practitioner.education)));
+    if (!hasEquivalent) {
+      blockers.push(`Required qualification not listed: ${requiredEducation}.`);
+    }
+  }
+
   if (practitioner.yearsExperience < opportunity.experienceYearsRequired) {
     blockers.push(
       `Requires at least ${opportunity.experienceYearsRequired} years of experience.`,
@@ -65,67 +106,95 @@ export function scoreMatch(
 
   if (!procedure) {
     blockers.push("No listed procedural expertise matching this opportunity.");
+  } else if (procedure.yearsExperience > practitioner.yearsExperience) {
+    blockers.push("Procedure experience exceeds listed professional experience.");
+  }
+
+  if (!practitionerAvailableForSession(practitioner.availability, opportunity.startAt, opportunity.endAt)) {
+    blockers.push("Practitioner is not available during the requested hours.");
+  }
+
+  const clinic = context.clinic;
+  if (clinic) {
+    const origin = {
+      lat: practitioner.latitude || AREA_COORDINATES[practitioner.preferredLocations[0]]?.lat || 24.86,
+      lng: practitioner.longitude || AREA_COORDINATES[practitioner.preferredLocations[0]]?.lng || 67.01,
+    };
+    const km = distanceKm(origin, { lat: clinic.latitude, lng: clinic.longitude });
+    const locationOk =
+      practitioner.preferredLocations.some((loc) => loc.toLowerCase() === clinic.area.toLowerCase()) ||
+      km <= practitioner.travelRadiusKm;
+    if (!locationOk) {
+      blockers.push("Clinic location is outside preferred areas and travel radius.");
+    }
   }
 
   let score = 0;
 
   if (procedure?.source === "verified") {
-    score += 40;
-    reasons.push("Verified relevant procedural experience.");
+    score += 28 + Math.min(procedure.proceduresPerformed || 0, 400) / 40;
+    reasons.push(`Verified ${procedure.name.toLowerCase()} experience.`);
   } else if (procedure) {
-    score += 20;
-    reasons.push("Self-reported relevant procedural experience.");
+    score += 12 + Math.min(procedure.yearsExperience, 8);
+    reasons.push(`Self-reported ${procedure.name.toLowerCase()} experience.`);
   }
 
   if (practitioner.yearsExperience >= opportunity.experienceYearsRequired + 3) {
-    score += 15;
+    score += 10 + Math.min(practitioner.yearsExperience, 20) / 5;
     reasons.push("Experience exceeds the minimum requirement.");
   } else if (practitioner.yearsExperience >= opportunity.experienceYearsRequired) {
-    score += 8;
+    score += 6;
     reasons.push("Meets the minimum experience requirement.");
   }
 
-  const day = new Date(opportunity.startAt)
-    .toLocaleDateString("en-US", { weekday: "long", timeZone: "Asia/Karachi" })
-    .toLowerCase() as keyof typeof practitioner.availability;
-  const slots = practitioner.availability[day] ?? [];
-  if (slots.length > 0) {
-    score += 15;
-    reasons.push(`Availability listed on ${day}.`);
-  } else {
-    reasons.push(`No weekly availability listed for ${day}.`);
+  if (practitionerAvailableForSession(practitioner.availability, opportunity.startAt, opportunity.endAt)) {
+    score += 14;
+    reasons.push(`Available for the requested ${opportunity.durationHours}-hour session.`);
   }
 
-  const preferred = practitioner.preferredLocations.some((loc) =>
-    opportunity.description.toLowerCase().includes(loc.toLowerCase()),
-  );
-  // Location preference is soft — clinic area matching happens at call site with clinic data.
-  if (preferred) {
-    score += 10;
-    reasons.push("Preferred working locations align with opportunity context.");
+  if (clinic) {
+    const preferred = practitioner.preferredLocations.some(
+      (loc) => loc.toLowerCase() === clinic.area.toLowerCase(),
+    );
+    if (preferred) {
+      score += 10;
+      reasons.push("Within preferred working locations.");
+    } else {
+      score += 4;
+      reasons.push("Within preferred travel radius.");
+    }
   }
 
-  if (
-    practitioner.hourlyRateExpectation &&
-    opportunity.compensation / Math.max(opportunity.durationHours, 1) >=
-      practitioner.hourlyRateExpectation * 0.85
-  ) {
-    score += 10;
-    reasons.push("Compensation is compatible with stated expectations.");
-  } else if (practitioner.hourlyRateExpectation) {
-    reasons.push("Compensation may be below stated hourly expectations.");
+  const offeredHourly = opportunity.compensation / Math.max(opportunity.durationHours, 1);
+  if (practitioner.hourlyRateExpectation) {
+    const gap = Math.abs(offeredHourly - practitioner.hourlyRateExpectation);
+    if (offeredHourly >= practitioner.hourlyRateExpectation * 0.9) {
+      score += 10;
+      reasons.push("Compensation expectations match the offered amount.");
+    } else {
+      score += Math.max(0, 6 - gap / 1000);
+      reasons.push("Compensation is below the stated hourly expectation.");
+    }
   }
 
-  if (practitioner.profileCompletion >= 90) {
+  if ((practitioner.completedAssignments || 0) > 0) {
+    score += Math.min(8, practitioner.completedAssignments || 0);
+    reasons.push("Relevant Clinora assignment history is on file.");
+  }
+  if ((practitioner.bookingReliability || 0) >= 90) {
     score += 5;
-    reasons.push("Profile is substantially complete.");
+    reasons.push("Professional reliability indicators are strong.");
+  }
+  if ((practitioner.repeatEngagements || 0) > 0) {
+    score += 3;
+    reasons.push("Repeat clinic engagements have been recorded.");
   }
 
   const eligible = blockers.length === 0;
 
   return {
     practitionerId: practitioner.id,
-    score: eligible ? score : Math.min(score, 25),
+    score: eligible ? Math.round(score * 10) / 10 : 0,
     eligible,
     reasons,
     blockers,

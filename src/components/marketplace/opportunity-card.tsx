@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, Clock3, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { formatDateTime, formatPKR } from "@/lib/utils";
+import { formatDateTime, formatPKR, formatSessionRange } from "@/lib/utils";
 import type { Clinic, Opportunity } from "@/types";
 
 export function OpportunityCard({
@@ -15,16 +15,19 @@ export function OpportunityCard({
     <article className="rounded-2xl border border-[#E5EAE9] bg-white p-5 shadow-[0_1px_2px_rgba(16,42,54,0.04)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(16,42,54,0.08)]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Badge variant="secondary">{opportunity.specialty}</Badge>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="secondary">{opportunity.specialty}</Badge>
+            {clinic?.verificationStatus === "verified" ? <Badge variant="success">Verified clinic</Badge> : null}
+            {opportunity.shortNotice ? <Badge variant="warning">Short notice</Badge> : null}
+            {opportunity.recurring ? <Badge>Recurring</Badge> : null}
+          </div>
           <Link
             href={`/opportunities/${opportunity.id}`}
             className="mt-3 block text-lg font-semibold text-[#102A36] hover:text-[#087F78]"
           >
             {opportunity.title}
           </Link>
-          <p className="mt-1 text-sm text-[#64748B]">
-            {clinic?.name ?? "Clinic"} · Demonstration data
-          </p>
+          <p className="mt-1 text-sm text-[#64748B]">{clinic?.name ?? "Clinic"}</p>
         </div>
         <p className="text-right">
           <span className="block text-lg font-semibold text-[#102A36]">
@@ -40,12 +43,14 @@ export function OpportunityCard({
         </p>
         <p className="flex items-center gap-2">
           <CalendarDays className="h-4 w-4 text-[#087F78]" />
-          {formatDateTime(opportunity.startAt)}
+          {formatSessionRange(opportunity.startAt, opportunity.endAt)}
         </p>
         <p className="flex items-center gap-2">
           <Clock3 className="h-4 w-4 text-[#087F78]" />
-          {opportunity.durationHours} hours · {opportunity.procedureCategory}
+          {opportunity.durationHours} hours · {opportunity.procedureCategory} · {opportunity.experienceYearsRequired}+ years
         </p>
+        <p>Apply by {formatDateTime(opportunity.applicationDeadline)}</p>
+        <p>Equipment: {opportunity.equipmentProvided.slice(0, 3).join(", ")}</p>
       </div>
     </article>
   );

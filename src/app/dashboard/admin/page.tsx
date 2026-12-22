@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/shell";
-import { adminNav } from "@/components/dashboard/sidebar";
+import { adminNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 
@@ -17,18 +17,29 @@ export default async function Page() {
     <DashboardShell session={session} title="Administration" items={adminNav}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Admin overview</h1>
-          <p className="mt-1 text-sm text-[#64748B]">Live data from the Clinora demonstration store.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Platform overview</h1>
+          <p className="mt-1 text-sm text-[#64748B]">Isolated administrative preview using fictional data.</p>
         </div>
-        
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5"><p className="text-sm text-[#64748B]">Practitioners pending</p><p className="mt-2 text-3xl font-semibold text-[#102A36]">{pendingPractitioners.length}</p></div>
-          <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5"><p className="text-sm text-[#64748B]">Clinics pending</p><p className="mt-2 text-3xl font-semibold text-[#102A36]">{pendingClinics.length}</p></div>
-          <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5"><p className="text-sm text-[#64748B]">Open opportunities</p><p className="mt-2 text-3xl font-semibold text-[#102A36]">{store.opportunities.filter((o) => o.status === "open").length}</p></div>
-          <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5"><p className="text-sm text-[#64748B]">Audit events</p><p className="mt-2 text-3xl font-semibold text-[#102A36]">{store.auditLogs.length}</p></div>
+          <Stat label="Practitioners" value={store.practitioners.length} />
+          <Stat label="Clinics" value={store.clinics.length} />
+          <Stat label="Approved practitioners" value={store.practitioners.filter((p) => p.verificationStatus === "verified").length} />
+          <Stat label="Pending verifications" value={pendingPractitioners.length} />
+          <Stat label="Pending clinic approvals" value={pendingClinics.length} />
+          <Stat label="Open opportunities" value={store.opportunities.filter((o) => o.status === "open").length} />
+          <Stat label="Booking activity" value={store.bookings.length} />
+          <Stat label="Audit events" value={store.auditLogs.length} />
         </div>
-
       </div>
     </DashboardShell>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
+      <p className="text-sm text-[#64748B]">{label}</p>
+      <p className="mt-2 text-3xl font-semibold text-[#102A36]">{value}</p>
+    </div>
   );
 }

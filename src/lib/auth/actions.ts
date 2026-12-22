@@ -43,7 +43,7 @@ export async function loginAction(
     return {
       success: false,
       error:
-        "Supabase authentication is configured but not fully wired in this environment. Set CLINORA_DEMO_MODE=true to explore locally.",
+        "Sign-in is temporarily unavailable. Please try again later.",
     };
   }
 
@@ -92,7 +92,7 @@ export async function registerAction(
     return {
       success: false,
       error:
-        "Supabase authentication requires configuration. Enable demonstration mode to register locally.",
+        "Registration is temporarily unavailable. Please try again later.",
     };
   }
 
@@ -165,6 +165,42 @@ export async function logoutAction(): Promise<void> {
   redirect("/");
 }
 
+export async function exploreDemoAction(
+  role: "practitioner" | "clinic" | "admin",
+): Promise<AuthResult> {
+  if (!isDemoMode()) {
+    return { success: false, error: "Demonstration previews are available in demonstration mode only." };
+  }
+  const store = await getDemoStore();
+  const email =
+    role === "admin"
+      ? "admin@clinora.demo"
+      : role === "clinic"
+        ? "owner@dental7.demo"
+        : "sara.ahmed@clinora.demo";
+  const user = store.users.find((u) => u.email === email);
+  if (!user) return { success: false, error: "Demonstration preview is unavailable." };
+  await setSession({
+    ...user,
+    activeDashboard: role === "clinic" ? "clinic" : role === "admin" ? "admin" : "practitioner",
+  });
+  redirect(
+    role === "admin"
+      ? "/dashboard/admin"
+      : role === "clinic"
+        ? "/dashboard/clinic"
+        : "/dashboard/practitioner",
+  );
+}
+
+export async function resetDemoAction(): Promise<void> {
+  if (!isDemoMode()) return;
+  const { resetDemoStore } = await import("@/lib/demo/store");
+  await resetDemoStore();
+  await clearSession();
+  redirect("/");
+}
+
 export async function switchDashboardAction(
   dashboard: ActiveDashboard,
 ): Promise<AuthResult> {
@@ -208,7 +244,7 @@ export async function requestPasswordResetAction(
   if (!isDemoMode()) {
     return {
       success: false,
-      error: "Configure Supabase Auth to send real reset emails.",
+      error: "Password reset email is unavailable right now. Please try again later.",
     };
   }
 

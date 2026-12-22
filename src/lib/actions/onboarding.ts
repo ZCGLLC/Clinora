@@ -12,7 +12,7 @@ import type {
   WeeklyAvailability,
 } from "@/types";
 
-export type OnboardingResult = { success: boolean; error?: string };
+export type OnboardingResult = { success: boolean; error?: string; message?: string };
 
 const emptyAvailability: WeeklyAvailability = {
   monday: [{ start: "09:00", end: "17:00" }],
@@ -69,6 +69,15 @@ export async function savePractitionerOnboarding(
 ): Promise<OnboardingResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in." };
+
+  const existing = (await getDemoStore()).practitioners.find((p) => p.userId === session.userId);
+  if (existing?.isDemo && existing.verificationStatus === "verified") {
+    return {
+      success: true,
+      message:
+        "This demonstration profile is already verified. The published listing was left unchanged. Use Reset demo to restore the original catalogue.",
+    };
+  }
 
   const now = new Date().toISOString();
   await updateDemoStore((store) => {
@@ -221,7 +230,7 @@ export async function savePractitionerOnboarding(
       ].filter(Boolean).length * 11,
     );
 
-    if (payload.submit) {
+    if (payload.submit && !(profile.isDemo && profile.verificationStatus === "verified")) {
       profile.verificationStatus = "pending_review";
       store.notifications.push({
         id: `notif-${crypto.randomUUID()}`,

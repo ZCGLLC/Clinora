@@ -132,7 +132,7 @@ export function ClinicWizard() {
         {step === 2 && (
           <div className="space-y-3 text-sm text-[#64748B]">
             <p>Clinic verification requires business and healthcare establishment documentation where applicable, licence details, and proof of authority to list the premises.</p>
-            <p>In demonstration mode, submission places the clinic in Pending Review without uploading real licence files to a public bucket.</p>
+            <p>On this preview, submission places the clinic in Pending Review. Use fictional example details only. Real licence files are not collected.</p>
             <p>Administrative approval is required before publishing real listings.</p>
           </div>
         )}

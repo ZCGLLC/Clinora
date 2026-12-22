@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { cloneElement, useState, useTransition, type ReactElement } from "react";
 import { useRouter } from "next/navigation";
 import {
   addCredentialDocument,
@@ -133,7 +133,7 @@ export function PractitionerWizard() {
         setMessage(result.error || "Could not save");
         return;
       }
-      setMessage(submit ? "Submitted for review." : "Progress saved.");
+      setMessage(result.message || (submit ? "Submitted for review." : "Progress saved."));
       if (submit) router.push("/dashboard/practitioner/verification");
     });
   }
@@ -229,15 +229,18 @@ export function PractitionerWizard() {
         {step === 4 && (
           <div className="space-y-4">
             <p className="text-sm text-[#64748B]">
-              Upload credential metadata securely. In demonstration mode, files are recorded as private storage paths without uploading real documents to a public bucket. Do not upload identifiable patient records.
+              Use a fictional example file name. Demonstration mode records a private placeholder and does not store real identity documents, passwords or patient information.
             </p>
-            <Field label="Credential file name">
+            <Field label="Example credential file">
               <Input
                 value={form.credentialFile}
                 onChange={(e) => update("credentialFile", e.target.value)}
-                placeholder="pmdc-registration.pdf"
+                placeholder="example-registration.pdf"
               />
             </Field>
+            <Button type="button" variant="outline" onClick={() => update("credentialFile", "example-registration.pdf")}>
+              Use example file
+            </Button>
             <label className="flex items-start gap-2 text-sm text-[#64748B]">
               <input
                 type="checkbox"
@@ -266,7 +269,7 @@ export function PractitionerWizard() {
             <p><span className="font-medium text-[#102A36]">Specialty:</span> {form.primarySpecialty}</p>
             <p><span className="font-medium text-[#102A36]">PM&DC:</span> {form.pmdcNumber || "Not provided"}</p>
             <p><span className="font-medium text-[#102A36]">Procedures:</span> {form.selectedProcedures.join(", ")}</p>
-            <p>Submitting moves your profile to Pending Review for manual verification.</p>
+            <p>Submitting a new profile moves it to Pending Review. An already verified demonstration profile stays published and unchanged.</p>
           </div>
         )}
 
@@ -279,27 +282,86 @@ export function PractitionerWizard() {
               Save & resume later
             </Button>
             {step < steps.length - 1 ? (
-              <Button type="button" disabled={pending} onClick={() => setStep((s) => s + 1)}>
+              <Button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  const error = validateStep(step, form);
+                  if (error) {
+                    setMessage(error);
+                    return;
+                  }
+                  setMessage(null);
+                  setStep((s) => s + 1);
+                }}
+              >
                 Continue
               </Button>
             ) : (
-              <Button type="button" disabled={pending} onClick={() => save(true)}>
+              <Button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  const error = validateStep(0, form) || validateStep(1, form) || validateStep(2, form);
+                  if (error) {
+                    setMessage(error);
+                    return;
+                  }
+                  save(true);
+                }}
+              >
                 Submit for review
               </Button>
             )}
           </div>
         </div>
-        {message ? <p className="mt-4 text-sm text-[#087F78]">{message}</p> : null}
+        {message ? (
+          <p className={`mt-4 text-sm ${message.startsWith("Progress") || message.startsWith("Submitted") || message.startsWith("This demonstration") ? "text-[#087F78]" : "text-[#B45309]"}`}>
+            {message}
+          </p>
+        ) : null}
       </div>
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, children }: { label: string; children: ReactElement<{ id?: string }> }) {
+  const id = label.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return (
     <div>
-      <Label className="mb-1.5 block">{label}</Label>
-      {children}
+      <Label htmlFor={id} className="mb-1.5 block">{label}</Label>
+      {cloneElement(children, { id })}
     </div>
   );
+}
+
+function validateStep(
+  step: number,
+  form: {
+    legalName: string;
+    phone: string;
+    city: string;
+    profession: string;
+    pmdcNumber: string;
+    education: string;
+    yearsExperience: string;
+    selectedProcedures: string[];
+  },
+): string | null {
+  if (step === 0) {
+    if (!form.legalName.trim()) return "Enter your full legal name.";
+    if (!form.phone.trim()) return "Enter a phone number.";
+    if (!form.city.trim()) return "Enter your city.";
+  }
+  if (step === 1) {
+    if (!form.profession.trim()) return "Enter your profession.";
+    if (!form.pmdcNumber.trim()) return "Enter a demonstration registration number.";
+    if (!form.education.trim()) return "Enter your education.";
+    const years = Number(form.yearsExperience);
+    if (!Number.isFinite(years) || years < 0) return "Enter years of experience as a number.";
+  }
+  if (step === 2 && form.selectedProcedures.length === 0) {
+    return "Select at least one procedure.";
+  }
+  return null;
 }

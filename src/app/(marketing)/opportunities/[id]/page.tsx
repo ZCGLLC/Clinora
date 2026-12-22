@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { ApplyForm } from "@/components/marketplace/apply-form";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime, formatPKR } from "@/lib/utils";
 import { getOpportunityById } from "@/lib/demo/queries";
+import { getSession } from "@/lib/auth/session";
 import { matchPractitionersToOpportunity } from "@/lib/matching/engine";
 
 export default async function OpportunityDetailPage({
@@ -15,28 +17,37 @@ export default async function OpportunityDetailPage({
   const data = await getOpportunityById(id);
   if (!data) notFound();
   const { opportunity, clinic, store } = data;
-  const matches = matchPractitionersToOpportunity(
-    opportunity,
-    store.practitioners.filter((p) => p.verificationStatus === "verified" && p.publicConsent),
-  ).slice(0, 5);
+  const session = await getSession();
+  const showMatching =
+    session?.roles.includes("clinic_owner") || session?.roles.includes("admin");
+  const matches = showMatching
+    ? matchPractitionersToOpportunity(
+        opportunity,
+        store.practitioners.filter((p) => p.verificationStatus === "verified" && p.publicConsent),
+        { clinic },
+      ).filter((match) => match.eligible)
+    : [];
 
   const facts = [
     ["Procedure", opportunity.procedureCategory],
     ["Compensation", formatPKR(opportunity.compensation)],
     ["Duration", `${opportunity.durationHours} hours`],
     ["Starts", formatDateTime(opportunity.startAt)],
+    ["Ends", formatDateTime(opportunity.endAt)],
     ["Deadline", formatDateTime(opportunity.applicationDeadline)],
     ["Experience required", `${opportunity.experienceYearsRequired}+ years`],
   ] as const;
 
   return (
     <div className="container-page py-12 md:py-16">
+      <Breadcrumbs items={[{ href: "/opportunities", label: "Find Opportunities" }, { label: opportunity.title }]} />
       <div className="grid gap-10 lg:grid-cols-[1.3fr_0.9fr]">
         <div>
           <div className="flex flex-wrap gap-2">
             <Badge>{opportunity.specialty}</Badge>
             <Badge variant="secondary">{opportunity.status}</Badge>
-            {opportunity.isDemo ? <Badge variant="warning">Demonstration data</Badge> : null}
+            {clinic?.verificationStatus === "verified" ? <Badge variant="success">Verified clinic</Badge> : null}
+            {opportunity.isDemo ? <Badge variant="warning">Demo listing</Badge> : null}
           </div>
           <h1 className="mt-4 text-3xl font-semibold text-[#102A36] md:text-4xl">{opportunity.title}</h1>
           <p className="mt-2 text-[#64748B]">
@@ -58,33 +69,50 @@ export default async function OpportunityDetailPage({
                 <li key={q}>{q}</li>
               ))}
             </ul>
+            {opportunity.registrationRequirement ? (
+              <p className="mt-3 text-sm text-[#64748B]">{opportunity.registrationRequirement}</p>
+            ) : null}
+            {opportunity.specialistQualification ? (
+              <p className="mt-2 text-sm text-[#102A36]">Specialist qualification: {opportunity.specialistQualification}</p>
+            ) : null}
+            {opportunity.clinicalReviewNote ? (
+              <p className="mt-2 text-sm text-[#B45309]">{opportunity.clinicalReviewNote}</p>
+            ) : null}
           </section>
-          <section className="mt-10">
-            <h2 className="text-xl font-semibold text-[#102A36]">Rules-based matches</h2>
-            <p className="mt-2 text-sm text-[#64748B]">
-              Eligibility is checked first. Scores explain fit — they are not a measure of clinical competence.
-            </p>
-            <div className="mt-4 space-y-3">
-              {matches.map((match) => {
-                const prac = store.practitioners.find((p) => p.id === match.practitionerId);
-                return (
-                  <div key={match.practitionerId} className="rounded-2xl border border-[#E5EAE9] p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <Link href={`/professionals/${match.practitionerId}`} className="font-medium text-[#102A36] hover:text-[#087F78]">
-                        {prac?.displayName}
+          {showMatching ? (
+            <section className="mt-10">
+              <h2 className="text-xl font-semibold text-[#102A36]">Why these professionals match</h2>
+              <p className="mt-2 text-sm text-[#64748B]">
+                Demonstration matching checks eligibility first. Scores describe marketplace compatibility and do not establish clinical competence. Scores are visible to clinic owners only.
+              </p>
+              <div className="mt-4 space-y-3">
+                {matches.map((match) => {
+                  const prac = store.practitioners.find((p) => p.id === match.practitionerId);
+                  return (
+                    <div key={match.practitionerId} className="rounded-2xl border border-[#E5EAE9] p-4">
+                      <div className="flex items-center justify-between gap-3">
+                        <Link href={`/professionals/${match.practitionerId}`} className="font-medium text-[#102A36] hover:text-[#087F78]">
+                          {prac?.displayName}
+                        </Link>
+                        <Badge variant="success">Compatibility {match.score}</Badge>
+                      </div>
+                      <ul className="mt-2 list-disc pl-5 text-sm text-[#64748B]">
+                        {match.reasons.map((reason) => (
+                          <li key={reason}>{reason}</li>
+                        ))}
+                      </ul>
+                      <Link
+                        href={`/professionals/compare?ids=${matches.slice(0, 3).map((item) => item.practitionerId).join(",")}`}
+                        className="mt-3 inline-block text-sm text-[#087F78] hover:underline"
+                      >
+                        Compare leading candidates
                       </Link>
-                      <Badge variant={match.eligible ? "success" : "warning"}>
-                        {match.eligible ? `Fit ${match.score}` : "Not eligible"}
-                      </Badge>
                     </div>
-                    <p className="mt-2 text-sm text-[#64748B]">
-                      {match.eligible ? match.reasons.join(" ") : match.blockers.join(" ")}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
         </div>
         <div className="space-y-4">
           <ApplyForm opportunityId={opportunity.id} />

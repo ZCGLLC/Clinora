@@ -2,24 +2,56 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, MapPin } from "lucide-react";
+import { Heart, MapPin, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { clinicHoursForDate, dateKeyInKarachi, isClinicOpenOnDate } from "@/lib/demo/hours";
 import { formatPKR } from "@/lib/utils";
 import type { Clinic, ClinicResource } from "@/types";
+
+function nextOpenSession(clinic: Clinic, requestedDate?: string): string {
+  if (requestedDate && isClinicOpenOnDate(clinic, requestedDate)) {
+    const hours = clinicHoursForDate(clinic, requestedDate);
+    if (hours) return `${requestedDate} from ${hours.start}`;
+  }
+  for (let offset = 0; offset < 21; offset += 1) {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    const key = dateKeyInKarachi(date);
+    if (!isClinicOpenOnDate(clinic, key)) continue;
+    const hours = clinicHoursForDate(clinic, key);
+    if (!hours) continue;
+    return `${key} from ${hours.start}`;
+  }
+  return "Check availability";
+}
 
 export function ClinicCard({
   clinic,
   resource,
+  resources,
   saved,
   onToggleSave,
+  hrefSuffix = "",
+  requestedDate,
 }: {
   clinic: Clinic;
   resource?: ClinicResource;
+  resources?: ClinicResource[];
   saved?: boolean;
   onToggleSave?: () => void;
+  hrefSuffix?: string;
+  requestedDate?: string;
 }) {
   const cover =
     clinic.photos.find((p) => p.id === clinic.coverPhotoId) || clinic.photos[0];
+  const equipment = (resources || (resource ? [resource] : []))
+    .flatMap((item) => item.equipment)
+    .filter((item, index, all) => all.indexOf(item) === index)
+    .slice(0, 3);
+  const staff = (resources || (resource ? [resource] : []))
+    .flatMap((item) => item.supportingStaff)
+    .filter((item, index, all) => all.indexOf(item) === index)
+    .slice(0, 2);
 
   return (
     <article className="group overflow-hidden rounded-2xl border border-[#E5EAE9] bg-white shadow-[0_1px_2px_rgba(16,42,54,0.04)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(16,42,54,0.08)]">
@@ -36,7 +68,7 @@ export function ClinicCard({
         <button
           type="button"
           onClick={onToggleSave}
-          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#102A36] shadow-sm backdrop-blur transition hover:bg-white"
+          className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#102A36] shadow-sm backdrop-blur transition hover:bg-white"
           aria-label={saved ? "Remove saved clinic" : "Save clinic"}
         >
           <Heart
@@ -52,7 +84,7 @@ export function ClinicCard({
       <div className="space-y-3 p-5">
         <div>
           <Link
-            href={`/clinics/${clinic.slug}`}
+            href={`/clinics/${clinic.slug}${hrefSuffix}`}
             className="text-lg font-semibold text-[#102A36] transition hover:text-[#087F78]"
           >
             {clinic.name}
@@ -69,21 +101,32 @@ export function ClinicCard({
             </Badge>
           ))}
         </div>
-        <p className="line-clamp-2 text-sm text-[#64748B]">
-          {clinic.amenities.slice(0, 4).join(" · ")}
+        {clinic.rating ? (
+          <p className="flex items-center gap-1.5 text-sm text-[#102A36]">
+            <Star className="h-3.5 w-3.5 fill-[#087F78] text-[#087F78]" />
+            {clinic.rating.toFixed(1)}
+            <span className="text-[#64748B]">({clinic.reviewCount} reviews)</span>
+          </p>
+        ) : null}
+        <p className="text-sm text-[#64748B]">
+          {equipment.join(" · ") || clinic.amenities.slice(0, 3).join(" · ")}
+        </p>
+        <p className="text-sm text-[#64748B]">
+          {staff.length ? `Staff: ${staff.join(", ")}` : "Staff available on request"}
+        </p>
+        <p className="text-sm text-[#64748B]">
+          {requestedDate ? "Selected date" : "Next open session"}: {nextOpenSession(clinic, requestedDate)}
         </p>
         <div className="flex items-end justify-between border-t border-[#E5EAE9] pt-3">
           <div>
-            <p className="text-xs uppercase tracking-wide text-[#64748B]">
-              From
-            </p>
+            <p className="text-xs uppercase tracking-wide text-[#64748B]">From</p>
             <p className="text-base font-semibold text-[#102A36]">
               {formatPKR(resource?.hourlyPrice ?? 0)}
               <span className="text-sm font-normal text-[#64748B]"> / hour</span>
             </p>
           </div>
           <p className="text-xs text-[#087F78]">
-            {resource?.available ? "Available to request" : "Check dates"}
+            {clinic.bookingMode === "instant" ? "Instant request" : "Approval required"}
           </p>
         </div>
       </div>

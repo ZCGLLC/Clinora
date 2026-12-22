@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/shell";
-import { clinicNav } from "@/components/dashboard/sidebar";
+import { clinicNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
+import { formatPKR } from "@/lib/utils";
 
 export default async function Page() {
   const session = await getSession();
@@ -15,37 +16,59 @@ export default async function Page() {
   const resources = store.resources.filter((r) => clinicIds.has(r.clinicId));
   const bookings = store.bookings.filter((b) => clinicIds.has(b.clinicId));
   const opportunities = store.opportunities.filter((o) => clinicIds.has(o.clinicId) && o.status === "open");
-  const approvedHours = bookings.filter((b) => b.status === "approved").reduce((sum, b) => {
+  const approved = bookings.filter((b) => b.status === "approved" || b.status === "completed");
+  const approvedHours = approved.reduce((sum, b) => {
     return sum + (new Date(b.endAt).getTime() - new Date(b.startAt).getTime()) / 3600000;
   }, 0);
   const availableHours = resources.length * 40;
   const utilization = availableHours ? Math.round((approvedHours / availableHours) * 100) : 0;
+  const collected = bookings
+    .filter((b) => b.status === "completed")
+    .reduce((sum, b) => sum + b.totalPrice, 0);
+  const resourceCounts = resources.map((resource) => ({
+    name: resource.name,
+    count: bookings.filter((b) => b.resourceId === resource.id && (b.status === "approved" || b.status === "completed")).length,
+  }));
 
   return (
     <DashboardShell session={session} title="Clinic owner" items={clinicNav}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Overview</h1>
-          <p className="mt-1 text-sm text-[#64748B]">Live data from the Clinora demonstration store.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Clinic overview</h1>
+          <p className="mt-1 text-sm text-[#64748B]">Operational figures from the fictional demonstration store.</p>
         </div>
-        
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
-            ["Available chair hours (weekly capacity estimate)", availableHours],
-            ["Booked chair hours (approved)", Math.round(approvedHours)],
-            ["Utilization %", utilization],
-            ["Pending bookings", bookings.filter((b) => b.status === "requested").length],
-            ["Active opportunities", opportunities.length],
-            ["Upcoming professional visits", bookings.filter((b) => b.status === "approved").length],
+            ["Available chair hours", availableHours],
+            ["Booked chair hours", Math.round(approvedHours)],
+            ["Chair utilization %", utilization],
+            ["Pending requests", bookings.filter((b) => b.status === "requested").length],
+            ["Upcoming assignments", opportunities.length],
+            ["Completed rental value", formatPKR(collected)],
           ].map(([label, value]) => (
             <div key={String(label)} className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
               <p className="text-sm text-[#64748B]">{String(label)}</p>
-              <p className="mt-2 text-3xl font-semibold text-[#102A36]">{Number(value)}</p>
+              <p className="mt-2 text-3xl font-semibold text-[#102A36]">{value}</p>
             </div>
           ))}
         </div>
-        <p className="text-xs text-[#64748B]">Metrics reflect operational activity only. Proposed compensation and unpaid bookings are not shown as collected revenue.</p>
-
+        <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
+          <h2 className="font-semibold text-[#102A36]">Most frequently booked resources</h2>
+          <div className="mt-4 space-y-3">
+            {resourceCounts.map((item) => (
+              <div key={item.name}>
+                <div className="flex justify-between text-sm">
+                  <span>{item.name}</span>
+                  <span>{item.count}</span>
+                </div>
+                <div className="mt-1 h-2 rounded-full bg-[#F3F6F5]">
+                  <div className="h-2 rounded-full bg-[#087F78]" style={{ width: `${Math.min(100, item.count * 25)}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className="text-xs text-[#64748B]">Outstanding and requested booking amounts are not shown as collected revenue.</p>
       </div>
     </DashboardShell>
   );

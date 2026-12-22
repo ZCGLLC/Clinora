@@ -7,7 +7,7 @@ export const brand = {
   legalName: "Clinora Technologies",
   tagline: "Your practice. Your terms.",
   description:
-    "Discover fully equipped clinics, connect with qualified healthcare professionals and grow your independent practice.",
+    "Rent fully equipped clinical spaces, discover visiting opportunities and connect with qualified healthcare professionals across Pakistan.",
   currency: "PKR",
   currencySymbol: "Rs",
   locale: "en-PK",

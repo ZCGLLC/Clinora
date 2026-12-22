@@ -43,6 +43,15 @@ export type InvitationStatus =
 
 export type ExperienceSource = "self_reported" | "verified";
 
+export type CredentialCheckStatus =
+  | "verified"
+  | "self_reported"
+  | "pending_review"
+  | "expired"
+  | "additional_info_required";
+
+export type BookingMode = "instant" | "approval";
+
 export type Specialty =
   | "Dentistry"
   | "Dermatology"
@@ -99,6 +108,26 @@ export interface PractitionerProfile {
   createdAt: string;
   updatedAt: string;
   isDemo?: boolean;
+  designation?: string;
+  languages?: string[];
+  latitude?: number;
+  longitude?: number;
+  rating?: number;
+  reviewCount?: number;
+  completedAssignments?: number;
+  responseTimeHours?: number;
+  bookingReliability?: number;
+  repeatEngagements?: number;
+  verificationChecks?: VerificationChecks;
+}
+
+export interface VerificationChecks {
+  identity: CredentialCheckStatus;
+  registration: CredentialCheckStatus;
+  education: CredentialCheckStatus;
+  specialty: CredentialCheckStatus;
+  employment: CredentialCheckStatus;
+  procedures: CredentialCheckStatus;
 }
 
 export interface PractitionerProcedure {
@@ -108,6 +137,8 @@ export interface PractitionerProcedure {
   yearsExperience: number;
   source: ExperienceSource;
   notes?: string;
+  proceduresPerformed?: number;
+  lastReviewedAt?: string;
 }
 
 export interface EmploymentRecord {
@@ -119,6 +150,7 @@ export interface EmploymentRecord {
   responsibilities: string;
   proceduresPerformed: string[];
   references?: string;
+  verificationStatus?: CredentialCheckStatus;
 }
 
 export interface CredentialDocument {
@@ -177,6 +209,13 @@ export interface Clinic {
   createdAt: string;
   updatedAt: string;
   isDemo?: boolean;
+  rating?: number;
+  reviewCount?: number;
+  parking?: boolean;
+  bookingMode?: BookingMode;
+  facilities?: string[];
+  infectionControlNotes?: string;
+  equipmentResponsibilities?: string;
 }
 
 export interface ClinicPhoto {
@@ -202,6 +241,9 @@ export interface ClinicResource {
   includedConsumables: string[];
   available: boolean;
   createdAt: string;
+  photoUrl?: string;
+  availableHours?: string;
+  additionalCharges?: { label: string; amount: number }[];
 }
 
 export interface Booking {
@@ -238,6 +280,11 @@ export interface Opportunity {
   createdAt: string;
   updatedAt: string;
   isDemo?: boolean;
+  recurring?: boolean;
+  shortNotice?: boolean;
+  specialistQualification?: string;
+  registrationRequirement?: string;
+  clinicalReviewNote?: string;
 }
 
 export interface OpportunityApplication {
@@ -330,7 +377,28 @@ export interface VerificationDecision {
   createdAt: string;
 }
 
+export interface Complaint {
+  id: string;
+  subject: string;
+  submittedBy: string;
+  relatedEntityType?: string;
+  relatedEntityId?: string;
+  status: "open" | "reviewing" | "resolved";
+  notes: string;
+  createdAt: string;
+}
+
+export interface Dispute {
+  id: string;
+  subject: string;
+  bookingId?: string;
+  status: "open" | "reviewing" | "resolved";
+  notes: string;
+  createdAt: string;
+}
+
 export interface DemoStore {
+  schemaVersion?: number;
   users: UserAccount[];
   practitioners: PractitionerProfile[];
   clinics: Clinic[];
@@ -347,6 +415,8 @@ export interface DemoStore {
   auditLogs: AuditLog[];
   verificationDecisions: VerificationDecision[];
   passwordResetTokens: { email: string; token: string; expiresAt: string }[];
+  complaints?: Complaint[];
+  disputes?: Dispute[];
 }
 
 export interface MatchResult {
