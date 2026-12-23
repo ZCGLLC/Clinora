@@ -1,5 +1,5 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { sealData, unsealData } from "iron-session";
 import {
   appUrl,
@@ -23,7 +23,7 @@ export async function getSession(): Promise<SessionPayload | null> {
   if (!value) return null;
   try {
     const data = await unsealData<SessionPayload>(value, {
-      password: getSessionPassword(),
+      password: await getSessionPassword(),
     });
     if (!data?.userId) return null;
     return data;
@@ -40,11 +40,13 @@ export async function setSession(user: UserAccount): Promise<void> {
     activeDashboard: user.activeDashboard,
     fullName: user.fullName,
   };
-  const sealed = await sealData(payload, { password: getSessionPassword() });
+  const sealed = await sealData(payload, { password: await getSessionPassword() });
   const cookieStore = await cookies();
+  const headerStore = await headers();
+  const forwardedProto = headerStore.get("x-forwarded-proto") || "";
   cookieStore.set(sessionCookieName, sealed, {
     httpOnly: true,
-    secure: appUrl.startsWith("https"),
+    secure: forwardedProto === "https" || appUrl.startsWith("https"),
     sameSite: "lax",
     path: "/",
     maxAge: 60 * 60 * 24 * 14,
