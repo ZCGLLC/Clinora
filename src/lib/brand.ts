@@ -18,7 +18,7 @@ export const brand = {
     email: "hello@clinora.pk",
     supportEmail: "support@clinora.pk",
     phone: "+92 21 0000 0000",
-    address: "Karachi, Pakistan",
+    address: "Karachi, Islamabad, Lahore, Peshawar and Quetta",
   },
   social: {
     linkedin: "#",

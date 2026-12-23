@@ -37,7 +37,7 @@ export default function Page() {
           ["Independent practice", "Work on your own terms without a full clinic build-out."],
           ["Equipped rooms", "Request chairs and treatment rooms with listed equipment and staff."],
           ["Flexible hours", "Choose sessions that fit your calendar and travel radius."],
-          ["Multiple clinics", "Find assignments across Karachi neighbourhoods."],
+          ["Multiple clinics", "Find assignments in Karachi, Islamabad, Lahore, Peshawar and Quetta."],
           ["Professional reputation", "Build a public profile with procedures, history and feedback."],
           ["Credential verification", "Submit qualifications for manual review before live clinical access."],
         ].map(([title, body]) => (

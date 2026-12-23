@@ -6,8 +6,8 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { KARACHI_AREAS } from "@/lib/demo/constants";
+import { MultiSelect, splitSelected } from "@/components/ui/multi-select";
+import { LOCATION_OPTIONS } from "@/lib/demo/constants";
 import { cn } from "@/lib/utils";
 
 const modes = [
@@ -28,9 +28,9 @@ type SearchState = {
 
 const defaults: SearchState = {
   mode: "clinic",
-  location: "Karachi",
-  specialty: "Dentistry",
-  service: "Any",
+  location: "",
+  specialty: "",
+  service: "",
   date: "",
 };
 
@@ -66,7 +66,7 @@ export function HeroSearch() {
     const params = new URLSearchParams();
     if (state.location) params.set("location", state.location);
     if (state.specialty) params.set("specialty", state.specialty);
-    if (state.service !== "Any") params.set("service", state.service);
+    if (state.service) params.set("service", state.service);
     if (state.date) params.set("date", state.date);
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     router.push(`${target.path}?${params.toString()}`);
@@ -74,10 +74,10 @@ export function HeroSearch() {
 
   const serviceOptions =
     state.mode === "clinic"
-      ? ["Any", "Dental chair", "Treatment room", "Consultation room"]
+      ? ["Dental chair", "Treatment room", "Consultation room"]
       : state.mode === "professional"
-        ? ["Any", "Root canal treatment", "Dental implants", "Acne treatment", "Laser procedures"]
-        : ["Any", "Visiting assignment", "Coverage", "Root canal treatment", "Laser procedures"];
+        ? ["Root canal treatment", "Dental implants", "Acne treatment", "Laser procedures"]
+        : ["Visiting assignment", "Coverage", "Root canal treatment", "Laser procedures"];
 
   return (
     <div className="rounded-2xl border border-white/60 bg-white/95 p-4 shadow-[0_20px_60px_rgba(16,42,54,0.18)] backdrop-blur">
@@ -103,45 +103,38 @@ export function HeroSearch() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="hero-location">Location</Label>
-            <Select
+            <MultiSelect
               id="hero-location"
               className="mt-1.5"
-              value={state.location}
-              onChange={(e) => update("location", e.target.value)}
-            >
-              <option>Karachi</option>
-              {KARACHI_AREAS.map((area) => (
-                <option key={area}>{area}</option>
-              ))}
-            </Select>
+              value={splitSelected(state.location)}
+              onChange={(next) => update("location", next.join(","))}
+              options={LOCATION_OPTIONS}
+              placeholder="All cities"
+            />
           </div>
           <div>
             <Label htmlFor="hero-specialty">Specialty</Label>
-            <Select
+            <MultiSelect
               id="hero-specialty"
               className="mt-1.5"
-              value={state.specialty}
-              onChange={(e) => update("specialty", e.target.value)}
-            >
-              <option>Dentistry</option>
-              <option>Dermatology</option>
-              <option>Aesthetic Medicine</option>
-            </Select>
+              value={splitSelected(state.specialty)}
+              onChange={(next) => update("specialty", next.join(","))}
+              options={["Dentistry", "Dermatology", "Aesthetic Medicine"]}
+              placeholder="Any specialty"
+            />
           </div>
           <div>
             <Label htmlFor="hero-service">
               {state.mode === "clinic" ? "Space type" : state.mode === "professional" ? "Procedure" : "Assignment type"}
             </Label>
-            <Select
+            <MultiSelect
               id="hero-service"
               className="mt-1.5"
-              value={state.service}
-              onChange={(e) => update("service", e.target.value)}
-            >
-              {serviceOptions.map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </Select>
+              value={splitSelected(state.service)}
+              onChange={(next) => update("service", next.join(","))}
+              options={serviceOptions}
+              placeholder="Any"
+            />
           </div>
           <div>
             <Label htmlFor="hero-date">Date</Label>

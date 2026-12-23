@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { MultiSelect, splitSelected } from "@/components/ui/multi-select";
+import { PAKISTAN_CITIES } from "@/lib/demo/constants";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -60,7 +62,7 @@ export function ClinicWizard() {
         clinicName: form.clinicName,
         description: form.description,
         clinicType: form.clinicType,
-        specialties: [form.specialty as "Dentistry" | "Dermatology" | "Aesthetic Medicine"],
+        specialties: (splitSelected(form.specialty).length ? splitSelected(form.specialty) : ["Dentistry"]) as Array<"Dentistry" | "Dermatology" | "Aesthetic Medicine">,
         address: form.address,
         city: form.city,
         area: form.area,
@@ -117,14 +119,19 @@ export function ClinicWizard() {
             <Field label="Clinic name"><Input value={form.clinicName} onChange={(e) => update("clinicName", e.target.value)} /></Field>
             <Field label="Clinic type"><Input value={form.clinicType} onChange={(e) => update("clinicType", e.target.value)} /></Field>
             <Field label="Specialty">
-              <Select value={form.specialty} onChange={(e) => update("specialty", e.target.value)}>
-                <option>Dentistry</option>
-                <option>Dermatology</option>
-                <option>Aesthetic Medicine</option>
-              </Select>
+              <MultiSelect
+                value={splitSelected(form.specialty)}
+                onChange={(next) => update("specialty", next.join(","))}
+                options={["Dentistry", "Dermatology", "Aesthetic Medicine"]}
+                placeholder="Select specialties"
+              />
             </Field>
             <Field label="Area"><Input value={form.area} onChange={(e) => update("area", e.target.value)} placeholder="DHA, Clifton…" /></Field>
-            <Field label="City"><Input value={form.city} onChange={(e) => update("city", e.target.value)} /></Field>
+            <Field label="City">
+              <Select value={form.city} onChange={(e) => update("city", e.target.value)}>
+                {PAKISTAN_CITIES.map((city) => <option key={city}>{city}</option>)}
+              </Select>
+            </Field>
             <Field label="Address"><Input value={form.address} onChange={(e) => update("address", e.target.value)} /></Field>
             <div className="md:col-span-2"><Field label="Description"><Textarea value={form.description} onChange={(e) => update("description", e.target.value)} /></Field></div>
           </div>

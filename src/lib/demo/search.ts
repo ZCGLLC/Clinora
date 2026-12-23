@@ -1,4 +1,5 @@
-import { AREA_COORDINATES } from "@/lib/demo/constants";
+import { AREA_COORDINATES, CITY_COORDINATES, PAKISTAN_CITIES } from "@/lib/demo/constants";
+import { splitSelected } from "@/lib/selection";
 import { distanceKm } from "@/lib/demo/distance";
 import {
   clinicHoursForDate,
@@ -27,9 +28,26 @@ export interface ClinicSearchResult {
 }
 
 export function matchesLocation(haystack: string, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q || q === "karachi" || q === "any") return true;
-  return haystack.toLowerCase().includes(q);
+  const values = splitSelected(query);
+  if (values.length === 0) return true;
+  const hay = haystack.toLowerCase();
+  return values.some((value) => hay.includes(value.toLowerCase()));
+}
+
+function matchesSpecialty(values: string[], specialties: string[]): boolean {
+  if (values.length === 0) return true;
+  return values.some((value) => {
+    if (specialties.includes(value)) return true;
+    return value === "Aesthetic Medicine" && specialties.includes("Dermatology");
+  });
+}
+
+function originFor(location?: string) {
+  const first = splitSelected(location)[0] || "";
+  if (first && AREA_COORDINATES[first]) return AREA_COORDINATES[first];
+  const city = PAKISTAN_CITIES.find((item) => item === first);
+  if (city) return CITY_COORDINATES[city];
+  return CITY_COORDINATES.Karachi;
 }
 
 export function filterClinics(input: {
@@ -39,7 +57,9 @@ export function filterClinics(input: {
   params: SearchParams;
 }): ClinicSearchResult[] {
   const params = input.params;
-  const location = params.location || params.city || params.area || "";
+  const cities = splitSelected(params.city);
+  const neighbourhoods = splitSelected(params.location || params.area);
+  const location = [...cities, ...neighbourhoods].join(",");
   const specialty = params.specialty || "";
   const date = params.date || "";
   const minPrice = params.minPrice ? Number(params.minPrice) : undefined;
@@ -73,21 +93,27 @@ export function filterClinics(input: {
     })
     .filter(({ clinic, resources, startingPrice }) => {
       if (resources.length === 0) return false;
-      if (location && !matchesLocation(`${clinic.area} ${clinic.city} ${clinic.address}`, location)) {
+      if (cities.length > 0 && !cities.some((city) => clinic.city.toLowerCase() === city.toLowerCase())) {
         return false;
       }
-      if (specialty && specialty !== "Any" && !clinic.specialties.includes(specialty as Clinic["specialties"][number])) {
+      if (neighbourhoods.length > 0 && !matchesLocation(`${clinic.area} ${clinic.city} ${clinic.address}`, neighbourhoods.join(","))) {
+        return false;
+      }
+      if (!matchesSpecialty(splitSelected(specialty), clinic.specialties)) {
         return false;
       }
       if (minPrice !== undefined && !Number.isNaN(minPrice) && startingPrice < minPrice) return false;
       if (maxPrice !== undefined && !Number.isNaN(maxPrice) && startingPrice > maxPrice) return false;
       if (verifiedOnly && clinic.verificationStatus !== "verified") return false;
       if (parking && !clinic.parking) return false;
-      if (bookingMode && clinic.bookingMode !== bookingMode) return false;
-      if (facility && !(clinic.facilities || clinic.amenities).some((item) => item.toLowerCase().includes(facility.toLowerCase()))) {
+      const bookingModes = splitSelected(bookingMode);
+      if (bookingModes.length > 0 && !bookingModes.includes(clinic.bookingMode || "")) return false;
+      const facilities = splitSelected(facility);
+      if (facilities.length > 0 && !facilities.some((item) => (clinic.facilities || clinic.amenities).some((facilityName) => facilityName.toLowerCase().includes(item.toLowerCase())))) {
         return false;
       }
-      if (staff && !resources.some((resource) => resource.supportingStaff.some((item) => item.toLowerCase().includes(staff.toLowerCase())))) {
+      const staffOptions = splitSelected(staff);
+      if (staffOptions.length > 0 && !staffOptions.some((item) => resources.some((resource) => resource.supportingStaff.some((staffName) => staffName.toLowerCase().includes(item.toLowerCase()))))) {
         return false;
       }
       if (equipment.length > 0) {
@@ -96,13 +122,19 @@ export function filterClinics(input: {
           .concat(clinic.amenities)
           .join(" ")
           .toLowerCase();
-        if (!equipment.every((item) => haystack.includes(item.toLowerCase()))) return false;
+        if (!equipment.some((item) => haystack.includes(item.toLowerCase()))) return false;
       }
-      if (service && service !== "any") {
+      const services = splitSelected(service);
+      if (services.length > 0) {
         const dentalChair = resources.some((resource) => /chair/i.test(resource.resourceType + resource.name));
         const treatmentRoom = resources.some((resource) => /room|bay|consultation/i.test(resource.resourceType + resource.name));
-        if (service.includes("chair") && !dentalChair) return false;
-        if ((service.includes("room") || service.includes("dermat")) && !treatmentRoom && !dentalChair) return false;
+        const matchesService = services.some((item) => {
+          const value = item.toLowerCase();
+          if (value.includes("chair")) return dentalChair;
+          if (value.includes("room") || value.includes("dermat")) return treatmentRoom || dentalChair;
+          return true;
+        });
+        if (!matchesService) return false;
       }
       if (date) {
         if (!isClinicOpenOnDate(clinic, date)) return false;
@@ -153,7 +185,7 @@ export function sortClinics(
     case "availability":
       return copy.sort((a, b) => (a.nextAvailable || "").localeCompare(b.nextAvailable || ""));
     case "distance": {
-      const origin = AREA_COORDINATES[location || ""] || { lat: 24.86, lng: 67.01 };
+      const origin = originFor(location);
       return copy.sort(
         (a, b) =>
           distanceKm(origin, { lat: a.clinic.latitude, lng: a.clinic.longitude }) -
@@ -173,7 +205,7 @@ export function filterPractitioners(
   practitioners: PractitionerProfile[],
   params: SearchParams,
 ): PractitionerProfile[] {
-  const location = params.location || params.city || "";
+  const location = [params.location, params.city].filter(Boolean).join(",");
   const specialty = params.specialty || "";
   const subspecialty = params.subspecialty || "";
   const procedure = params.procedure || params.service || "";
@@ -198,15 +230,14 @@ export function filterPractitioners(
     ) {
       return false;
     }
-    if (specialty && specialty !== "Any" && practitioner.primarySpecialty !== specialty) {
-      if (!(specialty === "Aesthetic Medicine" && practitioner.primarySpecialty === "Dermatology")) {
-        return false;
-      }
+    if (!matchesSpecialty(splitSelected(specialty), [practitioner.primarySpecialty])) {
+      return false;
     }
     if (subspecialty && !practitioner.subspecialties.some((item) => item.toLowerCase().includes(subspecialty.toLowerCase()))) {
       return false;
     }
-    if (procedure && procedure !== "Any" && !practitioner.procedures.some((item) => item.name.toLowerCase().includes(procedure.toLowerCase()))) {
+    const procedures = splitSelected(procedure);
+    if (procedures.length > 0 && !procedures.some((item) => practitioner.procedures.some((procedureItem) => procedureItem.name.toLowerCase().includes(item.toLowerCase())))) {
       return false;
     }
     if (qualification && !`${practitioner.education} ${practitioner.designation || ""}`.toLowerCase().includes(qualification.toLowerCase())) {
@@ -214,7 +245,8 @@ export function filterPractitioners(
     }
     if (minExperience !== undefined && practitioner.yearsExperience < minExperience) return false;
     if (verifiedExperience && !practitioner.procedures.some((item) => item.source === "verified")) return false;
-    if (language && !(practitioner.languages || []).some((item) => item.toLowerCase() === language.toLowerCase())) return false;
+    const languages = splitSelected(language);
+    if (languages.length > 0 && !languages.some((item) => (practitioner.languages || []).some((spoken) => spoken.toLowerCase() === item.toLowerCase()))) return false;
     if (verified && practitioner.verificationStatus !== "verified") return false;
     if (maxRate !== undefined && (practitioner.hourlyRateExpectation || 0) > maxRate) return false;
     if (minRate !== undefined && (practitioner.hourlyRateExpectation || 0) < minRate) return false;
@@ -234,7 +266,7 @@ export function filterOpportunities(input: {
   params: SearchParams;
 }): Array<{ opportunity: Opportunity; clinic?: Clinic }> {
   const params = input.params;
-  const location = params.location || params.city || params.area || "";
+  const location = [params.location, params.city, params.area].filter(Boolean).join(",");
   const specialty = params.specialty || "";
   const procedure = params.procedure || params.service || "";
   const date = params.date || "";
@@ -255,17 +287,19 @@ export function filterOpportunities(input: {
     .filter(({ opportunity, clinic }) => {
       if (location && clinic && !matchesLocation(`${clinic.area} ${clinic.city}`, location)) return false;
       if (location && !clinic) return false;
-      if (specialty && specialty !== "Any" && opportunity.specialty !== specialty) {
-        if (!(specialty === "Aesthetic Medicine" && opportunity.specialty === "Dermatology")) return false;
-      }
-      if (
-        procedure &&
-        procedure !== "Any" &&
-        !opportunity.procedureCategory.toLowerCase().includes(procedure.toLowerCase()) &&
-        !procedure.toLowerCase().includes(opportunity.procedureCategory.toLowerCase())
-      ) {
-        const generic = ["chair rental", "visiting assignment", "coverage", "treatment room"];
-        if (!generic.includes(procedure.toLowerCase())) return false;
+      if (!matchesSpecialty(splitSelected(specialty), [opportunity.specialty])) return false;
+      const procedures = splitSelected(procedure);
+      if (procedures.length > 0) {
+        const generic = ["chair rental", "visiting assignment", "coverage", "treatment room", "dental chair", "treatment room", "consultation room"];
+        const matchesProcedure = procedures.some((item) => {
+          const value = item.toLowerCase();
+          return (
+            opportunity.procedureCategory.toLowerCase().includes(value) ||
+            value.includes(opportunity.procedureCategory.toLowerCase()) ||
+            generic.includes(value)
+          );
+        });
+        if (!matchesProcedure) return false;
       }
       if (date && dateKeyInKarachi(opportunity.startAt) !== date) return false;
       if (minPay !== undefined && opportunity.compensation < minPay) return false;
@@ -314,7 +348,7 @@ export function sortOpportunities(
     case "soonest":
       return copy.sort((a, b) => a.opportunity.startAt.localeCompare(b.opportunity.startAt));
     case "distance": {
-      const origin = AREA_COORDINATES[location || ""] || { lat: 24.86, lng: 67.01 };
+      const origin = originFor(location);
       return copy.sort((a, b) => {
         const da = a.clinic ? distanceKm(origin, { lat: a.clinic.latitude, lng: a.clinic.longitude }) : 999;
         const db = b.clinic ? distanceKm(origin, { lat: b.clinic.latitude, lng: b.clinic.longitude }) : 999;

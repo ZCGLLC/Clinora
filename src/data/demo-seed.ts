@@ -1,7 +1,7 @@
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { getDemoAccountPassword } from "@/lib/config";
-import { AREA_COORDINATES, DEMO_SCHEMA_VERSION } from "@/lib/demo/constants";
+import { AREA_COORDINATES, CITY_AREAS, DEMO_SCHEMA_VERSION, PAKISTAN_CITIES } from "@/lib/demo/constants";
 import { buildReputationSeed } from "@/lib/reputation/seed";
 import { sessionWithinClinicHours } from "@/lib/demo/hours";
 import { slugify } from "@/lib/utils";
@@ -83,17 +83,11 @@ const dentalPhotos = [
 
 const dermaPhotos = [images.clinic1, images.derma1, images.derma2];
 
-const areas = [
-  "Malir Cantt",
-  "DHA",
-  "Clifton",
-  "PECHS",
-  "Gulshan-e-Iqbal",
-  "North Nazimabad",
-  "Bahadurabad",
-  "Gulistan-e-Johar",
-  "Shahrah-e-Faisal",
-] as const;
+function languagesFor(city: string, index: number): string[] {
+  const regional =
+    city === "Karachi" ? "Sindhi" : city === "Peshawar" ? "Pashto" : city === "Quetta" ? "Balochi" : "Punjabi";
+  return index % 2 === 0 ? ["English", "Urdu"] : ["English", "Urdu", regional];
+}
 
 function karachiParts(daysFromNow: number) {
   const today = new Intl.DateTimeFormat("en-CA", {
@@ -204,7 +198,8 @@ const clinicOwnerNames = [
 
 type ClinicDef = {
   name: string;
-  area: (typeof areas)[number];
+  city?: (typeof PAKISTAN_CITIES)[number];
+  area: string;
   specialty: "Dentistry" | "Dermatology" | "Aesthetic Medicine";
   street: string;
   parking: boolean;
@@ -230,6 +225,14 @@ const clinicDefs: ClinicDef[] = [
   { name: "Malir Cantt Dental Lounge", area: "Malir Cantt", specialty: "Dentistry", street: "Model Colony, Street 8", parking: true, bookingMode: "approval" },
   { name: "Shahrah-e-Faisal Dental Centre", area: "Shahrah-e-Faisal", specialty: "Dentistry", street: "Nursery, Main Shahrah-e-Faisal", parking: true, bookingMode: "instant" },
   { name: "North Nazimabad Skin Clinic", area: "North Nazimabad", specialty: "Dermatology", street: "Block B, Hyderi Market Road", parking: false, bookingMode: "approval" },
+  { name: "F-7 Dental Studio", city: "Islamabad", area: "F-7", specialty: "Dentistry", street: "Jinnah Super Market, Street 12", parking: true, bookingMode: "instant" },
+  { name: "Blue Area Skin Clinic", city: "Islamabad", area: "Blue Area", specialty: "Dermatology", street: "Jinnah Avenue, Block B", parking: true, bookingMode: "approval" },
+  { name: "Gulberg Dental Care", city: "Lahore", area: "Gulberg", specialty: "Dentistry", street: "Main Boulevard, Block C", parking: true, bookingMode: "approval" },
+  { name: "Johar Town Dermatology", city: "Lahore", area: "Johar Town", specialty: "Dermatology", street: "Block G, College Road", parking: false, bookingMode: "instant" },
+  { name: "Hayatabad Dental Centre", city: "Peshawar", area: "Hayatabad", specialty: "Dentistry", street: "Phase 3, Jamrud Road", parking: true, bookingMode: "approval" },
+  { name: "University Town Skin Clinic", city: "Peshawar", area: "University Town", specialty: "Dermatology", street: "Circular Road, Sector B", parking: true, bookingMode: "approval" },
+  { name: "Jinnah Town Dental Clinic", city: "Quetta", area: "Jinnah Town", specialty: "Dentistry", street: "Shahrah-e-Iqbal", parking: true, bookingMode: "instant" },
+  { name: "Satellite Town Dermatology", city: "Quetta", area: "Satellite Town", specialty: "Dermatology", street: "Samungli Road crossing", parking: false, bookingMode: "approval" },
 ];
 
 function amenitiesFor(def: ClinicDef, index: number): string[] {
@@ -346,7 +349,7 @@ function makeClinics(): { clinics: Clinic[]; resources: ClinicResource[] } {
     const cover = photos[index % photos.length];
     const secondary = photos[(index + 2) % photos.length];
     const tertiary = photos[(index + 4) % photos.length];
-    const coords = AREA_COORDINATES[def.area];
+    const coords = AREA_COORDINATES[def.area] || { lat: 24.86, lng: 67.01 };
     const amenities = amenitiesFor(def, index);
     const verificationStatus = def.verificationStatus || "verified";
     const published = def.published ?? true;
@@ -359,11 +362,11 @@ function makeClinics(): { clinics: Clinic[]; resources: ClinicResource[] } {
       description:
         def.name === "Dental 7 Aesthetics"
           ? "Fictional demonstration clinic listing near Malir Cantt. This profile is illustrative product data and is not affiliated with, or a representation of, any real clinic."
-          : `A ${def.specialty.toLowerCase()} facility in ${def.area} offering equipped rooms for independent practitioners. Demonstration listing for Clinora.`,
+          : `A ${def.specialty.toLowerCase()} facility in ${def.area}, ${def.city || "Karachi"} offering equipped rooms for independent practitioners. Demonstration listing for Clinora.`,
       clinicType: isDental ? "Dental clinic" : "Dermatology clinic",
       specialties: def.specialty === "Aesthetic Medicine" ? ["Dermatology", "Aesthetic Medicine"] : [def.specialty],
       address: def.street,
-      city: "Karachi",
+      city: def.city || "Karachi",
       area: def.area,
       latitude: coords.lat + (index % 3) * 0.004,
       longitude: coords.lng + (index % 2) * 0.003,
@@ -545,7 +548,9 @@ function makePractitioners(): PractitionerProfile[] {
     const statusPool = ["verified", "verified", "verified", "pending_review", "additional_info_required", "draft"] as const;
     let verificationStatus: PractitionerProfile["verificationStatus"] = statusPool[index % statusPool.length];
     if (index < 18) verificationStatus = "verified";
-    const cityArea = areas[index % areas.length];
+    const city = PAKISTAN_CITIES[index % PAKISTAN_CITIES.length];
+    const localAreas = CITY_AREAS[city];
+    const cityArea = localAreas[index % localAreas.length];
     const coords = AREA_COORDINATES[cityArea];
     const dentalSet = [
       { name: "Root canal treatment", years: Math.min(5, yearsExperience), count: 80 + index * 12 },
@@ -578,8 +583,8 @@ function makePractitioners(): PractitionerProfile[] {
       displayName: name,
       email: index === 0 ? "sara.ahmed@clinora.demo" : `practitioner${index + 1}@clinora.demo`,
       phone: `+92 300 1111${String(index + 1).padStart(3, "0")}`,
-      city: "Karachi",
-      preferredLocations: [cityArea, areas[(index + 2) % areas.length]],
+      city,
+      preferredLocations: [cityArea, localAreas[(index + 2) % localAreas.length]],
       photoUrl,
       profession: isDental ? "Dentist" : "Dermatologist",
       primarySpecialty: specialty === "Aesthetic Medicine" ? "Dermatology" : specialty,
@@ -594,7 +599,7 @@ function makePractitioners(): PractitionerProfile[] {
       institution: ["Dow University", "Aga Khan University", "Jinnah Sindh Medical University"][index % 3],
       graduationYear: 2026 - yearsExperience - 1,
       yearsExperience,
-      bio: `${name} is an independent ${isDental ? "dental" : "dermatology"} practitioner based in ${cityArea}. Profile details are fictional demonstration content.`,
+      bio: `${name} is an independent ${isDental ? "dental" : "dermatology"} practitioner based in ${cityArea}, ${city}. Profile details are fictional demonstration content.`,
       procedures: procs,
       employmentHistory: [
         {
@@ -650,7 +655,7 @@ function makePractitioners(): PractitionerProfile[] {
           ? "Endodontist"
           : "General Dentist"
         : "Consultant Dermatologist",
-      languages: index % 2 === 0 ? ["English", "Urdu"] : ["English", "Urdu", "Sindhi"],
+      languages: languagesFor(city, index),
       latitude: coords.lat,
       longitude: coords.lng,
       rating: verificationStatus === "verified" ? 4.1 + (index % 8) * 0.1 : undefined,
@@ -698,6 +703,10 @@ function makeOpportunities(clinics: Clinic[]): Opportunity[] {
     { title: "Recurring Saturday Dental Cover", clinicId: "clinic-2", specialty: "Dentistry" as const, procedure: "General dentistry", compensation: 14000, hours: 3, experience: 2, recurring: true },
     { title: "Short-notice Endodontic Session", clinicId: "clinic-13", specialty: "Dentistry" as const, procedure: "Root canal treatment", compensation: 17500, hours: 2, specialist: "MDS Endodontics preferred", experience: 4, shortNotice: true },
     { title: "North Nazimabad Skin Review", clinicId: "clinic-15", specialty: "Dermatology" as const, procedure: "General dermatology", compensation: 15500, hours: 3, experience: 2 },
+    { title: "Islamabad Visiting Endodontist", clinicId: "clinic-16", specialty: "Dentistry" as const, procedure: "Root canal treatment", compensation: 17000, hours: 2, experience: 4 },
+    { title: "Lahore Acne Clinic Cover", clinicId: "clinic-19", specialty: "Dermatology" as const, procedure: "Acne treatment", compensation: 18000, hours: 3, experience: 3 },
+    { title: "Peshawar General Dentistry Locum", clinicId: "clinic-20", specialty: "Dentistry" as const, procedure: "General dentistry", compensation: 14000, hours: 4, experience: 2 },
+    { title: "Quetta Laser Session Cover", clinicId: "clinic-23", specialty: "Dermatology" as const, procedure: "Laser procedures", compensation: 20000, hours: 3, experience: 3 },
   ];
 
   return defs.map((item, index) => {
