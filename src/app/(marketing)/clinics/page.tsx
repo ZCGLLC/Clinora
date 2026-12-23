@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { MultiSelect } from "@/components/ui/multi-select";
-import { ALL_AREAS, CLINICAL_AMENITIES, PAKISTAN_CITIES } from "@/lib/demo/constants";
+import { ClinicLocationFilters } from "@/components/marketplace/clinic-location-filters";
+import { CLINICAL_AMENITIES, PAKISTAN_CITIES } from "@/lib/demo/constants";
 import { splitSelected } from "@/lib/selection";
 import { filterClinics } from "@/lib/demo/search";
 import { clinicMatchesReputation, matchReasons, rankByPreference, sortByReputation } from "@/lib/reputation/search";
@@ -119,14 +120,7 @@ export default async function ClinicsPage({
 
       <FilterShell resultCount={filtered.length}>
       <form method="get" className="grid gap-3 rounded-2xl border border-[#E5EAE9] bg-white p-4 md:grid-cols-3 xl:grid-cols-4">
-        <div>
-          <Label htmlFor="city">City</Label>
-          <MultiSelect id="city" name="city" defaultValue={cityDefault} options={PAKISTAN_CITIES} placeholder="All cities" className="mt-1.5" />
-        </div>
-        <div>
-          <Label htmlFor="location">Neighbourhood</Label>
-          <MultiSelect id="location" name="location" defaultValue={neighbourhoodDefault} options={ALL_AREAS} placeholder="Any neighbourhood" className="mt-1.5" />
-        </div>
+        <ClinicLocationFilters cityDefault={cityDefault} neighbourhoodDefault={neighbourhoodDefault} />
         <div>
           <Label htmlFor="specialty">Specialty</Label>
           <MultiSelect id="specialty" name="specialty" defaultValue={params.specialty || ""} options={["Dentistry", "Dermatology", "Aesthetic Medicine"]} placeholder="Any specialty" className="mt-1.5" />
