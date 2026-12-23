@@ -29,7 +29,7 @@ export default async function Page() {
           <Stat label="Completed rental value" value={formatPKR(completed.reduce((sum, b) => sum + b.totalPrice, 0))} />
         </div>
         <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
-          <h2 className="font-semibold text-[#102A36]">Request pipeline</h2>
+          <h2 className="font-semibold text-[#102A36]">Request Pipeline</h2>
           <div className="mt-4 h-3 overflow-hidden rounded-full bg-[#F3F6F5]">
             <div className="h-3 bg-[#087F78]" style={{ width: `${bookings.length ? (completed.length / bookings.length) * 100 : 0}%` }} />
           </div>

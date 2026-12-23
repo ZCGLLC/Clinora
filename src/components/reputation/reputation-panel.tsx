@@ -109,7 +109,7 @@ export function ReputationPanel({
           ))}
         </div>
         <div>
-          <h3 className="font-semibold text-[#102A36]">Rating distribution</h3>
+          <h3 className="font-semibold text-[#102A36]">Rating Distribution</h3>
           <ul className="mt-3 space-y-2 text-sm">
             {([5, 4, 3, 2, 1] as const).map((star) => (
               <li key={star} className="flex items-center gap-3">

@@ -15,7 +15,7 @@ export default async function ResetPasswordPage({
     <div className="container-page flex justify-center py-16 md:py-24">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>Choose a new password</CardTitle>
+          <CardTitle>Choose A New Password</CardTitle>
           <CardDescription>Enter a new password for your account.</CardDescription>
         </CardHeader>
         <CardContent>

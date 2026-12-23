@@ -27,7 +27,7 @@ export default async function OpportunitiesPage({
   return (
     <div className="container-page py-12 md:py-16">
       <p className="eyebrow">Assignments</p>
-      <h1 className="section-heading mt-3">Find work</h1>
+      <h1 className="section-heading mt-3">Find Work</h1>
       <p className="prose-muted mt-3 max-w-2xl">
         Visiting assignments with location, hours and compensation. Demonstration listings contain no patient information.
       </p>

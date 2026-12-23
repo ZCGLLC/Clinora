@@ -40,7 +40,7 @@ export function HomepageEarnings() {
     <section className="container-page py-20">
       <div className="mx-auto max-w-2xl text-center">
         <p className="eyebrow">Earnings calculator</p>
-        <h2 className="section-heading mt-3">Discover your earning potential.</h2>
+        <h2 className="section-heading mt-3">Discover Your Earning Potential.</h2>
         <p className="prose-muted mt-4">
           Whether you own a clinic or are building your independent practice, discover what Clinova could make possible.
         </p>
@@ -52,7 +52,7 @@ export function HomepageEarnings() {
           aria-pressed={role === "clinic"}
           className={`rounded-3xl border p-6 text-left ${role === "clinic" ? "border-[#087F78] bg-white shadow-sm" : "border-[#E5EAE9] bg-white"}`}
         >
-          <h3 className="text-xl font-semibold text-[#102A36]">I Own a Clinic</h3>
+          <h3 className="text-xl font-semibold text-[#102A36]">I Own A Clinic</h3>
           <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
             Discover how much additional revenue your unused dental chairs and treatment rooms could generate.
           </p>
@@ -64,7 +64,7 @@ export function HomepageEarnings() {
           aria-pressed={role === "practitioner"}
           className={`rounded-3xl border p-6 text-left ${role === "practitioner" ? "border-[#087F78] bg-white shadow-sm" : "border-[#E5EAE9] bg-white"}`}
         >
-          <h3 className="text-xl font-semibold text-[#102A36]">I Am a Practitioner</h3>
+          <h3 className="text-xl font-semibold text-[#102A36]">I Am A Practitioner</h3>
           <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
             Explore your potential earnings from independent practice and visiting clinical assignments.
           </p>

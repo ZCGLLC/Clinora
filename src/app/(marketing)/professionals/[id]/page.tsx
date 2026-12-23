@@ -75,14 +75,14 @@ export default async function ProfessionalDetailPage({
 
         <div className="space-y-10">
           <section>
-            <h2 className="text-xl font-semibold text-[#102A36]">Professional overview</h2>
+            <h2 className="text-xl font-semibold text-[#102A36]">Professional Overview</h2>
             <p className="mt-3 leading-relaxed text-[#475569]">{practitioner.bio}</p>
             <p className="mt-2 text-sm text-[#64748B]">{practitioner.education} · {practitioner.institution}</p>
             <p className="mt-1 text-sm text-[#64748B]">Subspecialty: {practitioner.subspecialties.join(", ") || "Not listed"}</p>
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-[#102A36]">Verification centre</h2>
+            <h2 className="text-xl font-semibold text-[#102A36]">Verification Centre</h2>
             <p className="mt-2 text-sm text-[#64748B]">
               Private identity documents and certification files are never displayed publicly.
             </p>
@@ -97,7 +97,7 @@ export default async function ProfessionalDetailPage({
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-[#102A36]">Procedure-specific expertise</h2>
+            <h2 className="text-xl font-semibold text-[#102A36]">Procedure-Specific Expertise</h2>
             <div className="mt-4 overflow-x-auto">
               <table className="min-w-full text-sm">
                 <thead>
@@ -125,7 +125,7 @@ export default async function ProfessionalDetailPage({
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-[#102A36]">Employment history</h2>
+            <h2 className="text-xl font-semibold text-[#102A36]">Employment History</h2>
             <div className="mt-4 space-y-3">
               {practitioner.employmentHistory.map((job) => (
                 <div key={job.id} className="rounded-2xl border border-[#E5EAE9] p-4">
@@ -156,7 +156,7 @@ export default async function ProfessionalDetailPage({
           </section>
 
           <section>
-            <h2 className="text-xl font-semibold text-[#102A36]">Professional performance</h2>
+            <h2 className="text-xl font-semibold text-[#102A36]">Professional Performance</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {[
                 ["Completed professional engagements", reputation.completedEngagements],

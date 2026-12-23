@@ -81,7 +81,7 @@ export default async function OpportunityDetailPage({
           </section>
           {showMatching ? (
             <section className="mt-10">
-              <h2 className="text-xl font-semibold text-[#102A36]">Why these professionals match</h2>
+              <h2 className="text-xl font-semibold text-[#102A36]">Why These Professionals Match</h2>
               <p className="mt-2 text-sm text-[#64748B]">
                 Demonstration matching checks eligibility first. Scores describe marketplace compatibility and do not establish clinical competence. Scores are visible to clinic owners only.
               </p>

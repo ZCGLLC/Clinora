@@ -22,7 +22,7 @@ export default async function Page() {
         </div>
         
         {applications.length === 0 ? (
-          <EmptyState icon={Inbox} title="No applications yet" description="Apply to open opportunities to track them here." />
+          <EmptyState icon={Inbox} title="No Applications Yet" description="Apply to open opportunities to track them here." />
         ) : (
           <div className="space-y-3">
             {applications.map((a) => {

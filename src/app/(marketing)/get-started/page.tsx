@@ -16,7 +16,7 @@ export default async function GetStartedPage({
     <div className="container-page py-16 md:py-24">
       <div className="mx-auto max-w-2xl text-center">
         <p className="eyebrow">Create your account</p>
-        <h1 className="section-heading mt-3">How will you use Clinova?</h1>
+        <h1 className="section-heading mt-3">How Will You Use Clinova?</h1>
         <p className="prose-muted mt-4">
           You can hold both roles under one account and switch dashboards later.
         </p>
@@ -30,7 +30,7 @@ export default async function GetStartedPage({
             <Stethoscope className="h-5 w-5" />
           </div>
           <h2 className="mt-6 text-2xl font-semibold text-[#102A36]">
-            I am a Healthcare Professional
+            I Am A Healthcare Professional
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-[#64748B]">
             Find clinical space, discover opportunities and grow your professional practice.
@@ -47,7 +47,7 @@ export default async function GetStartedPage({
             <Building2 className="h-5 w-5" />
           </div>
           <h2 className="mt-6 text-2xl font-semibold text-[#102A36]">
-            I own or manage a Clinic
+            I Own Or Manage A Clinic
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-[#64748B]">
             List your facilities, find qualified professionals and manage your clinical operations.

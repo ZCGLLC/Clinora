@@ -34,7 +34,7 @@ export function PreferencePanel({
   const [selected, setSelected] = useState((initial || "").split(",").filter(Boolean));
   return (
     <details className="mt-4 rounded-2xl border border-[#E5EAE9] bg-white p-4" open={selected.length > 0}>
-      <summary className="cursor-pointer font-medium text-[#102A36]">What matters most to you?</summary>
+      <summary className="cursor-pointer font-medium text-[#102A36]">What Matters Most To You?</summary>
       <p className="mt-2 text-sm text-[#64748B]">
         Optional preferences reorder demonstration results with a transparent rules-based match. They do not rank clinical competence and they are not AI-generated.
       </p>

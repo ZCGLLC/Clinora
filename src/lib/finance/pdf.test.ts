@@ -16,7 +16,7 @@ describe("financial PDF", () => {
     });
     const text = await blob.text();
     expect(text.startsWith("%PDF-1.4")).toBe(true);
-    expect(text).toContain("CLINORA");
+    expect(text).toContain("CLINOVA");
     expect(text).toContain("visiting");
     expect(text).toContain("Rs 67,500");
     expect(text).toContain("Visiting assignment income");

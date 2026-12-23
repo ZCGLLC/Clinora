@@ -79,7 +79,7 @@ export default async function ClinicDetailPage({
             </section>
 
             <section className="mt-10">
-              <h2 className="text-xl font-semibold text-[#102A36]">Bookable resources</h2>
+              <h2 className="text-xl font-semibold text-[#102A36]">Bookable Resources</h2>
               <div className="mt-4 space-y-4">
                 {resources.map((resource) => (
                   <div key={resource.id} className="rounded-2xl border border-[#E5EAE9] p-5">
@@ -125,7 +125,7 @@ export default async function ClinicDetailPage({
             </section>
 
             <section className="mt-10">
-              <h2 className="text-xl font-semibold text-[#102A36]">Operating hours</h2>
+              <h2 className="text-xl font-semibold text-[#102A36]">Operating Hours</h2>
               <dl className="mt-4 grid gap-2 sm:grid-cols-2">
                 {Object.entries(clinic.operatingHours).map(([day, hours]) => (
                   <div key={day} className="flex justify-between rounded-xl bg-[#FAFBFA] px-4 py-3 text-sm">
@@ -163,7 +163,7 @@ export default async function ClinicDetailPage({
 
             {similar.length > 0 ? (
               <section className="mt-10">
-                <h2 className="text-xl font-semibold text-[#102A36]">Similar nearby clinics</h2>
+                <h2 className="text-xl font-semibold text-[#102A36]">Similar Nearby Clinics</h2>
                 <ul className="mt-4 space-y-2">
                   {similar.map(({ clinic: item, startingPrice }) => (
                     <li key={item.id}>

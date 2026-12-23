@@ -5,38 +5,38 @@ import { cn } from "@/lib/utils";
 
 const practitionerSteps = [
   {
-    title: "Create your profile",
+    title: "Create Your Profile",
     body: "Share your qualifications, procedural expertise and preferred working locations.",
   },
   {
-    title: "Complete verification",
+    title: "Complete Verification",
     body: "Upload professional credentials for manual review by the Clinova verification team.",
   },
   {
-    title: "Discover clinics and opportunities",
+    title: "Discover Clinics And Opportunities",
     body: "Browse bookable clinical spaces and visiting assignments in Karachi, Islamabad, Lahore, Peshawar and Quetta.",
   },
   {
-    title: "Start practicing",
+    title: "Start Practicing",
     body: "Request bookings, apply for opportunities and manage your independent practice.",
   },
 ];
 
 const clinicSteps = [
   {
-    title: "Register your clinic",
+    title: "Register Your Clinic",
     body: "Create your clinic profile with location, specialties and operating details.",
   },
   {
-    title: "List your available facilities",
+    title: "List Your Available Facilities",
     body: "Add dental chairs, treatment rooms, equipment and supporting services with pricing.",
   },
   {
-    title: "Find qualified professionals",
+    title: "Find Qualified Professionals",
     body: "Search verified practitioners or post opportunities for temporary clinical coverage.",
   },
   {
-    title: "Manage bookings",
+    title: "Manage Bookings",
     body: "Approve requests, coordinate assignments and track utilisation from one dashboard.",
   },
 ];
@@ -49,7 +49,7 @@ export function HowItWorksSection() {
     <section className="container-page py-20" id="how-it-works">
       <div className="mx-auto max-w-2xl text-center">
         <p className="eyebrow">How Clinova works</p>
-        <h2 className="section-heading mt-3">Built for both sides of care</h2>
+        <h2 className="section-heading mt-3">Built For Both Sides Of Care</h2>
         <p className="prose-muted mt-4">
           A clear path from registration to verified clinical collaboration.
         </p>

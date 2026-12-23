@@ -53,8 +53,8 @@ export function ReviewForm({
 
   const title =
     reviewerRole === "clinic"
-      ? "How was your experience working with this practitioner?"
-      : "How was your experience at this clinic?";
+      ? "How Was Your Experience Working With This Practitioner?"
+      : "How Was Your Experience At This Clinic?";
 
   const ready = useMemo(
     () => overall !== null && again !== "" && categories.every((item) => scores[item.key] !== undefined),

@@ -20,11 +20,11 @@ export default async function Page() {
     <DashboardShell session={session} title="Clinic owner" items={clinicNav}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Upcoming assignments</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Upcoming Assignments</h1>
           <p className="mt-1 text-sm text-[#64748B]">Posted visiting opportunities and fictional assignment records for this demonstration clinic.</p>
         </div>
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-[#102A36]">Posted opportunities</h2>
+          <h2 className="text-lg font-semibold text-[#102A36]">Posted Opportunities</h2>
           {opportunities.length === 0 ? <p className="text-sm text-[#64748B]">No opportunities posted yet.</p> : opportunities.map((opportunity) => (
             <div key={opportunity.id} className="rounded-2xl border border-[#E5EAE9] bg-white p-4">
               <p className="font-medium text-[#102A36]">{opportunity.title}</p>
@@ -34,7 +34,7 @@ export default async function Page() {
           ))}
         </section>
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-[#102A36]">Assignment history</h2>
+          <h2 className="text-lg font-semibold text-[#102A36]">Assignment History</h2>
           {assignments.length === 0 ? <p className="text-sm text-[#64748B]">No visiting assignments recorded yet.</p> : assignments.map((item) => {
             const practitioner = store.practitioners.find((profile) => profile.id === item.practitionerId);
             return (

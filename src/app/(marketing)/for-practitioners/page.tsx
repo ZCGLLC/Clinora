@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 export const metadata = { title: "For Practitioners" };
 
 const faqs = [
-  ["Do I need to build a clinic?", "No. You can request equipped rooms and apply for visiting assignments."],
-  ["When can I book live sessions?", "Demonstration bookings can be explored after signing in. Live clinical access requires verification."],
-  ["Are credentials shown publicly?", "Public profiles show verification status. Private documents are never displayed."],
+  ["Do I Need To Build A Clinic?", "No. You can request equipped rooms and apply for visiting assignments."],
+  ["When Can I Book Live Sessions?", "Demonstration bookings can be explored after signing in. Live clinical access requires verification."],
+  ["Are Credentials Shown Publicly?", "Public profiles show verification status. Private documents are never displayed."],
 ];
 
 export default function Page() {
@@ -15,7 +15,7 @@ export default function Page() {
     <div>
       <section className="container-page py-16 md:py-24">
         <p className="eyebrow">For Practitioners</p>
-        <h1 className="section-heading mt-3 max-w-3xl">Build your practice without building a clinic.</h1>
+        <h1 className="section-heading mt-3 max-w-3xl">Build Your Practice Without Building A Clinic.</h1>
         <p className="prose-muted mt-5 max-w-2xl">
           Access equipped clinical spaces, discover professional opportunities and grow your independent career.
         </p>
@@ -34,12 +34,12 @@ export default function Page() {
 
       <section className="container-page grid gap-5 pb-16 md:grid-cols-3">
         {[
-          ["Independent practice", "Work on your own terms without a full clinic build-out."],
-          ["Equipped rooms", "Request chairs and treatment rooms with listed equipment and staff."],
-          ["Flexible hours", "Choose sessions that fit your calendar and travel radius."],
-          ["Multiple clinics", "Find assignments in Karachi, Islamabad, Lahore, Peshawar and Quetta."],
-          ["Professional reputation", "Build a public profile with procedures, history and feedback."],
-          ["Credential verification", "Submit qualifications for manual review before live clinical access."],
+          ["Independent Practice", "Work on your own terms without a full clinic build-out."],
+          ["Equipped Rooms", "Request chairs and treatment rooms with listed equipment and staff."],
+          ["Flexible Hours", "Choose sessions that fit your calendar and travel radius."],
+          ["Multiple Clinics", "Find assignments in Karachi, Islamabad, Lahore, Peshawar and Quetta."],
+          ["Professional Reputation", "Build a public profile with procedures, history and feedback."],
+          ["Credential Verification", "Submit qualifications for manual review before live clinical access."],
         ].map(([title, body]) => (
           <div key={title} className="rounded-2xl border border-[#E5EAE9] bg-white p-6">
             <h2 className="text-lg font-semibold text-[#102A36]">{title}</h2>
@@ -49,9 +49,9 @@ export default function Page() {
       </section>
 
       <section className="container-page pb-16">
-        <h2 className="section-heading">Practitioner journey</h2>
+        <h2 className="section-heading">Practitioner Journey</h2>
         <ol className="mt-6 grid gap-4 md:grid-cols-4">
-          {["Create a profile", "Submit credentials", "Find space or work", "Build repeat engagements"].map((step, index) => (
+          {["Create A Profile", "Submit Credentials", "Find Space Or Work", "Build Repeat Engagements"].map((step, index) => (
             <li key={step} className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
               <p className="text-sm text-[#087F78]">Step {index + 1}</p>
               <p className="mt-2 font-semibold text-[#102A36]">{step}</p>
@@ -65,7 +65,7 @@ export default function Page() {
       </section>
 
       <section className="container-page pb-20">
-        <h2 className="section-heading">Frequently asked questions</h2>
+        <h2 className="section-heading">Frequently Asked Questions</h2>
         <div className="mt-6 space-y-4">
           {faqs.map(([q, a]) => (
             <div key={q} className="rounded-2xl border border-[#E5EAE9] bg-white p-5">

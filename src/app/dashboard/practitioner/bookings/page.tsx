@@ -38,11 +38,11 @@ export default async function Page() {
           <p className="mt-1 text-sm text-[#64748B]">Fictional demonstration bookings and completed engagements.</p>
         </div>
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-[#102A36]">Upcoming bookings</h2>
-          {upcoming.length === 0 ? <EmptyState icon={Inbox} title="No upcoming bookings" description="Requested and confirmed sessions will appear here." /> : upcoming.map(bookingCard)}
+          <h2 className="text-lg font-semibold text-[#102A36]">Upcoming Bookings</h2>
+          {upcoming.length === 0 ? <EmptyState icon={Inbox} title="No Upcoming Bookings" description="Requested and confirmed sessions will appear here." /> : upcoming.map(bookingCard)}
         </section>
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold text-[#102A36]">Completed bookings</h2>
+          <h2 className="text-lg font-semibold text-[#102A36]">Completed Bookings</h2>
           {completed.length === 0 && engagements.filter((item) => item.status === "completed").length === 0 ? (
             <p className="text-sm text-[#64748B]">No completed demonstration bookings yet.</p>
           ) : (

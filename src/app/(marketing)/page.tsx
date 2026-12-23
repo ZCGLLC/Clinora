@@ -58,9 +58,9 @@ export default async function HomePage() {
               {brand.name}
             </p>
             <h1 className="mt-4 font-[family-name:var(--font-instrument)] text-5xl leading-[1.05] tracking-[-0.03em] md:text-6xl lg:text-7xl">
-              Your practice.
+              Your Practice.
               <br />
-              Your terms.
+              Your Terms.
             </h1>
             <p className="mt-6 max-w-lg text-base leading-relaxed text-white/80 md:text-lg">
               Rent fully equipped clinical spaces, discover visiting opportunities
@@ -90,8 +90,8 @@ export default async function HomePage() {
       <section className="container-page py-16">
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            { href: "/clinics", title: "Rent a Clinic", body: "Find equipped chairs and treatment rooms by neighbourhood, date and price." },
-            { href: "/professionals", title: "Find a Specialist", body: "Review verified professional profiles, procedures and availability." },
+            { href: "/clinics", title: "Rent A Clinic", body: "Find equipped chairs and treatment rooms by neighbourhood, date and price." },
+            { href: "/professionals", title: "Find A Specialist", body: "Review verified professional profiles, procedures and availability." },
             { href: "/opportunities", title: "Find Work", body: "Browse visiting assignments with clear hours, location and compensation." },
           ].map((item) => (
             <Link key={item.href} href={item.href} className="rounded-2xl border border-[#E5EAE9] bg-white p-6 transition hover:border-[#087F78]/40">
@@ -106,7 +106,7 @@ export default async function HomePage() {
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Featured clinics</p>
-            <h2 className="section-heading mt-3">Spaces ready for practice</h2>
+            <h2 className="section-heading mt-3">Spaces Ready For Practice</h2>
           </div>
           <Button asChild variant="outline" className="hidden sm:inline-flex">
             <Link href="/clinics">View all</Link>
@@ -137,7 +137,7 @@ export default async function HomePage() {
         <div className="container-page">
           <div className="mx-auto max-w-2xl text-center">
             <p className="eyebrow">Explore specialties</p>
-            <h2 className="section-heading mt-3">Dentistry and dermatology first</h2>
+            <h2 className="section-heading mt-3">Dentistry And Dermatology First</h2>
           </div>
           <div className="mt-10 grid gap-5 md:grid-cols-3">
             {[
@@ -178,7 +178,7 @@ export default async function HomePage() {
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="eyebrow">Featured professionals</p>
-            <h2 className="section-heading mt-3">Verified practitioners</h2>
+            <h2 className="section-heading mt-3">Verified Practitioners</h2>
             <p className="prose-muted mt-3 max-w-xl">
               Only approved profiles with consent appear in public discovery.
             </p>
@@ -210,7 +210,7 @@ export default async function HomePage() {
                 Latest opportunities
               </p>
               <h2 className="mt-3 font-[family-name:var(--font-instrument)] text-4xl tracking-[-0.02em]">
-                Assignments open now
+                Assignments Open Now
               </h2>
             </div>
             <Button
@@ -234,16 +234,16 @@ export default async function HomePage() {
       <section className="container-page py-20">
         <div className="max-w-2xl">
           <p className="eyebrow">Reviews and marketplace reputation</p>
-          <h2 className="section-heading mt-3">Feedback from completed professional engagements</h2>
+          <h2 className="section-heading mt-3">Feedback From Completed Professional Engagements</h2>
           <p className="prose-muted mt-3">
             Practitioners and clinics can review each other after a completed rental or assignment. Demonstration ratings stay separate from credential verification.
           </p>
         </div>
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {[
-            ["Two-sided reviews", "Each party can review a completed engagement once. Feedback stays hidden until both submit or the review period ends."],
-            ["Published reputation", "Public scores use published demonstration reviews only. New profiles are labelled when review history is limited."],
-            ["Separate from credentials", "A high rating never replaces qualification checks or procedure approval."],
+            ["Two-Sided Reviews", "Each party can review a completed engagement once. Feedback stays hidden until both submit or the review period ends."],
+            ["Published Reputation", "Public scores use published demonstration reviews only. New profiles are labelled when review history is limited."],
+            ["Separate From Credentials", "A high rating never replaces qualification checks or procedure approval."],
           ].map(([title, body]) => (
             <div key={title} className="rounded-2xl border border-[#E5EAE9] bg-white p-6">
               <h3 className="text-lg font-semibold text-[#102A36]">{title}</h3>
@@ -257,7 +257,7 @@ export default async function HomePage() {
         <div className="grid items-center gap-10 rounded-[2rem] border border-[#E5EAE9] bg-white p-8 md:grid-cols-2 md:p-12">
           <div>
             <p className="eyebrow">Trust and verification</p>
-            <h2 className="section-heading mt-3">Credentials before clinical access</h2>
+            <h2 className="section-heading mt-3">Credentials Before Clinical Access</h2>
             <p className="prose-muted mt-4">
               Clinova reviews practitioner registrations, clinic documentation and
               supporting evidence through a manual verification workflow. Document
@@ -272,17 +272,17 @@ export default async function HomePage() {
             {[
               {
                 icon: ShieldCheck,
-                title: "Credential review",
+                title: "Credential Review",
                 body: "Identity, registration and qualification documents are stored privately and reviewed manually.",
               },
               {
                 icon: BadgeCheck,
-                title: "Procedure-level approval",
+                title: "Procedure-Level Approval",
                 body: "Administrators can approve practitioners for specific procedures after evidence review.",
               },
               {
                 icon: Building2,
-                title: "Clinic approval",
+                title: "Clinic Approval",
                 body: "Listings publish only after establishment documentation and authority to list are accepted.",
               },
             ].map((item) => (
@@ -306,7 +306,7 @@ export default async function HomePage() {
       <section className="container-page pb-20">
         <div className="overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,#102A36_0%,#087F78_100%)] px-8 py-14 text-center text-white md:px-16">
           <h2 className="font-[family-name:var(--font-instrument)] text-4xl tracking-[-0.02em] md:text-5xl">
-            Build your future in healthcare.
+            Build Your Future In Healthcare.
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-white/80">
             Join Clinova as an independent practitioner or register your clinic

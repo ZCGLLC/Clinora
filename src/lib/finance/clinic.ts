@@ -318,7 +318,7 @@ export function clinicScenarios(input: ClinicCalculatorInput) {
   return [
     { id: "conservative", label: "Conservative", occupancyPercent: 25 },
     { id: "moderate", label: "Moderate", occupancyPercent: 50 },
-    { id: "high", label: "High utilization", occupancyPercent: 85 },
+    { id: "high", label: "High Utilization", occupancyPercent: 85 },
   ].map((scenario) => ({
     ...scenario,
     result: clinicAtOccupancy(input, scenario.occupancyPercent),

@@ -47,13 +47,13 @@ export default async function Page() {
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
-            <h2 className="font-semibold text-[#102A36]">Verification progress</h2>
+            <h2 className="font-semibold text-[#102A36]">Verification Progress</h2>
             <p className="mt-2 text-sm text-[#64748B]">Status: {practitioner?.verificationStatus?.replaceAll("_", " ") || "Not started"}</p>
             <p className="mt-1 text-sm text-[#64748B]">Profile completion: {practitioner?.profileCompletion ?? 0}%</p>
             <Link href="/dashboard/practitioner/verification" className="mt-3 inline-block text-sm text-[#087F78] hover:underline">Open verification centre</Link>
           </div>
           <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
-            <h2 className="font-semibold text-[#102A36]">Recommended opportunities</h2>
+            <h2 className="font-semibold text-[#102A36]">Recommended Opportunities</h2>
             <ul className="mt-3 space-y-2 text-sm">
               {store.opportunities.filter((o) => o.status === "open").slice(0, 4).map((o) => (
                 <li key={o.id}>

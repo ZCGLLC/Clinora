@@ -10,7 +10,7 @@ export default async function PractitionerOnboardingPage() {
   if (!session) {
     return (
       <div className="container-page py-16">
-        <h1 className="section-heading">Sign in to continue onboarding</h1>
+        <h1 className="section-heading">Sign In To Continue Onboarding</h1>
         <p className="prose-muted mt-3 max-w-xl">
           Practitioner onboarding saves to your account. Use Explore as a Practitioner on the login page to try the demonstration workflow.
         </p>
@@ -30,7 +30,7 @@ export default async function PractitionerOnboardingPage() {
     <div className="container-page py-12 md:py-16">
       <div className="mx-auto mb-10 max-w-3xl text-center">
         <p className="eyebrow">Practitioner onboarding</p>
-        <h1 className="section-heading mt-3">Build your professional profile</h1>
+        <h1 className="section-heading mt-3">Build Your Professional Profile</h1>
         <p className="prose-muted mt-3">
           Complete each step at your own pace. You can save and resume. Live clinical assignments require verification.
         </p>

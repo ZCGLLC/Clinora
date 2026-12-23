@@ -112,7 +112,7 @@ export default async function ClinicsPage({
     <div className="container-page py-12 md:py-16">
       <div className="max-w-2xl">
         <p className="eyebrow">Clinic marketplace</p>
-        <h1 className="section-heading mt-3">Rent a clinic</h1>
+        <h1 className="section-heading mt-3">Rent A Clinic</h1>
         <p className="prose-muted mt-3">
           Compare equipped chairs and treatment rooms in Karachi, Islamabad, Lahore, Peshawar and Quetta. Demonstration listings are fictional.
         </p>

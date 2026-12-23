@@ -64,7 +64,7 @@ export default async function ProfessionalsPage({
   return (
     <div className="container-page py-12 md:py-16">
       <p className="eyebrow">Professional directory</p>
-      <h1 className="section-heading mt-3">Find a specialist</h1>
+      <h1 className="section-heading mt-3">Find A Specialist</h1>
       <p className="prose-muted mt-3 max-w-2xl">
         Search by specialty, procedure, location and availability. Public profiles never include identity documents.
       </p>

@@ -58,7 +58,7 @@ export function buildFinancialPdf(report: FinancialReport): Blob {
     pages[pages.length - 1].push(line);
   };
 
-  push("CLINORA");
+  push("CLINOVA");
   push(report.title);
   push(`Generated ${report.generatedAt}`);
   push(`Role: ${report.role}`);
@@ -111,7 +111,7 @@ export function buildFinancialPdf(report: FinancialReport): Blob {
       "BT",
       "/F1 16 Tf",
       "50 750 Td",
-      "(CLINORA) Tj",
+      "(CLINOVA) Tj",
       "0 -22 Td",
       "/F1 13 Tf",
       `(${pdfSafe(chart.title)}) Tj`,

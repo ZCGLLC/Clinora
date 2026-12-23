@@ -20,7 +20,7 @@ export default async function Page() {
           <p className="mt-1 text-sm text-[#64748B]">Demonstration alerts for bookings, reviews and verification. These are fictional.</p>
         </div>
         {notifications.length === 0 ? (
-          <EmptyState icon={Inbox} title="You are all caught up" description="Clinic notifications will appear here." />
+          <EmptyState icon={Inbox} title="You Are All Caught Up" description="Clinic notifications will appear here." />
         ) : (
           <div className="space-y-3">
             {notifications.map((item) => (

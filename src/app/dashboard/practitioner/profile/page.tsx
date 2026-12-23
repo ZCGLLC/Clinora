@@ -14,7 +14,7 @@ export default async function Page() {
     <DashboardShell session={session} title="Practitioner" items={practitionerNav}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Professional profile</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Professional Profile</h1>
           <p className="mt-1 text-sm text-[#64748B]">Fictional demonstration profile. Marketplace ratings are shown separately from qualifications.</p>
         </div>
         <section className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
@@ -27,7 +27,7 @@ export default async function Page() {
           <p className="mt-3 text-sm text-[#64748B]">Verification status: {practitioner?.verificationStatus.replaceAll("_", " ") || "Not started"}</p>
         </section>
         <section className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
-          <h2 className="font-semibold text-[#102A36]">Professional qualifications</h2>
+          <h2 className="font-semibold text-[#102A36]">Professional Qualifications</h2>
           <p className="mt-2 text-sm text-[#64748B]">{practitioner?.education} · {practitioner?.institution}</p>
           <p className="mt-1 text-sm text-[#64748B]">{practitioner?.yearsExperience} years of listed experience</p>
           <ul className="mt-3 space-y-1 text-sm text-[#102A36]">
@@ -35,7 +35,7 @@ export default async function Page() {
           </ul>
         </section>
         <section className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
-          <h2 className="font-semibold text-[#102A36]">Procedure experience</h2>
+          <h2 className="font-semibold text-[#102A36]">Procedure Experience</h2>
           <p className="mt-1 text-sm text-[#64748B]">Procedure verification is separate from marketplace reviews. A high rating does not approve a restricted procedure.</p>
           <ul className="mt-3 space-y-2 text-sm">
             {(practitioner?.procedures || []).map((procedure) => (
