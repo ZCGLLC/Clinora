@@ -263,7 +263,7 @@ function makeUsers(): UserAccount[] {
       id: "user-admin",
       email: "admin@clinora.demo",
       passwordHash,
-      fullName: "Clinora Admin",
+      fullName: "Clinova Admin",
       phone: "+92 300 0000001",
       emailVerified: true,
       roles: ["admin"],
@@ -362,7 +362,7 @@ function makeClinics(): { clinics: Clinic[]; resources: ClinicResource[] } {
       description:
         def.name === "Dental 7 Aesthetics"
           ? "Fictional demonstration clinic listing near Malir Cantt. This profile is illustrative product data and is not affiliated with, or a representation of, any real clinic."
-          : `A ${def.specialty.toLowerCase()} facility in ${def.area}, ${def.city || "Karachi"} offering equipped rooms for independent practitioners. Demonstration listing for Clinora.`,
+          : `A ${def.specialty.toLowerCase()} facility in ${def.area}, ${def.city || "Karachi"} offering equipped rooms for independent practitioners. Demonstration listing for Clinova.`,
       clinicType: isDental ? "Dental clinic" : "Dermatology clinic",
       specialties: def.specialty === "Aesthetic Medicine" ? ["Dermatology", "Aesthetic Medicine"] : [def.specialty],
       address: def.street,

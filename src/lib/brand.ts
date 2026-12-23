@@ -1,10 +1,10 @@
 /**
- * Centralized Clinora brand and business settings.
+ * Centralized Clinova brand and business settings.
  * Change the platform name, colors, and contact details here.
  */
 export const brand = {
-  name: "Clinora",
-  legalName: "Clinora Technologies",
+  name: "Clinova",
+  legalName: "Clinova Technologies",
   tagline: "Your practice. Your terms.",
   description:
     "Rent fully equipped clinical spaces, discover visiting opportunities and connect with qualified healthcare professionals across Pakistan.",

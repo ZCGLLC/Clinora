@@ -16,7 +16,7 @@ export default async function GetStartedPage({
     <div className="container-page py-16 md:py-24">
       <div className="mx-auto max-w-2xl text-center">
         <p className="eyebrow">Create your account</p>
-        <h1 className="section-heading mt-3">How will you use Clinora?</h1>
+        <h1 className="section-heading mt-3">How will you use Clinova?</h1>
         <p className="prose-muted mt-4">
           You can hold both roles under one account and switch dashboards later.
         </p>

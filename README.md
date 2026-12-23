@@ -1,6 +1,6 @@
-# Clinora
+# Clinova
 
-Clinora is a business-to-business healthcare marketplace for Pakistan, starting with dentistry and dermatology. It helps independent practitioners find clinical space and visiting assignments, and helps clinics list facilities and find qualified professionals.
+Clinova is a business-to-business healthcare marketplace for Pakistan, starting with dentistry and dermatology. It helps independent practitioners find clinical space and visiting assignments, and helps clinics list facilities and find qualified professionals.
 
 This project runs in **demonstration mode by default**, so you can explore the full product without configuring Supabase.
 
@@ -25,7 +25,7 @@ npm run dev
 
 **http://localhost:3000**
 
-You should see the Clinora homepage. A dark banner at the top confirms demonstration mode is active.
+You should see the Clinova homepage. A dark banner at the top confirms demonstration mode is active.
 
 ### Stop the application
 

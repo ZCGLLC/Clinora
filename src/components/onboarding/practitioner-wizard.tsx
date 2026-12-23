@@ -98,7 +98,7 @@ export function PractitionerWizard() {
         institution: form.institution,
         graduationYear: form.graduationYear ? Number(form.graduationYear) : undefined,
         yearsExperience: Number(form.yearsExperience) || 0,
-        bio: form.bio || "Independent healthcare professional on Clinora.",
+        bio: form.bio || "Independent healthcare professional on Clinova.",
         procedures: form.selectedProcedures.map((name) => ({
           name,
           specialty: form.primarySpecialty as "Dentistry" | "Dermatology" | "Aesthetic Medicine",

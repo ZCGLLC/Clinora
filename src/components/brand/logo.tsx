@@ -2,7 +2,7 @@ import Link from "next/link";
 import { brand } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
-export function ClinoraLogo({
+export function ClinovaLogo({
   className,
   href = "/",
   compact = false,

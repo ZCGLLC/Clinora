@@ -6,7 +6,7 @@ export const metadata = { title: "For Clinics" };
 
 const faqs = [
   ["Can I keep control of pricing?", "Yes. You set rental rates, approve requests and decide which resources are listed."],
-  ["Does Clinora guarantee occupancy?", "No. Utilization depends on demand, availability and your listing quality."],
+  ["Does Clinova guarantee occupancy?", "No. Utilization depends on demand, availability and your listing quality."],
   ["Are listings public immediately?", "Demonstration listings can be explored now. Live publishing requires verification."],
 ];
 

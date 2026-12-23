@@ -155,7 +155,7 @@ export function Metric({
 }
 
 export const DISCLAIMER =
-  "All financial projections are illustrative estimates based on the information you provide. Actual earnings depend on patient demand, booking activity, pricing, location, availability and operating expenses. Clinora does not guarantee income, patient volume or occupancy. Estimates exclude taxes and any expenses not entered.";
+  "All financial projections are illustrative estimates based on the information you provide. Actual earnings depend on patient demand, booking activity, pricing, location, availability and operating expenses. Clinova does not guarantee income, patient volume or occupancy. Estimates exclude taxes and any expenses not entered.";
 
 export const PRIVACY =
   "Your calculator inputs are processed on your device. Saved scenarios remain in this browser until you remove them.";

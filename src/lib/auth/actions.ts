@@ -142,7 +142,7 @@ export async function registerAction(
     store.notifications.push({
       id: `notif-${crypto.randomUUID()}`,
       userId: id,
-      title: "Welcome to Clinora",
+      title: "Welcome to Clinova",
       body: "Complete your onboarding to unlock marketplace features.",
       href:
         parsed.data.role === "clinic_owner"

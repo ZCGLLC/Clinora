@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 
 const faqs = [
   {
-    q: "Who can use Clinora?",
-    a: "Clinora is a business-to-business platform for independent healthcare practitioners and clinic owners. This version does not create patient accounts or patient-facing medical booking.",
+    q: "Who can use Clinova?",
+    a: "Clinova is a business-to-business platform for independent healthcare practitioners and clinic owners. This version does not create patient accounts or patient-facing medical booking.",
   },
   {
     q: "Which specialties are available at launch?",
@@ -15,7 +15,7 @@ const faqs = [
   },
   {
     q: "How does verification work?",
-    a: "Practitioners and clinics submit credentials for manual review. Final approval decisions remain with authorized human reviewers. Clinora does not automatically authenticate documents from uploaded images alone.",
+    a: "Practitioners and clinics submit credentials for manual review. Final approval decisions remain with authorized human reviewers. Clinova does not automatically authenticate documents from uploaded images alone.",
   },
   {
     q: "Can one account hold both roles?",
