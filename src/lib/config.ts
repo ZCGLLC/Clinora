@@ -25,20 +25,40 @@ export const sessionCookieName = "clinora_session";
 
 /**
  * Session sealing secret.
- * Prefer SESSION_PASSWORD from the environment for stable sessions across restarts.
- * Otherwise generate an ephemeral per-process secret (never hardcoded in source).
+ * Prefer SESSION_PASSWORD from the environment.
+ * Otherwise persist a generated secret in the app database so every server
+ * instance can read the same cookie. Never hardcode the secret.
  */
-let ephemeralSessionSecret: string | null = null;
+let sessionSecretPromise: Promise<string> | null = null;
 
-export function getSessionPassword(): string {
+export async function getSessionPassword(): Promise<string> {
   const fromEnv = process.env.SESSION_PASSWORD?.trim();
   if (fromEnv && fromEnv.length >= 32) {
     return fromEnv;
   }
-  if (!ephemeralSessionSecret) {
-    ephemeralSessionSecret = randomBytes(32).toString("hex");
+  sessionSecretPromise ??= loadOrCreateSessionSecret();
+  return sessionSecretPromise;
+}
+
+async function loadOrCreateSessionSecret(): Promise<string> {
+  const { sql } = await import("@/lib/db");
+  const existing = await sql<{ value: string }>(
+    "select value from app_runtime where key = $1",
+    ["session_password"],
+  );
+  if (existing[0]?.value && existing[0].value.length >= 32) {
+    return existing[0].value;
   }
-  return ephemeralSessionSecret;
+  const created = randomBytes(32).toString("hex");
+  await sql(
+    "insert into app_runtime (key, value) values ($1, $2) on conflict (key) do nothing",
+    ["session_password", created],
+  );
+  const stored = await sql<{ value: string }>(
+    "select value from app_runtime where key = $1",
+    ["session_password"],
+  );
+  return stored[0]?.value || created;
 }
 
 /** Password used to seed demonstration accounts, if configured. */
