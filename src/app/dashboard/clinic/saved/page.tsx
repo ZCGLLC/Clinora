@@ -12,7 +12,7 @@ export default async function Page() {
   const saved = store.favorites.filter((item) => item.userId === session.userId && item.entityType === "practitioner");
   return (
     <DashboardShell session={session} title="Clinic owner" items={clinicNav}>
-      <h1 className="text-2xl font-semibold text-[#102A36]">Saved practitioners</h1>
+      <h1 className="text-2xl font-semibold text-[#102A36]">Saved Practitioners</h1>
       <p className="mt-1 text-sm text-[#64748B]">Demonstration saved practitioners.</p>
       <ul className="mt-4 space-y-2">
         {saved.map((item) => {

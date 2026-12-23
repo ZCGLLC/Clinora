@@ -6,23 +6,23 @@ import { cn } from "@/lib/utils";
 
 const faqs = [
   {
-    q: "Who can use Clinova?",
+    q: "Who Can Use Clinova?",
     a: "Clinova is a business-to-business platform for independent healthcare practitioners and clinic owners. This version does not create patient accounts or patient-facing medical booking.",
   },
   {
-    q: "Which specialties are available at launch?",
+    q: "Which Specialties Are Available At Launch?",
     a: "The initial launch focuses on dentistry and dermatology in Pakistan, including aesthetic medicine within the approved scope of those specialties.",
   },
   {
-    q: "How does verification work?",
+    q: "How Does Verification Work?",
     a: "Practitioners and clinics submit credentials for manual review. Final approval decisions remain with authorized human reviewers. Clinova does not automatically authenticate documents from uploaded images alone.",
   },
   {
-    q: "Can one account hold both roles?",
+    q: "Can One Account Hold Both Roles?",
     a: "Yes. You can register as a practitioner, a clinic owner, or both, and switch between dashboards from your account settings.",
   },
   {
-    q: "Is the data on this site real?",
+    q: "Is The Data On This Site Real?",
     a: "When demonstration mode is enabled, all listings, profiles and opportunities are clearly labeled fictional data for product exploration and are separate from production data.",
   },
 ];
@@ -34,7 +34,7 @@ export function FaqSection() {
     <section className="container-page py-20">
       <div className="mx-auto max-w-2xl text-center">
         <p className="eyebrow">FAQ</p>
-        <h2 className="section-heading mt-3">Common questions</h2>
+        <h2 className="section-heading mt-3">Common Questions</h2>
       </div>
       <div className="mx-auto mt-10 max-w-3xl divide-y divide-[#E5EAE9] rounded-2xl border border-[#E5EAE9] bg-white">
         {faqs.map((item, index) => {

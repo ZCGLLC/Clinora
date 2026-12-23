@@ -22,7 +22,7 @@ export default async function ComparePage({
   return (
     <div className="container-page py-12">
       <Breadcrumbs items={[{ href: "/professionals", label: "Find Professionals" }, { label: "Compare" }]} />
-      <h1 className="section-heading">Compare professionals</h1>
+      <h1 className="section-heading">Compare Professionals</h1>
       <p className="prose-muted mt-3 max-w-2xl">
         Side-by-side comparison of qualifications, procedures, availability and compensation. This does not rank clinical competence.
       </p>

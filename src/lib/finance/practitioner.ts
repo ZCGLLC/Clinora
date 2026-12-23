@@ -347,8 +347,8 @@ export function practitionerAtVolume(
 export function practitionerScenarios(input: PractitionerCalculatorInput) {
   return [
     { id: "conservative", label: "Conservative", factor: 0.6 },
-    { id: "current", label: "Current assumptions", factor: 1 },
-    { id: "high", label: "High demand", factor: 1.4 },
+    { id: "current", label: "Current Assumptions", factor: 1 },
+    { id: "high", label: "High Demand", factor: 1.4 },
   ].map((scenario) => ({
     ...scenario,
     result: practitionerAtVolume(input, scenario.factor),

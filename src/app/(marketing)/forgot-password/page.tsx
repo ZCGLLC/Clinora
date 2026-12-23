@@ -10,7 +10,7 @@ export default function ForgotPasswordPage() {
     <div className="container-page flex justify-center py-16 md:py-24">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>Reset your password</CardTitle>
+          <CardTitle>Reset Your Password</CardTitle>
           <CardDescription>
             When email delivery is configured, reset instructions are sent only to the account inbox.
             Demonstration mode does not email reset links.

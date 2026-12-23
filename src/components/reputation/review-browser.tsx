@@ -106,7 +106,7 @@ export function ReviewBrowser({ reviews, emptyLabel }: { reviews: ReviewCard[]; 
       {reporting ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#102A36]/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Report review">
           <div className="w-full max-w-lg rounded-3xl bg-white p-5">
-            <h3 className="text-lg font-semibold text-[#102A36]">Report review</h3>
+            <h3 className="text-lg font-semibold text-[#102A36]">Report Review</h3>
             <p className="mt-2 text-sm text-[#64748B]">A report does not remove a review. Public star ratings are not a substitute for formal incident reporting.</p>
             <select className="mt-3 h-11 w-full rounded-xl border border-[#E5EAE9] px-3" value={reason} onChange={(event) => setReason(event.target.value)}>
               {REPORT_REASONS.map((item) => <option key={item}>{item}</option>)}

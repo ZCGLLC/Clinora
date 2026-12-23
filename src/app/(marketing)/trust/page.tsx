@@ -7,7 +7,7 @@ export default function Page() {
   return (
     <div className="container-page py-16 md:py-20">
       <p className="eyebrow">Trust & Verification</p>
-      <h1 className="section-heading mt-3 max-w-3xl">Verification before clinical access</h1>
+      <h1 className="section-heading mt-3 max-w-3xl">Verification Before Clinical Access</h1>
       <p className="prose-muted mt-5 max-w-2xl">
         Credential documents are stored privately and reviewed manually. Practitioners may be approved for specific procedures. Clinics publish only after establishment documentation is accepted. Automated document extraction may be added later. Final decisions remain with human reviewers.
       </p>

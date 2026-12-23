@@ -37,7 +37,7 @@ export default async function Page() {
     <DashboardShell session={session} title="Clinic owner" items={clinicNav}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Clinic overview</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Clinic Overview</h1>
           <p className="mt-1 text-sm text-[#64748B]">Operational figures from the fictional demonstration store.</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -59,7 +59,7 @@ export default async function Page() {
           ))}
         </div>
         <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
-          <h2 className="font-semibold text-[#102A36]">Most frequently booked resources</h2>
+          <h2 className="font-semibold text-[#102A36]">Most Frequently Booked Resources</h2>
           <div className="mt-4 space-y-3">
             {resourceCounts.map((item) => (
               <div key={item.name}>

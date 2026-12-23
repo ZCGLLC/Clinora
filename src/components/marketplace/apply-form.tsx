@@ -15,7 +15,7 @@ export function ApplyForm({ opportunityId }: { opportunityId: string }) {
 
   return (
     <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
-      <h3 className="font-semibold text-[#102A36]">Apply for this opportunity</h3>
+      <h3 className="font-semibold text-[#102A36]">Apply For This Opportunity</h3>
       <div className="mt-4 space-y-3">
         <div>
           <Label>Cover message</Label>

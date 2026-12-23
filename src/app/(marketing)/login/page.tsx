@@ -14,7 +14,7 @@ export default function LoginPage() {
     <div className="container-page flex justify-center py-16 md:py-24">
       <Card className="w-full max-w-lg">
         <CardHeader>
-          <CardTitle>Welcome back</CardTitle>
+          <CardTitle>Welcome Back</CardTitle>
           <CardDescription>Sign in to your Clinova account.</CardDescription>
         </CardHeader>
         <CardContent>

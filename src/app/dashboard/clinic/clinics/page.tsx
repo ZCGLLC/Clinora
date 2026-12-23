@@ -18,11 +18,11 @@ export default async function Page() {
     <DashboardShell session={session} title="Clinic owner" items={clinicNav}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Clinic profile</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Clinic Profile</h1>
           <p className="mt-1 text-sm text-[#64748B]">Fictional demonstration clinic records and listed rental spaces.</p>
         </div>
         {clinics.length === 0 ? (
-          <EmptyState icon={Inbox} title="No clinics yet" description="Complete clinic onboarding to add your first location." />
+          <EmptyState icon={Inbox} title="No Clinics Yet" description="Complete clinic onboarding to add your first location." />
         ) : clinics.map((clinic) => {
           const resources = store.resources.filter((resource) => resource.clinicId === clinic.id);
           return (
@@ -31,7 +31,7 @@ export default async function Page() {
               <p className="mt-1 text-sm text-[#64748B]">{formatClinicLocation(clinic.address, clinic.area, clinic.city)}</p>
               <p className="mt-1 text-sm text-[#64748B]">Verification: {clinic.verificationStatus.replaceAll("_", " ")}</p>
               <p className="mt-3 text-sm leading-relaxed text-[#64748B]">{clinic.description}</p>
-              <h2 className="mt-5 font-semibold text-[#102A36]">Listed rental spaces</h2>
+              <h2 className="mt-5 font-semibold text-[#102A36]">Listed Rental Spaces</h2>
               <ul className="mt-3 space-y-2">
                 {resources.map((resource) => (
                   <li key={resource.id} className="rounded-xl bg-[#FAFBFA] px-3 py-2 text-sm text-[#102A36]">

@@ -22,7 +22,7 @@ export default async function Page() {
         </div>
         
         {invitations.length === 0 ? (
-          <EmptyState icon={Inbox} title="No invitations" description="Clinic invitations will appear here." />
+          <EmptyState icon={Inbox} title="No Invitations" description="Clinic invitations will appear here." />
         ) : (
           <div className="space-y-3">
             {invitations.map((i) => (

@@ -82,7 +82,7 @@ export function PracticeCostCalculator() {
 
   return (
     <div className="rounded-3xl border border-[#E5EAE9] bg-white p-6 md:p-8">
-      <h2 className="text-2xl font-semibold text-[#102A36]">Practice cost comparison</h2>
+      <h2 className="text-2xl font-semibold text-[#102A36]">Practice Cost Comparison</h2>
       <p className="mt-2 text-sm text-[#64748B]">
         Editable assumptions for illustration. Upfront investment is shown separately from monthly costs.
       </p>

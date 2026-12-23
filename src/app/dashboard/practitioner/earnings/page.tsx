@@ -19,7 +19,7 @@ export default async function Page() {
   const upcomingTotal = upcoming.reduce((sum, item) => sum + item.totalPrice, 0);
   return (
     <DashboardShell session={session} title="Practitioner" items={practitionerNav}>
-      <h1 className="text-2xl font-semibold text-[#102A36]">Earnings summary</h1>
+      <h1 className="text-2xl font-semibold text-[#102A36]">Earnings Summary</h1>
       <p className="mt-1 text-sm text-[#64748B]">Demonstration figures only. These are not collected payments and they are not historical market results.</p>
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">

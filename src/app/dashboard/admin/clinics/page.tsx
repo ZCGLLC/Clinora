@@ -16,7 +16,7 @@ export default async function AdminClinicsPage() {
     <DashboardShell session={session} title="Administration" items={adminNav}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold text-[#102A36]">Clinic review</h1>
+          <h1 className="text-2xl font-semibold text-[#102A36]">Clinic Review</h1>
           <p className="mt-1 text-sm text-[#64748B]">
             Approve clinics before listings go live.
           </p>

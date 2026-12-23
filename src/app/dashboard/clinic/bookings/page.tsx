@@ -26,12 +26,12 @@ export default async function Page() {
           <p className="mt-1 text-sm text-[#64748B]">Pending requests, upcoming sessions and completed bookings. Requested amounts are not collected revenue.</p>
         </div>
         {bookings.length === 0 ? (
-          <EmptyState icon={Inbox} title="No booking requests" description="Incoming practitioner booking requests will appear here." />
+          <EmptyState icon={Inbox} title="No Booking Requests" description="Incoming practitioner booking requests will appear here." />
         ) : (
           ([
-            ["Pending booking requests", bookings.filter((booking) => booking.status === "requested")],
-            ["Upcoming bookings", bookings.filter((booking) => booking.status === "approved")],
-            ["Completed bookings", bookings.filter((booking) => booking.status === "completed")],
+            ["Pending Booking Requests", bookings.filter((booking) => booking.status === "requested")],
+            ["Upcoming Bookings", bookings.filter((booking) => booking.status === "approved")],
+            ["Completed Bookings", bookings.filter((booking) => booking.status === "completed")],
           ] as const).map(([title, group]) => (
             <section key={title} className="space-y-3">
               <h2 className="text-lg font-semibold text-[#102A36]">{title}</h2>

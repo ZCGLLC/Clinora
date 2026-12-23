@@ -102,9 +102,9 @@ export type IncomeStream = {
 
 export function visitingScenarios(input: VisitingInput) {
   return [
-    { id: "fewer", label: "Fewer assignments", factor: 0.6 },
-    { id: "current", label: "Current assumptions", factor: 1 },
-    { id: "more", label: "More assignments", factor: 1.4 },
+    { id: "fewer", label: "Fewer Assignments", factor: 0.6 },
+    { id: "current", label: "Current Assumptions", factor: 1 },
+    { id: "more", label: "More Assignments", factor: 1.4 },
   ].map((scenario) => {
     const next = {
       ...input,

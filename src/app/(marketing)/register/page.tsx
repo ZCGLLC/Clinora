@@ -13,7 +13,7 @@ export default async function RegisterPage({
   const params = await searchParams;
   const role = params.role === "clinic" ? "clinic_owner" : "practitioner";
   const title =
-    role === "clinic_owner" ? "Register your clinic account" : "Join as a professional";
+    role === "clinic_owner" ? "Register Your Clinic Account" : "Join As A Professional";
 
   return (
     <div className="container-page flex justify-center py-16 md:py-24">

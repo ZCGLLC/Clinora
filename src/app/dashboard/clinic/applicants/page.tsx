@@ -26,7 +26,7 @@ export default async function Page() {
           <p className="mt-1 text-sm text-[#64748B]">Review demonstration applications, shortlist professionals and send invitations.</p>
         </div>
         {applications.length === 0 ? (
-          <EmptyState icon={Inbox} title="No applicants yet" description="Applications to your opportunities will appear here." />
+          <EmptyState icon={Inbox} title="No Applicants Yet" description="Applications to your opportunities will appear here." />
         ) : (
           <div className="space-y-3">
             {applications.map((application) => {

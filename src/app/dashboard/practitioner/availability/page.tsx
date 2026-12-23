@@ -15,7 +15,7 @@ export default async function Page() {
     <DashboardShell session={session} title="Practitioner" items={practitionerNav}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Availability calendar</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Availability Calendar</h1>
           <p className="mt-1 text-sm text-[#64748B]">Weekly demonstration availability used for matching. Travel radius: {practitioner?.travelRadiusKm ?? "—"} km.</p>
         </div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">

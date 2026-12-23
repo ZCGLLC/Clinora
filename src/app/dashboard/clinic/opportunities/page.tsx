@@ -17,7 +17,7 @@ export default async function Page() {
     <DashboardShell session={session} title="Clinic owner" items={clinicNav}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Posted opportunities</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Posted Opportunities</h1>
           <p className="mt-1 text-sm text-[#64748B]">Create a fictional assignment within clinic operating hours. No patient information is collected.</p>
         </div>
         <OpportunityForm clinics={clinics.map((clinic) => ({ id: clinic.id, name: clinic.name }))} />

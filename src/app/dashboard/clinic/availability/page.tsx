@@ -15,7 +15,7 @@ export default async function Page() {
     <DashboardShell session={session} title="Clinic owner" items={clinicNav}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Manage availability</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Manage Availability</h1>
           <p className="mt-1 text-sm text-[#64748B]">
             Operating hours and resource availability for your demonstration clinics. Closed days cannot be booked.
           </p>

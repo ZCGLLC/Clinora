@@ -46,7 +46,7 @@ export default async function CompareClinicsPage({
   return (
     <div className="container-page py-12">
       <Breadcrumbs items={[{ href: "/clinics", label: "Find Clinics" }, { label: "Compare" }]} />
-      <h1 className="section-heading">Compare clinics</h1>
+      <h1 className="section-heading">Compare Clinics</h1>
       <p className="prose-muted mt-3 max-w-2xl">Side-by-side demonstration comparison. Differences are highlighted and do not declare one clinic clinically superior.</p>
       {rows.length === 0 ? (
         <p className="mt-8 text-sm text-[#64748B]">Select up to three clinics from the marketplace.</p>

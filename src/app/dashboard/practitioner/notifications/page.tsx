@@ -21,7 +21,7 @@ export default async function Page() {
         </div>
         
         {notifications.length === 0 ? (
-          <EmptyState icon={Inbox} title="You're all caught up" description="Notifications about bookings and verification will appear here." />
+          <EmptyState icon={Inbox} title="You're All Caught Up" description="Notifications about bookings and verification will appear here." />
         ) : (
           <div className="space-y-3">
             {notifications.map((n) => (
