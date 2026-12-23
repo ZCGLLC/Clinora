@@ -84,7 +84,7 @@ export function ReviewForm({
       : result.error || "Unable to submit.";
     setMessage(nextMessage);
     if (result.ok) {
-      sessionStorage.setItem("clinora-review-notice", nextMessage);
+      sessionStorage.setItem("clinova-review-notice", nextMessage);
       window.location.reload();
     }
   }

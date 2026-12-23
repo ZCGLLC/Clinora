@@ -5,8 +5,9 @@ import { createHash, randomBytes } from "crypto";
  * Demo mode is the default when Supabase is not configured.
  */
 export function isDemoMode(): boolean {
-  if (process.env.CLINORA_DEMO_MODE === "true") return true;
-  if (process.env.CLINORA_DEMO_MODE === "false") return false;
+  const demoMode = process.env.CLINOVA_DEMO_MODE ?? process.env.CLINORA_DEMO_MODE;
+  if (demoMode === "true") return true;
+  if (demoMode === "false") return false;
   const hasSupabase =
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
@@ -21,7 +22,8 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
-export const sessionCookieName = "clinora_session";
+export const sessionCookieName = "clinova_session";
+export const legacySessionCookieName = "clinora_session";
 
 /**
  * Session sealing secret.
@@ -63,7 +65,7 @@ async function loadOrCreateSessionSecret(): Promise<string> {
 
 /** Password used to seed demonstration accounts, if configured. */
 export function getDemoAccountPassword(): string | null {
-  const value = process.env.CLINORA_DEMO_PASSWORD?.trim();
+  const value = (process.env.CLINOVA_DEMO_PASSWORD ?? process.env.CLINORA_DEMO_PASSWORD)?.trim();
   if (!value || value.length < 8) return null;
   return value;
 }

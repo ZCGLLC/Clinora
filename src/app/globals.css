@@ -1,35 +1,35 @@
 @import "tailwindcss";
 
 :root {
-  --clinora-navy: #102a36;
-  --clinora-teal: #087f78;
-  --clinora-teal-soft: #ddf3ee;
-  --clinora-bg: #fafbfa;
-  --clinora-white: #ffffff;
-  --clinora-text: #142d36;
-  --clinora-muted: #64748b;
-  --clinora-border: #e5eae9;
-  --clinora-success: #0f766e;
-  --clinora-warning: #b45309;
-  --clinora-danger: #b91c1c;
-  --background: var(--clinora-bg);
-  --foreground: var(--clinora-text);
+  --clinova-navy: #102a36;
+  --clinova-teal: #087f78;
+  --clinova-teal-soft: #ddf3ee;
+  --clinova-bg: #fafbfa;
+  --clinova-white: #ffffff;
+  --clinova-text: #142d36;
+  --clinova-muted: #64748b;
+  --clinova-border: #e5eae9;
+  --clinova-success: #0f766e;
+  --clinova-warning: #b45309;
+  --clinova-danger: #b91c1c;
+  --background: var(--clinova-bg);
+  --foreground: var(--clinova-text);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-navy: var(--clinora-navy);
-  --color-teal: var(--clinora-teal);
-  --color-teal-soft: var(--clinora-teal-soft);
-  --color-muted: var(--clinora-muted);
-  --color-border: var(--clinora-border);
+  --color-navy: var(--clinova-navy);
+  --color-teal: var(--clinova-teal);
+  --color-teal-soft: var(--clinova-teal-soft);
+  --color-muted: var(--clinova-muted);
+  --color-border: var(--clinova-border);
   --font-sans: var(--font-manrope);
   --font-serif: var(--font-instrument);
 }
 
 * {
-  border-color: var(--clinora-border);
+  border-color: var(--clinova-border);
 }
 
 html {
@@ -44,7 +44,7 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--clinora-teal) 25%, white);
+  background: color-mix(in srgb, var(--clinova-teal) 25%, white);
 }
 
 .container-page {
@@ -64,7 +64,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--clinora-teal) 70%, white);
+  outline: 2px solid color-mix(in srgb, var(--clinova-teal) 70%, white);
   outline-offset: 2px;
 }
 
@@ -95,7 +95,7 @@ body {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--clinora-teal);
+  color: var(--clinova-teal);
 }
 
 .section-heading {
@@ -103,11 +103,11 @@ body {
   font-size: clamp(2rem, 4vw, 3rem);
   line-height: 1.1;
   letter-spacing: -0.02em;
-  color: var(--clinora-navy);
+  color: var(--clinova-navy);
 }
 
 .prose-muted {
-  color: var(--clinora-muted);
+  color: var(--clinova-muted);
   line-height: 1.7;
 }
 
@@ -130,10 +130,10 @@ body {
   margin-bottom: 0.4rem;
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--clinora-text);
+  color: var(--clinova-text);
 }
 
 .focus-ring:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--clinora-teal) 45%, white);
+  outline: 2px solid color-mix(in srgb, var(--clinova-teal) 45%, white);
   outline-offset: 2px;
 }

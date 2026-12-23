@@ -190,7 +190,7 @@ export async function exploreDemoAction(
     return { success: false, error: "Administrative access requires signing in." };
   }
   const store = await getDemoStore();
-  const email = role === "clinic" ? "owner@dental7.demo" : "sara.ahmed@clinora.demo";
+  const email = role === "clinic" ? "owner@dental7.demo" : "sara.ahmed@clinova.demo";
   const user = store.users.find((u) => u.email === email);
   if (!user) return { success: false, error: "Demonstration preview is unavailable." };
   await setSession({

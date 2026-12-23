@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "10mb",
       allowedOrigins: [
         "clinora.apps.grok.bot",
+        "clinova.apps.grok.bot",
         "localhost:3000",
         "127.0.0.1:3000",
       ],

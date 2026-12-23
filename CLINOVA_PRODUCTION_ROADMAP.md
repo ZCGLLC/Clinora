@@ -1,4 +1,4 @@
-# Clinora production roadmap
+# Clinova production roadmap
 
 This document plans later phases. Version 3.0 remains a frontend demonstration. It does not add a production database, real payments, real credential verification, or mobile applications.
 

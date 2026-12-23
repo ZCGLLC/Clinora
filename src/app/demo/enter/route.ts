@@ -20,7 +20,7 @@ export async function GET(request: Request) {
     return sameHostRedirect(request, "/login");
   }
   const store = await getDemoStore();
-  const email = role === "clinic" ? "owner@dental7.demo" : "sara.ahmed@clinora.demo";
+  const email = role === "clinic" ? "owner@dental7.demo" : "sara.ahmed@clinova.demo";
   const user = store.users.find((item) => item.email === email);
   if (!user) {
     return sameHostRedirect(request, "/login");
