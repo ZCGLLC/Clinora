@@ -246,6 +246,8 @@ export interface ClinicResource {
   additionalCharges?: { label: string; amount: number }[];
 }
 
+export type PublicBookingSlot = Pick<Booking, "resourceId" | "startAt" | "endAt" | "status">;
+
 export interface Booking {
   id: string;
   clinicId: string;

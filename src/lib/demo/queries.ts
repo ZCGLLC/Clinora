@@ -6,6 +6,7 @@ import type {
   ClinicResource,
   Opportunity,
   PractitionerProfile,
+  PublicBookingSlot,
 } from "@/types";
 
 export async function getPublishedClinics(): Promise<
@@ -32,7 +33,14 @@ export async function getClinicBySlug(slug: string) {
   const reviews = store.reviews.filter(
     (r) => r.toEntityType === "clinic" && r.toEntityId === clinic.id && r.published,
   );
-  const bookings = store.bookings.filter((b) => b.clinicId === clinic.id);
+  const bookings: PublicBookingSlot[] = store.bookings
+    .filter((booking) => booking.clinicId === clinic.id)
+    .map((booking) => ({
+      resourceId: booking.resourceId,
+      startAt: booking.startAt,
+      endAt: booking.endAt,
+      status: booking.status,
+    }));
   const similar = store.clinics
     .filter(
       (item) =>

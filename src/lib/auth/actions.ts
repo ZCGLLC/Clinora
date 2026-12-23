@@ -6,16 +6,17 @@ import { z } from "zod";
 import { getDemoStore, updateDemoStore } from "@/lib/demo/store";
 import { clearSession, getSession, setSession } from "@/lib/auth/session";
 import { isDemoMode } from "@/lib/config";
+import { DEMO_LIMITS } from "@/lib/demo/limits";
 import type { ActiveDashboard, UserRole } from "@/types";
 
 const credentialsSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(8),
+  email: z.string().email().max(120),
+  password: z.string().min(8).max(72),
 });
 
 const registerSchema = credentialsSchema.extend({
-  fullName: z.string().min(2),
-  phone: z.string().optional(),
+  fullName: z.string().min(2).max(80),
+  phone: z.string().max(30).optional(),
   role: z.enum(["practitioner", "clinic_owner"]),
 });
 
@@ -47,16 +48,24 @@ export async function loginAction(
     };
   }
 
+  const { clearLoginFailures, loginLocked, recordLoginFailure } = await import("@/lib/auth/login-attempts");
+  if (await loginLocked(parsed.data.email)) {
+    return { success: false, error: "Too many sign-in attempts. Please wait and try again." };
+  }
+
   const store = await getDemoStore();
   const user = store.users.find((u) => u.email === parsed.data.email);
   if (!user || user.suspended) {
+    await recordLoginFailure(parsed.data.email);
     return { success: false, error: "Invalid email or password." };
   }
 
   const valid = await bcrypt.compare(parsed.data.password, user.passwordHash);
   if (!valid) {
+    await recordLoginFailure(parsed.data.email);
     return { success: false, error: "Invalid email or password." };
   }
+  await clearLoginFailures(parsed.data.email);
 
   if (!user.emailVerified) {
     return {
@@ -96,11 +105,16 @@ export async function registerAction(
     };
   }
 
-  const existing = (await getDemoStore()).users.find(
+  const currentUsers = (await getDemoStore()).users;
+  const existing = currentUsers.find(
     (u) => u.email === parsed.data.email,
   );
   if (existing) {
     return { success: false, error: "An account with this email already exists." };
+  }
+  const registeredUsers = currentUsers.filter((user) => !/^(user-admin|user-prac-\d+|user-clinic-\d+)$/.test(user.id)).length;
+  if (registeredUsers >= DEMO_LIMITS.registeredUsers) {
+    return { success: false, error: "This demonstration has reached its account limit. Reset the demo to create another account." };
   }
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 10);
@@ -245,9 +259,9 @@ export async function requestPasswordResetAction(
   // Demonstration mode does not send email; use a configured demo password or register a new account.
   await updateDemoStore((store) => {
     // Clear any prior tokens for this email without issuing a usable client-facing link.
-    store.passwordResetTokens = store.passwordResetTokens.filter(
-      (t) => t.email !== email,
-    );
+    store.passwordResetTokens = store.passwordResetTokens
+      .filter((token) => token.email !== email)
+      .slice(-40);
   });
 
   return {

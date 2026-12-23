@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { clinicHoursForDate, dateKeyInKarachi } from "@/lib/demo/hours";
 import { cn } from "@/lib/utils";
-import type { Booking, Clinic } from "@/types";
+import type { Clinic, PublicBookingSlot } from "@/types";
 
 export function AvailabilityCalendar({
   clinic,
@@ -12,7 +12,7 @@ export function AvailabilityCalendar({
   onSelectDate,
 }: {
   clinic: Clinic;
-  bookings: Booking[];
+  bookings: PublicBookingSlot[];
   selectedDate?: string;
   onSelectDate?: (date: string) => void;
 }) {

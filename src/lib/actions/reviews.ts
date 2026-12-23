@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth/session";
+import { DEMO_LIMITS } from "@/lib/demo/limits";
 import { getDemoStore, updateDemoStore } from "@/lib/demo/store";
 import {
   CLINIC_CATEGORIES,
@@ -147,6 +148,11 @@ export async function reportReview(input: {
   const session = await getSession();
   if (!session) return { ok: false, error: "Sign in to report a review." };
   if (!input.reason) return { ok: false, error: "Choose a reporting reason." };
+  const store = await getDemoStore();
+  const existingReports = (store.reviewReports ?? []).filter((report) => report.reporterUserId === session.userId).length;
+  if (existingReports >= DEMO_LIMITS.reportsPerUser) {
+    return { ok: false, error: "This demonstration account has reached its report limit." };
+  }
   const now = new Date().toISOString();
   await updateDemoStore((current) => {
     current.reviewReports = current.reviewReports ?? [];

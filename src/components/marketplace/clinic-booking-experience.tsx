@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AvailabilityCalendar } from "@/components/marketplace/availability-calendar";
 import { BookingPanel } from "@/components/marketplace/booking-panel";
-import type { Booking, Clinic, ClinicResource } from "@/types";
+import type { Clinic, ClinicResource, PublicBookingSlot } from "@/types";
 
 export function ClinicBookingExperience({
   clinic,
@@ -13,7 +13,7 @@ export function ClinicBookingExperience({
 }: {
   clinic: Clinic;
   resources: ClinicResource[];
-  bookings: Booking[];
+  bookings: PublicBookingSlot[];
   initialDate?: string;
 }) {
   const [date, setDate] = useState(initialDate);

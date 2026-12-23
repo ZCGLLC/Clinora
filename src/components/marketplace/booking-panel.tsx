@@ -15,7 +15,7 @@ import {
 } from "@/lib/demo/hours";
 import { lowestStartingPrice, quoteBooking } from "@/lib/demo/pricing";
 import { formatPKR } from "@/lib/utils";
-import type { Booking, Clinic, ClinicResource } from "@/types";
+import type { Clinic, ClinicResource, PublicBookingSlot } from "@/types";
 
 export function BookingPanel({
   clinic,
@@ -27,7 +27,7 @@ export function BookingPanel({
 }: {
   clinic: Clinic;
   resources: ClinicResource[];
-  bookings: Booking[];
+  bookings: PublicBookingSlot[];
   initialDate?: string;
   selectedDate?: string;
   onDateChange?: (date: string) => void;
