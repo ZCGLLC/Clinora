@@ -31,7 +31,9 @@ export const practitionerNav: NavItem[] = [
   { href: "/dashboard/practitioner/availability", label: "Availability", icon: Calendar },
   { href: "/dashboard/practitioner/messages", label: "Messages", icon: MessageSquare },
   { href: "/dashboard/practitioner/verification", label: "Verification Center", icon: FileCheck2 },
-  { href: "/dashboard/practitioner/reviews", label: "Reviews", icon: Star },
+  { href: "/dashboard/practitioner/saved", label: "Saved Clinics", icon: Building2 },
+  { href: "/dashboard/practitioner/earnings", label: "Earnings", icon: Briefcase },
+  { href: "/dashboard/practitioner/reviews", label: "Reviews & Reputation", icon: Star },
   { href: "/dashboard/practitioner/notifications", label: "Notifications", icon: Bell },
   { href: "/dashboard/practitioner/settings", label: "Account Settings", icon: Settings },
 ];
@@ -48,9 +50,11 @@ export const clinicNav: NavItem[] = [
   { href: "/dashboard/clinic/applicants", label: "View Applicants", icon: ClipboardList },
   { href: "/dashboard/clinic/assignments", label: "Upcoming Assignments", icon: Calendar },
   { href: "/dashboard/clinic/messages", label: "Messages", icon: MessageSquare },
-  { href: "/dashboard/clinic/reviews", label: "Reviews", icon: Star },
+  { href: "/dashboard/clinic/saved", label: "Saved Practitioners", icon: Users },
+  { href: "/dashboard/clinic/reviews", label: "Reviews & Reputation", icon: Star },
   { href: "/dashboard/clinic/analytics", label: "Analytics", icon: LayoutDashboard },
   { href: "/dashboard/clinic/verification", label: "Verification Center", icon: FileCheck2 },
+  { href: "/dashboard/clinic/notifications", label: "Notifications", icon: Bell },
   { href: "/dashboard/clinic/settings", label: "Settings", icon: Settings },
 ];
 
@@ -61,6 +65,7 @@ export const adminNav: NavItem[] = [
   { href: "/dashboard/admin/credentials", label: "Credentials", icon: FileCheck2 },
   { href: "/dashboard/admin/opportunities", label: "Opportunities", icon: Briefcase },
   { href: "/dashboard/admin/complaints", label: "Complaints", icon: Inbox },
+  { href: "/dashboard/admin/reviews", label: "Review Moderation", icon: Star },
   { href: "/dashboard/admin/activity", label: "Platform Activity", icon: ClipboardList },
   { href: "/dashboard/admin/audit", label: "Audit Logs", icon: FileCheck2 },
   { href: "/dashboard/admin/settings", label: "Settings", icon: Settings },

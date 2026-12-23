@@ -399,6 +399,12 @@ export interface Dispute {
 
 export interface DemoStore {
   schemaVersion?: number;
+  engagements?: import("@/lib/reputation/types").MarketplaceEngagement[];
+  marketplaceReviews?: import("@/lib/reputation/types").MarketplaceReview[];
+  reviewResponses?: import("@/lib/reputation/types").ReviewResponse[];
+  reviewReports?: import("@/lib/reputation/types").ReviewReport[];
+  responseSamples?: import("@/lib/reputation/types").ResponseSample[];
+  bookingDecisions?: import("@/lib/reputation/types").BookingDecision[];
   users: UserAccount[];
   practitioners: PractitionerProfile[];
   clinics: Clinic[];

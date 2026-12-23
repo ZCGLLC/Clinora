@@ -34,11 +34,16 @@ export default async function Page() {
                 ))}
               </dl>
               <ul className="mt-4 space-y-2 text-sm text-[#64748B]">
-                {resources.map((resource) => (
-                  <li key={resource.id}>
-                    {resource.name}: {resource.availableHours || "Follows clinic operating hours."}
-                  </li>
-                ))}
+                {resources.map((resource) => {
+                  const booked = store.bookings.filter((booking) => booking.resourceId === resource.id && (booking.status === "approved" || booking.status === "requested"));
+                  return (
+                    <li key={resource.id} className="rounded-xl bg-[#FAFBFA] px-3 py-2">
+                      <p className="text-[#102A36]">{resource.name}</p>
+                      <p>{resource.availableHours || "Follows clinic operating hours."}</p>
+                      <p>{booked.length === 0 ? "No upcoming demonstration holds." : `${booked.length} upcoming demonstration hold${booked.length === 1 ? "" : "s"}.`}</p>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           );

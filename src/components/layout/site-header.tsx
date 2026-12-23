@@ -13,12 +13,13 @@ const primary = [
   { href: "/professionals", label: "Find Professionals" },
   { href: "/opportunities", label: "Find Opportunities" },
   { href: "/how-it-works", label: "How It Works" },
+  { href: "/earnings-calculator", label: "Earnings Calculator" },
 ];
 
 const secondary = [
   { href: "/for-clinics", label: "For Clinics" },
   { href: "/for-practitioners", label: "For Practitioners" },
-  { href: "/earnings-calculator", label: "Earnings Calculator" },
+  { href: "/clinics/compare", label: "Compare Clinics" },
   { href: "/trust", label: "Trust & Verification" },
 ];
 
@@ -66,7 +67,7 @@ export function SiteHeader({
               key={item.href}
               href={item.href}
               className={cn(
-                "rounded-lg px-3 py-2 text-sm font-medium text-[#64748B] transition hover:bg-white hover:text-[#102A36]",
+                "whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-medium text-[#64748B] transition hover:bg-white hover:text-[#102A36]",
                 pathname === item.href && "bg-white text-[#102A36] shadow-sm",
               )}
               aria-current={pathname === item.href ? "page" : undefined}
@@ -78,7 +79,7 @@ export function SiteHeader({
             <button
               type="button"
               className={cn(
-                "inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium text-[#64748B] hover:bg-white hover:text-[#102A36]",
+                "inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-medium text-[#64748B] hover:bg-white hover:text-[#102A36]",
                 moreActive && "bg-white text-[#102A36] shadow-sm",
               )}
               aria-expanded={moreOpen}

@@ -8,10 +8,16 @@ export function ProfessionalCard({
   practitioner,
   compareHref,
   compared,
+  publishedRating,
+  publishedReviewCount,
+  matchNotes,
 }: {
   practitioner: PractitionerProfile;
   compareHref?: string;
   compared?: boolean;
+  publishedRating?: number | null;
+  publishedReviewCount?: number;
+  matchNotes?: string[];
 }) {
   return (
     <article className="rounded-2xl border border-[#E5EAE9] bg-white p-5 shadow-[0_1px_2px_rgba(16,42,54,0.04)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(16,42,54,0.08)]">
@@ -50,6 +56,16 @@ export function ProfessionalCard({
         </div>
       </div>
       <p className="mt-4 line-clamp-2 text-sm text-[#64748B]">{practitioner.bio}</p>
+      {matchNotes && matchNotes.length > 0 ? (
+        <ul className="mt-2 space-y-1 text-xs text-[#087F78]">
+          {matchNotes.map((note) => <li key={note}>{note}</li>)}
+        </ul>
+      ) : null}
+      <p className="mt-2 text-sm text-[#102A36]">
+        {publishedReviewCount
+          ? `${publishedRating == null ? "No published rating yet" : `${publishedRating.toFixed(1)} / 5`} · ${publishedReviewCount} demonstration reviews`
+          : "New profile · no published reviews yet"}
+      </p>
       <div className="mt-4 flex items-center justify-between border-t border-[#E5EAE9] pt-3 text-sm">
         <span className="text-[#64748B]">
           {practitioner.preferredLocations.slice(0, 2).join(", ")}

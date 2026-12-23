@@ -100,6 +100,20 @@ export type IncomeStream = {
   hours: number;
 };
 
+export function visitingScenarios(input: VisitingInput) {
+  return [
+    { id: "fewer", label: "Fewer assignments", factor: 0.6 },
+    { id: "current", label: "Current assumptions", factor: 1 },
+    { id: "more", label: "More assignments", factor: 1.4 },
+  ].map((scenario) => {
+    const next = {
+      ...input,
+      assignmentsPerMonth: Math.min(60, Math.round(input.assignmentsPerMonth * scenario.factor * 10) / 10),
+    };
+    return { ...scenario, input: next, result: calculateVisiting(next) };
+  });
+}
+
 export function combineIncome(streams: IncomeStream[]) {
   const monthly = streams.reduce((total, stream) => total + stream.monthly, 0);
   const hours = streams.reduce((total, stream) => total + stream.hours, 0);

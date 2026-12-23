@@ -7,18 +7,19 @@ export default async function Page() {
   const session = await getSession();
   if (!session) redirect("/login");
   if (!session.roles.includes("practitioner") && !session.roles.includes("admin")) redirect("/dashboard");
-
   return (
     <DashboardShell session={session} title="Practitioner" items={practitionerNav}>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Account Settings</h1>
-          <p className="mt-1 text-sm text-[#64748B]">Fictional demonstration records for product exploration.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Account settings</h1>
+          <p className="mt-1 text-sm text-[#64748B]">Demonstration account details. Production sign-in is unchanged.</p>
         </div>
-        
-        <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5 text-sm text-[#64748B]">
-          Manage notification preferences and dashboard defaults here. Role switching is available in the top bar.
-        </div>
+        <section className="rounded-2xl border border-[#E5EAE9] bg-white p-5 text-sm">
+          <p className="text-[#102A36]">{session.fullName}</p>
+          <p className="mt-1 text-[#64748B]">{session.email}</p>
+          <p className="mt-3 text-[#64748B]">Active demonstration role: Practitioner</p>
+          <p className="mt-3 text-[#64748B]">Use Switch Demo Role in the banner to open the clinic owner demonstration. Reset demo restores the fictional records.</p>
+        </section>
       </div>
     </DashboardShell>
   );

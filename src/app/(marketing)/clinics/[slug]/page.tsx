@@ -10,6 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatClinicLocation, formatPKR } from "@/lib/utils";
 import { getClinicBySlug } from "@/lib/demo/queries";
+import { ReputationPanel } from "@/components/reputation/reputation-panel";
+import { summarizeReputation } from "@/lib/reputation/engine";
+import { reputationFromStore } from "@/lib/reputation/dataset";
 
 export default async function ClinicDetailPage({
   params,
@@ -22,7 +25,8 @@ export default async function ClinicDetailPage({
   const query = await searchParams;
   const data = await getClinicBySlug(slug);
   if (!data) notFound();
-  const { clinic, resources, reviews, bookings, similar } = data;
+  const { clinic, resources, bookings, similar, store } = data;
+  const reputation = summarizeReputation(reputationFromStore(store), "clinic", clinic.id);
 
   return (
     <div className="pb-28 lg:pb-16">
@@ -51,11 +55,16 @@ export default async function ClinicDetailPage({
               <MapPin className="h-4 w-4" />
               {formatClinicLocation(clinic.address, clinic.area, clinic.city)}
             </p>
-            {clinic.rating ? (
-              <p className="mt-2 text-sm text-[#102A36]">
-                {clinic.rating.toFixed(1)} · {clinic.reviewCount} demonstration reviews
-              </p>
-            ) : null}
+            <p className="mt-2 text-sm text-[#102A36]">
+              {reputation.overall === null ? "No published rating yet" : `${reputation.overall.toFixed(1)} overall`}
+              {" · "}
+              {reputation.reviewCount} published demonstration reviews
+              {" · "}
+              {reputation.completedEngagements} completed bookings
+              {" · "}
+              {reputation.recommendationPercent === null ? "Recommendation: not enough data yet" : `${reputation.recommendationPercent}% would work here again`}
+            </p>
+            <Link href={`/clinics/compare?ids=${clinic.id}`} className="mt-2 inline-block text-sm text-[#087F78]">Add to comparison</Link>
             <p className="mt-6 leading-relaxed text-[#475569]">{clinic.description}</p>
 
             <section className="mt-10">
@@ -141,21 +150,16 @@ export default async function ClinicDetailPage({
               <p className="mt-3 text-sm leading-relaxed text-[#64748B]">{clinic.infectionControlNotes}</p>
             </section>
 
-            <section className="mt-10">
-              <h2 className="text-xl font-semibold text-[#102A36]">Reviews</h2>
-              {reviews.length === 0 ? (
-                <p className="mt-3 text-sm text-[#64748B]">No published reviews yet.</p>
-              ) : (
-                <div className="mt-4 space-y-3">
-                  {reviews.map((review) => (
-                    <div key={review.id} className="rounded-2xl border border-[#E5EAE9] p-4">
-                      <p className="text-sm font-medium text-[#102A36]">{review.rating}/5</p>
-                      <p className="mt-1 text-sm text-[#64748B]">{review.comment}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
+            <div id="reviews">
+              <ReputationPanel
+                store={store}
+                targetType="clinic"
+                targetId={clinic.id}
+                title="Practitioner Reviews & Clinic Reputation"
+                verificationLabel={clinic.verificationStatus === "verified" ? "Verified clinic" : "Verification pending"}
+                memberSince={clinic.createdAt}
+              />
+            </div>
 
             {similar.length > 0 ? (
               <section className="mt-10">

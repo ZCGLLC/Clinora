@@ -15,6 +15,7 @@ const DATA_DIR = path.join(process.cwd(), ".data");
 const STORE_PATH = path.join(DATA_DIR, "demo-store.json");
 
 let memoryStore: DemoStore | null = null;
+let loadedMtimeMs = 0;
 let writeQueue: Promise<void> = Promise.resolve();
 let persistEnabled = true;
 
@@ -23,18 +24,32 @@ function isCurrentSchema(store: DemoStore): boolean {
     store.schemaVersion === DEMO_SCHEMA_VERSION &&
     store.clinics.length >= 15 &&
     store.practitioners.length >= 30 &&
-    store.opportunities.length >= 20
+    store.opportunities.length >= 20 &&
+    (store.engagements?.length || 0) >= 1 &&
+    (store.marketplaceReviews?.length || 0) >= 1
   );
 }
 
+async function fileMtimeMs(): Promise<number> {
+  try {
+    return (await fs.stat(STORE_PATH)).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
 async function ensureStore(): Promise<DemoStore> {
-  if (memoryStore && isCurrentSchema(memoryStore)) return memoryStore;
+  const mtime = await fileMtimeMs();
+  if (memoryStore && isCurrentSchema(memoryStore) && (mtime === 0 || mtime === loadedMtimeMs)) {
+    return memoryStore;
+  }
 
   try {
     const raw = await fs.readFile(STORE_PATH, "utf8");
     const parsed = JSON.parse(raw) as DemoStore;
     if (isCurrentSchema(parsed)) {
       memoryStore = parsed;
+      loadedMtimeMs = mtime;
       return memoryStore;
     }
   } catch {
@@ -51,6 +66,7 @@ async function persist(store: DemoStore): Promise<void> {
   try {
     await fs.mkdir(DATA_DIR, { recursive: true });
     await fs.writeFile(STORE_PATH, JSON.stringify(store, null, 2), "utf8");
+    loadedMtimeMs = (await fs.stat(STORE_PATH)).mtimeMs;
   } catch {
     persistEnabled = false;
   }

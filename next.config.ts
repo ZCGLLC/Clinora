@@ -19,6 +19,11 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
       bodySizeLimit: "10mb",
+      allowedOrigins: [
+        "clinora.apps.grok.bot",
+        "localhost:3000",
+        "127.0.0.1:3000",
+      ],
     },
   },
   turbopack: {

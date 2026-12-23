@@ -21,6 +21,9 @@ import {
   getPublicPractitioners,
   getPublishedClinics,
 } from "@/lib/demo/queries";
+import { getDemoStore } from "@/lib/demo/store";
+import { summarizeReputation } from "@/lib/reputation/engine";
+import { reputationFromStore } from "@/lib/reputation/dataset";
 
 export default async function HomePage() {
   const [clinics, professionals, opportunities] = await Promise.all([
@@ -29,6 +32,7 @@ export default async function HomePage() {
     getOpenOpportunities(),
   ]);
 
+  const store = await getDemoStore();
   const featuredClinics = clinics.slice(0, 6);
   const featuredPros = professionals.slice(0, 6);
   const latestOpps = opportunities.slice(0, 4);
@@ -109,11 +113,23 @@ export default async function HomePage() {
           </Button>
         </div>
         <div className="mt-10 grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-          {featuredClinics.map(({ clinic, resource, resources }) => (
-            <ClinicCard key={clinic.id} clinic={clinic} resource={resource} resources={resources} />
-          ))}
+          {featuredClinics.map(({ clinic, resource, resources }) => {
+            const summary = summarizeReputation(reputationFromStore(store), "clinic", clinic.id);
+            return (
+              <ClinicCard
+                key={clinic.id}
+                clinic={clinic}
+                resource={resource}
+                resources={resources}
+                publishedRating={summary.overall}
+                publishedReviewCount={summary.reviewCount}
+              />
+            );
+          })}
         </div>
       </section>
+
+      <HomepageEarnings />
 
       <HowItWorksSection />
 
@@ -172,9 +188,17 @@ export default async function HomePage() {
           </Button>
         </div>
         <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {featuredPros.map((practitioner) => (
-            <ProfessionalCard key={practitioner.id} practitioner={practitioner} />
-          ))}
+          {featuredPros.map((practitioner) => {
+            const summary = summarizeReputation(reputationFromStore(store), "practitioner", practitioner.id);
+            return (
+              <ProfessionalCard
+                key={practitioner.id}
+                practitioner={practitioner}
+                publishedRating={summary.overall}
+                publishedReviewCount={summary.reviewCount}
+              />
+            );
+          })}
         </div>
       </section>
 
@@ -204,6 +228,28 @@ export default async function HomePage() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="container-page py-20">
+        <div className="max-w-2xl">
+          <p className="eyebrow">Reviews and marketplace reputation</p>
+          <h2 className="section-heading mt-3">Feedback from completed professional engagements</h2>
+          <p className="prose-muted mt-3">
+            Practitioners and clinics can review each other after a completed rental or assignment. Demonstration ratings stay separate from credential verification.
+          </p>
+        </div>
+        <div className="mt-8 grid gap-4 md:grid-cols-3">
+          {[
+            ["Two-sided reviews", "Each party can review a completed engagement once. Feedback stays hidden until both submit or the review period ends."],
+            ["Published reputation", "Public scores use published demonstration reviews only. New profiles are labelled when review history is limited."],
+            ["Separate from credentials", "A high rating never replaces qualification checks or procedure approval."],
+          ].map(([title, body]) => (
+            <div key={title} className="rounded-2xl border border-[#E5EAE9] bg-white p-6">
+              <h3 className="text-lg font-semibold text-[#102A36]">{title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#64748B]">{body}</p>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -256,8 +302,6 @@ export default async function HomePage() {
       </section>
 
       <FaqSection />
-
-      <HomepageEarnings />
 
       <section className="container-page pb-20">
         <div className="overflow-hidden rounded-[2rem] bg-[linear-gradient(135deg,#102A36_0%,#087F78_100%)] px-8 py-14 text-center text-white md:px-16">
