@@ -5,6 +5,7 @@ import {
   appUrl,
   getSessionPassword,
   isDemoMode,
+  legacySessionCookieName,
   sessionCookieName,
 } from "@/lib/config";
 import type { ActiveDashboard, UserAccount, UserRole } from "@/types";
@@ -19,7 +20,9 @@ export type SessionPayload = {
 
 export async function getSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
-  const value = cookieStore.get(sessionCookieName)?.value;
+  const value =
+    cookieStore.get(sessionCookieName)?.value ||
+    cookieStore.get(legacySessionCookieName)?.value;
   if (!value) return null;
   try {
     const data = await unsealData<SessionPayload>(value, {
@@ -51,11 +54,13 @@ export async function setSession(user: UserAccount): Promise<void> {
     path: "/",
     maxAge: 60 * 60 * 24 * 14,
   });
+  cookieStore.delete(legacySessionCookieName);
 }
 
 export async function clearSession(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.delete(sessionCookieName);
+  cookieStore.delete(legacySessionCookieName);
 }
 
 export async function requireSession(

@@ -35,15 +35,15 @@ In the same terminal, press `Ctrl + C`.
 
 ## Demonstration accounts
 
-Set `CLINORA_DEMO_PASSWORD` in `.env.local` (see `.env.example`), then sign in as:
+Set `CLINOVA_DEMO_PASSWORD` in `.env.local` (see `.env.example`), then sign in as:
 
 | Role | Email |
 |------|-------|
-| Administrator | `admin@clinora.demo` |
-| Practitioner | `sara.ahmed@clinora.demo` |
+| Administrator | `admin@clinova.demo` |
+| Practitioner | `sara.ahmed@clinova.demo` |
 | Clinic owner | `owner@dental7.demo` |
 
-Use the same password you configured in `CLINORA_DEMO_PASSWORD` for each account.
+Use the same password you configured in `CLINOVA_DEMO_PASSWORD` for each account.
 
 All demonstration data is fictional and clearly labeled. Demonstration mode never accesses production data.
 
@@ -52,7 +52,7 @@ All demonstration data is fictional and clearly labeled. Demonstration mode neve
 ## How to test each user role
 
 ### Practitioner
-1. Visit `/login` and sign in as `sara.ahmed@clinora.demo`.
+1. Visit `/login` and sign in as `sara.ahmed@clinova.demo`.
 2. Open the practitioner dashboard.
 3. Browse clinics, request a booking, apply to opportunities, and review invitations.
 
@@ -61,7 +61,7 @@ All demonstration data is fictional and clearly labeled. Demonstration mode neve
 2. Review booking requests, opportunities, and applicants.
 
 ### Administrator
-1. Sign in as `admin@clinora.demo`.
+1. Sign in as `admin@clinova.demo`.
 2. Review verification queues and approve or request more information.
 
 ### New registration
@@ -75,8 +75,8 @@ All demonstration data is fictional and clearly labeled. Demonstration mode neve
 
 1. Create a Supabase project.
 2. Copy `.env.example` to `.env.local`.
-3. Set `CLINORA_DEMO_MODE=false` and your Supabase keys.
-4. Run `supabase/migrations/001_clinora_schema.sql` in the SQL editor.
+3. Set `CLINOVA_DEMO_MODE=false` and your Supabase keys.
+4. Run `supabase/migrations/001_clinova_schema.sql` in the SQL editor.
 5. Create a private Storage bucket named `credentials`.
 6. Enable Email auth (and optionally Google OAuth).
 
@@ -86,7 +86,7 @@ Never expose `SUPABASE_SERVICE_ROLE_KEY` to the browser.
 
 ## Create an administrative account securely
 
-In demo mode use `admin@clinora.demo`.
+In demo mode use `admin@clinova.demo`.
 
 In production, create the Auth user first, then assign the `admin` role with the service role key only. Users cannot self-assign admin privileges.
 
@@ -121,7 +121,7 @@ npm test
 
 ## Deploy checklist
 
-1. Set production env vars with `CLINORA_DEMO_MODE=false`
+1. Set production env vars with `CLINOVA_DEMO_MODE=false`
 2. Apply SQL migrations
 3. Confirm credentials bucket is private
 4. Create first admin securely

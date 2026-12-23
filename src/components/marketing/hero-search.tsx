@@ -16,7 +16,8 @@ const modes = [
   { id: "opportunity", label: "Find Work", path: "/opportunities" },
 ] as const;
 
-const STORAGE_KEY = "clinora.search";
+const STORAGE_KEY = "clinova.search";
+const LEGACY_STORAGE_KEY = "clinora.search";
 
 type SearchState = {
   mode: (typeof modes)[number]["id"];
@@ -42,7 +43,7 @@ export function HeroSearch() {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       try {
-        const raw = sessionStorage.getItem(STORAGE_KEY);
+        const raw = sessionStorage.getItem(STORAGE_KEY) || sessionStorage.getItem(LEGACY_STORAGE_KEY);
         if (raw) setState({ ...defaults, ...JSON.parse(raw) });
       } catch {
         // Ignore unreadable session storage.
@@ -55,7 +56,10 @@ export function HeroSearch() {
   function update<K extends keyof SearchState>(key: K, value: SearchState[K]) {
     setState((prev) => {
       const next = { ...prev, [key]: value };
-      if (ready) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      if (ready) {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        sessionStorage.removeItem(LEGACY_STORAGE_KEY);
+      }
       return next;
     });
   }
@@ -69,6 +73,7 @@ export function HeroSearch() {
     if (state.service) params.set("service", state.service);
     if (state.date) params.set("date", state.date);
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    sessionStorage.removeItem(LEGACY_STORAGE_KEY);
     router.push(`${target.path}?${params.toString()}`);
   }
 

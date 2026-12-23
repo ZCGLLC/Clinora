@@ -7,7 +7,11 @@ function subscribe() {
 }
 
 function readNotice() {
-  return sessionStorage.getItem("clinora-review-notice") || "";
+  return (
+    sessionStorage.getItem("clinova-review-notice") ||
+    sessionStorage.getItem("clinora-review-notice") ||
+    ""
+  );
 }
 
 export function ReviewNotice() {

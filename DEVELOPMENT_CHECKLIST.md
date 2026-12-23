@@ -1,4 +1,4 @@
-# Clinora Development Checklist
+# Clinova Development Checklist
 
 Track feature completion as the platform is built.
 

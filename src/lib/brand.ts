@@ -15,8 +15,8 @@ export const brand = {
   country: "Pakistan",
   launchSpecialties: ["Dentistry", "Dermatology", "Aesthetic Medicine"] as const,
   contact: {
-    email: "hello@clinora.pk",
-    supportEmail: "support@clinora.pk",
+    email: "hello@clinova.pk",
+    supportEmail: "support@clinova.pk",
     phone: "+92 21 0000 0000",
     address: "Karachi, Islamabad, Lahore, Peshawar and Quetta",
   },

@@ -261,7 +261,7 @@ function makeUsers(): UserAccount[] {
   const users: UserAccount[] = [
     {
       id: "user-admin",
-      email: "admin@clinora.demo",
+      email: "admin@clinova.demo",
       passwordHash,
       fullName: "Clinova Admin",
       phone: "+92 300 0000001",
@@ -274,7 +274,7 @@ function makeUsers(): UserAccount[] {
     },
     {
       id: "user-prac-1",
-      email: "sara.ahmed@clinora.demo",
+      email: "sara.ahmed@clinova.demo",
       passwordHash,
       fullName: "Dr. Sara Ahmed",
       phone: "+92 300 1111101",
@@ -304,7 +304,7 @@ function makeUsers(): UserAccount[] {
   for (let i = 2; i <= 30; i++) {
     users.push({
       id: `user-prac-${i}`,
-      email: `practitioner${i}@clinora.demo`,
+      email: `practitioner${i}@clinova.demo`,
       passwordHash,
       fullName: practitionerNames[i - 1],
       phone: `+92 300 1111${String(i).padStart(3, "0")}`,
@@ -321,7 +321,7 @@ function makeUsers(): UserAccount[] {
   for (let i = 2; i <= 15; i++) {
     users.push({
       id: `user-clinic-${i}`,
-      email: `clinic${i}@clinora.demo`,
+      email: `clinic${i}@clinova.demo`,
       passwordHash,
       fullName: clinicOwnerNames[i - 1],
       phone: `+92 300 2222${String(i).padStart(3, "0")}`,
@@ -581,7 +581,7 @@ function makePractitioners(): PractitionerProfile[] {
       userId: `user-prac-${index + 1}`,
       legalName: name.replace("Dr. ", ""),
       displayName: name,
-      email: index === 0 ? "sara.ahmed@clinora.demo" : `practitioner${index + 1}@clinora.demo`,
+      email: index === 0 ? "sara.ahmed@clinova.demo" : `practitioner${index + 1}@clinova.demo`,
       phone: `+92 300 1111${String(index + 1).padStart(3, "0")}`,
       city,
       preferredLocations: [cityArea, localAreas[(index + 2) % localAreas.length]],

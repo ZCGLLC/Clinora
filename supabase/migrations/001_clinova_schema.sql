@@ -1,4 +1,4 @@
--- Clinora V1 schema for Supabase PostgreSQL
+-- Clinova V1 schema for Supabase PostgreSQL
 -- Currency: PKR | Timezone: Asia/Karachi
 -- Demo data must never be mixed into production tables without a demo flag.
 
