@@ -51,7 +51,7 @@ export default async function OpportunityDetailPage({
           </div>
           <h1 className="mt-4 text-3xl font-semibold text-[#102A36] md:text-4xl">{opportunity.title}</h1>
           <p className="mt-2 text-[#64748B]">
-            {clinic?.name} · {clinic ? `${clinic.area}, ${clinic.city}` : "Karachi"}
+            {clinic?.name} · {clinic ? `${clinic.area}, ${clinic.city}` : "Pakistan"}
           </p>
           <p className="mt-6 leading-relaxed text-[#475569]">{opportunity.description}</p>
           <dl className="mt-8 grid gap-3 sm:grid-cols-2">

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { reportReview } from "@/lib/actions/reviews";
 import { REPORT_REASONS } from "@/lib/reputation/config";
 import { Button } from "@/components/ui/button";
+import { MultiSelect } from "@/components/ui/multi-select";
 
 type ReviewCard = {
   id: string;
@@ -22,8 +23,8 @@ type ReviewCard = {
 
 export function ReviewBrowser({ reviews, emptyLabel }: { reviews: ReviewCard[]; emptyLabel: string }) {
   const [query, setQuery] = useState("");
-  const [rating, setRating] = useState("all");
-  const [engagement, setEngagement] = useState("all");
+  const [rating, setRating] = useState<string[]>([]);
+  const [engagement, setEngagement] = useState<string[]>([]);
   const [sort, setSort] = useState("newest");
   const [visible, setVisible] = useState(4);
   const [reporting, setReporting] = useState<string | null>(null);
@@ -36,8 +37,8 @@ export function ReviewBrowser({ reviews, emptyLabel }: { reviews: ReviewCard[]; 
     const next = reviews.filter((review) => {
       const haystack = `${review.name} ${review.comment} ${review.engagement}`.toLowerCase();
       if (query && !haystack.includes(query.toLowerCase())) return false;
-      if (rating !== "all" && String(review.overall) !== rating) return false;
-      if (engagement !== "all" && review.engagement !== engagement) return false;
+      if (rating.length > 0 && !rating.includes(String(review.overall))) return false;
+      if (engagement.length > 0 && !engagement.includes(review.engagement)) return false;
       return true;
     });
     next.sort((a, b) => {
@@ -52,14 +53,18 @@ export function ReviewBrowser({ reviews, emptyLabel }: { reviews: ReviewCard[]; 
     <div className="mt-8">
       <div className="grid gap-3 md:grid-cols-4">
         <input className="h-11 rounded-xl border border-[#E5EAE9] px-3 text-sm" placeholder="Search reviews" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search reviews" />
-        <select className="h-11 rounded-xl border border-[#E5EAE9] px-3 text-sm" value={rating} onChange={(event) => setRating(event.target.value)} aria-label="Filter by rating">
-          <option value="all">All ratings</option>
-          {[5, 4, 3, 2, 1].map((star) => <option key={star} value={star}>{star} stars</option>)}
-        </select>
-        <select className="h-11 rounded-xl border border-[#E5EAE9] px-3 text-sm" value={engagement} onChange={(event) => setEngagement(event.target.value)} aria-label="Filter by engagement type">
-          <option value="all">All engagement types</option>
-          {[...new Set(reviews.map((review) => review.engagement))].map((item) => <option key={item}>{item}</option>)}
-        </select>
+        <MultiSelect
+          value={rating}
+          onChange={setRating}
+          options={[5, 4, 3, 2, 1].map((star) => ({ value: String(star), label: `${star} stars` }))}
+          placeholder="All ratings"
+        />
+        <MultiSelect
+          value={engagement}
+          onChange={setEngagement}
+          options={[...new Set(reviews.map((review) => review.engagement))]}
+          placeholder="All engagement types"
+        />
         <select className="h-11 rounded-xl border border-[#E5EAE9] px-3 text-sm" value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Sort reviews">
           <option value="newest">Newest</option>
           <option value="highest">Highest rated</option>

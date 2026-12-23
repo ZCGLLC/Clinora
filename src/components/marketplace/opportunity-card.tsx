@@ -39,7 +39,7 @@ export function OpportunityCard({
       <div className="mt-4 grid gap-2 text-sm text-[#64748B]">
         <p className="flex items-center gap-2">
           <MapPin className="h-4 w-4 text-[#087F78]" />
-          {clinic ? `${clinic.area}, ${clinic.city}` : "Karachi"}
+          {clinic ? `${clinic.area}, ${clinic.city}` : "Pakistan"}
         </p>
         <p className="flex items-center gap-2">
           <CalendarDays className="h-4 w-4 text-[#087F78]" />

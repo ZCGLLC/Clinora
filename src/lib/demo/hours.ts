@@ -107,7 +107,7 @@ function sessionOverlapsSlot(
 }
 
 export function resourceHasConflict(
-  bookings: Booking[],
+  bookings: Array<Pick<Booking, "resourceId" | "startAt" | "endAt" | "status">>,
   resourceId: string,
   startAt: string,
   endAt: string,

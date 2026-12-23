@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { MultiSelect, splitSelected } from "@/components/ui/multi-select";
+import { CITY_AREAS, PAKISTAN_CITIES } from "@/lib/demo/constants";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -164,9 +166,20 @@ export function PractitionerWizard() {
             <Field label="Full legal name"><Input value={form.legalName} onChange={(e) => update("legalName", e.target.value)} /></Field>
             <Field label="Professional display name"><Input value={form.displayName} onChange={(e) => update("displayName", e.target.value)} /></Field>
             <Field label="Phone"><Input value={form.phone} onChange={(e) => update("phone", e.target.value)} /></Field>
-            <Field label="City"><Input value={form.city} onChange={(e) => update("city", e.target.value)} /></Field>
+            <Field label="City">
+              <Select value={form.city} onChange={(e) => update("city", e.target.value)}>
+                {PAKISTAN_CITIES.map((city) => <option key={city}>{city}</option>)}
+              </Select>
+            </Field>
             <div className="md:col-span-2">
-              <Field label="Preferred working locations"><Input value={form.preferredLocations} onChange={(e) => update("preferredLocations", e.target.value)} placeholder="Comma-separated areas" /></Field>
+              <Field label="Preferred working locations">
+                <MultiSelect
+                  value={splitSelected(form.preferredLocations)}
+                  onChange={(next) => update("preferredLocations", next.join(", "))}
+                  options={CITY_AREAS[form.city as keyof typeof CITY_AREAS] || CITY_AREAS.Karachi}
+                  placeholder="Select neighbourhoods"
+                />
+              </Field>
             </div>
           </div>
         )}

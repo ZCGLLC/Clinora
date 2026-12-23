@@ -4,7 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { CLINICAL_AMENITIES, KARACHI_AREAS } from "@/lib/demo/constants";
+import { MultiSelect } from "@/components/ui/multi-select";
+import { ALL_AREAS, CLINICAL_AMENITIES, PAKISTAN_CITIES } from "@/lib/demo/constants";
+import { splitSelected } from "@/lib/selection";
 import { filterClinics } from "@/lib/demo/search";
 import { clinicMatchesReputation, matchReasons, rankByPreference, sortByReputation } from "@/lib/reputation/search";
 import { summarizeReputation } from "@/lib/reputation/engine";
@@ -21,6 +23,11 @@ export default async function ClinicsPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const params = await searchParams;
+  const locationValues = splitSelected(params.location);
+  const citiesFromLocation = locationValues.filter((item) => PAKISTAN_CITIES.includes(item as typeof PAKISTAN_CITIES[number]));
+  const neighbourhoodsFromLocation = locationValues.filter((item) => !PAKISTAN_CITIES.includes(item as typeof PAKISTAN_CITIES[number]));
+  const cityDefault = params.city || citiesFromLocation.join(",");
+  const neighbourhoodDefault = neighbourhoodsFromLocation.join(",");
   const store = await getDemoStore();
   const reputationFiltered = filterClinics({
     clinics: store.clinics,
@@ -58,7 +65,7 @@ export default async function ClinicsPage({
     : sorted;
   const compare = (params.compare || "").split(",").filter(Boolean).slice(0, 3);
   const active = Object.entries(params).filter(
-    ([key, value]) => value && value !== "Any" && value !== "Karachi" && key !== "view" && key !== "sort",
+    ([key, value]) => value && value !== "Any" && key !== "view" && key !== "sort",
   );
   const filterLabels: Record<string, string> = {
     city: "City",
@@ -106,7 +113,7 @@ export default async function ClinicsPage({
         <p className="eyebrow">Clinic marketplace</p>
         <h1 className="section-heading mt-3">Rent a clinic</h1>
         <p className="prose-muted mt-3">
-          Compare equipped chairs and treatment rooms across Karachi. Demonstration listings are fictional.
+          Compare equipped chairs and treatment rooms in Karachi, Islamabad, Lahore, Peshawar and Quetta. Demonstration listings are fictional.
         </p>
       </div>
 
@@ -114,27 +121,15 @@ export default async function ClinicsPage({
       <form method="get" className="grid gap-3 rounded-2xl border border-[#E5EAE9] bg-white p-4 md:grid-cols-3 xl:grid-cols-4">
         <div>
           <Label htmlFor="city">City</Label>
-          <Select id="city" name="city" defaultValue={params.city || "Karachi"} className="mt-1.5">
-            <option>Karachi</option>
-          </Select>
+          <MultiSelect id="city" name="city" defaultValue={cityDefault} options={PAKISTAN_CITIES} placeholder="All cities" className="mt-1.5" />
         </div>
         <div>
           <Label htmlFor="location">Neighbourhood</Label>
-          <Select id="location" name="location" defaultValue={params.location && params.location !== "Karachi" ? params.location : ""} className="mt-1.5">
-            <option value="">Any neighbourhood</option>
-            {KARACHI_AREAS.map((area) => (
-              <option key={area}>{area}</option>
-            ))}
-          </Select>
+          <MultiSelect id="location" name="location" defaultValue={neighbourhoodDefault} options={ALL_AREAS} placeholder="Any neighbourhood" className="mt-1.5" />
         </div>
         <div>
           <Label htmlFor="specialty">Specialty</Label>
-          <Select id="specialty" name="specialty" defaultValue={params.specialty || "Any"} className="mt-1.5">
-            <option>Any</option>
-            <option>Dentistry</option>
-            <option>Dermatology</option>
-            <option>Aesthetic Medicine</option>
-          </Select>
+          <MultiSelect id="specialty" name="specialty" defaultValue={params.specialty || ""} options={["Dentistry", "Dermatology", "Aesthetic Medicine"]} placeholder="Any specialty" className="mt-1.5" />
         </div>
         <div>
           <Label htmlFor="date">Date</Label>
@@ -162,37 +157,26 @@ export default async function ClinicsPage({
         </div>
         <div>
           <Label htmlFor="equipment">Equipment</Label>
-          <Select id="equipment" name="equipment" defaultValue={params.equipment || ""} className="mt-1.5">
-            <option value="">Any</option>
-            {CLINICAL_AMENITIES.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </Select>
+          <MultiSelect id="equipment" name="equipment" defaultValue={params.equipment || ""} options={CLINICAL_AMENITIES} placeholder="Any equipment" className="mt-1.5" />
         </div>
         <div>
           <Label htmlFor="staff">Supporting staff</Label>
-          <Select id="staff" name="staff" defaultValue={params.staff || ""} className="mt-1.5">
-            <option value="">Any</option>
-            <option>Dental assistant</option>
-            <option>Clinic nurse</option>
-          </Select>
+          <MultiSelect id="staff" name="staff" defaultValue={params.staff || ""} options={["Dental assistant", "Clinic nurse"]} placeholder="Any staff" className="mt-1.5" />
         </div>
         <div>
           <Label htmlFor="facility">Facility</Label>
-          <Select id="facility" name="facility" defaultValue={params.facility || ""} className="mt-1.5">
-            <option value="">Any</option>
-            {CLINICAL_AMENITIES.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </Select>
+          <MultiSelect id="facility" name="facility" defaultValue={params.facility || ""} options={CLINICAL_AMENITIES} placeholder="Any facility" className="mt-1.5" />
         </div>
         <div>
           <Label htmlFor="bookingMode">Booking type</Label>
-          <Select id="bookingMode" name="bookingMode" defaultValue={params.bookingMode || ""} className="mt-1.5">
-            <option value="">Any</option>
-            <option value="instant">Instant</option>
-            <option value="approval">Approval required</option>
-          </Select>
+          <MultiSelect
+            id="bookingMode"
+            name="bookingMode"
+            defaultValue={params.bookingMode || ""}
+            options={[{ value: "instant", label: "Instant" }, { value: "approval", label: "Approval required" }]}
+            placeholder="Any booking type"
+            className="mt-1.5"
+          />
         </div>
         <label className="flex items-center gap-2 self-end text-sm">
           <input type="checkbox" name="verified" value="1" defaultChecked={params.verified === "1"} />

@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { KARACHI_AREAS } from "@/lib/demo/constants";
+import { MultiSelect } from "@/components/ui/multi-select";
+import { LOCATION_OPTIONS } from "@/lib/demo/constants";
 import { filterPractitioners } from "@/lib/demo/search";
 import { getPublicPractitioners } from "@/lib/demo/queries";
 import { getDemoStore } from "@/lib/demo/store";
@@ -48,7 +49,7 @@ export default async function ProfessionalsPage({
       qualifications: practitioner.verificationStatus === "verified",
       experience: practitioner.procedures.some((item) => item.source === "verified"),
       availability: Object.values(practitioner.availability).some((slots) => slots.length > 0),
-      location: Boolean(params.location) && params.location !== "Karachi" && practitioner.preferredLocations.includes(params.location || ""),
+      location: Boolean(params.location) && (params.location || "").split(",").some((item) => practitioner.preferredLocations.includes(item.trim()) || practitioner.city === item.trim()),
       reputation: (summary.overall || 0) >= 4,
       reliability: (summary.categories.find((item) => item.key === "reliability")?.average || 0) >= 4,
       punctuality: (summary.categories.find((item) => item.key === "punctuality")?.average || 0) >= 4,
@@ -71,20 +72,11 @@ export default async function ProfessionalsPage({
       <form method="get" className="grid gap-3 rounded-2xl border border-[#E5EAE9] bg-white p-4 md:grid-cols-3">
         <div>
           <Label htmlFor="location">Location</Label>
-          <Select id="location" name="location" defaultValue={params.location || params.city || "Karachi"} className="mt-1.5">
-            <option>Karachi</option>
-            {KARACHI_AREAS.map((area) => (
-              <option key={area}>{area}</option>
-            ))}
-          </Select>
+          <MultiSelect id="location" name="location" defaultValue={params.location || params.city || ""} options={LOCATION_OPTIONS} placeholder="All cities" className="mt-1.5" />
         </div>
         <div>
           <Label htmlFor="specialty">Specialty</Label>
-          <Select id="specialty" name="specialty" defaultValue={params.specialty || "Any"} className="mt-1.5">
-            <option>Any</option>
-            <option>Dentistry</option>
-            <option>Dermatology</option>
-          </Select>
+          <MultiSelect id="specialty" name="specialty" defaultValue={params.specialty || ""} options={["Dentistry", "Dermatology", "Aesthetic Medicine"]} placeholder="Any specialty" className="mt-1.5" />
         </div>
         <div>
           <Label htmlFor="subspecialty">Subspecialty</Label>
@@ -104,12 +96,7 @@ export default async function ProfessionalsPage({
         </div>
         <div>
           <Label htmlFor="language">Language</Label>
-          <Select id="language" name="language" defaultValue={params.language || ""} className="mt-1.5">
-            <option value="">Any</option>
-            <option>English</option>
-            <option>Urdu</option>
-            <option>Sindhi</option>
-          </Select>
+          <MultiSelect id="language" name="language" defaultValue={params.language || ""} options={["English", "Urdu", "Sindhi", "Punjabi", "Pashto", "Balochi"]} placeholder="Any language" className="mt-1.5" />
         </div>
         <div>
           <Label htmlFor="date">Available date</Label>

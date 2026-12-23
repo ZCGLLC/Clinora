@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { KARACHI_AREAS } from "@/lib/demo/constants";
+import { MultiSelect } from "@/components/ui/multi-select";
+import { LOCATION_OPTIONS } from "@/lib/demo/constants";
 import { filterOpportunities } from "@/lib/demo/search";
 import { getDemoStore } from "@/lib/demo/store";
 
@@ -33,21 +34,11 @@ export default async function OpportunitiesPage({
       <form method="get" className="mt-8 grid gap-3 rounded-2xl border border-[#E5EAE9] bg-white p-4 md:grid-cols-3">
         <div>
           <Label htmlFor="location">Location</Label>
-          <Select id="location" name="location" defaultValue={params.location || params.city || "Karachi"} className="mt-1.5">
-            <option>Karachi</option>
-            {KARACHI_AREAS.map((area) => (
-              <option key={area}>{area}</option>
-            ))}
-          </Select>
+          <MultiSelect id="location" name="location" defaultValue={params.location || params.city || ""} options={LOCATION_OPTIONS} placeholder="All cities" className="mt-1.5" />
         </div>
         <div>
           <Label htmlFor="specialty">Specialty</Label>
-          <Select id="specialty" name="specialty" defaultValue={params.specialty || "Any"} className="mt-1.5">
-            <option>Any</option>
-            <option>Dentistry</option>
-            <option>Dermatology</option>
-            <option>Aesthetic Medicine</option>
-          </Select>
+          <MultiSelect id="specialty" name="specialty" defaultValue={params.specialty || ""} options={["Dentistry", "Dermatology", "Aesthetic Medicine"]} placeholder="Any specialty" className="mt-1.5" />
         </div>
         <div>
           <Label htmlFor="procedure">Procedure</Label>

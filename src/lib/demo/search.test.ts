@@ -54,6 +54,31 @@ describe("demonstration data quality", () => {
     expect(rows.every((row) => dateKeyInKarachi(row.opportunity.startAt) === date)).toBe(true);
   });
 
+  it("lists clinics in each major city", () => {
+    for (const city of ["Karachi", "Islamabad", "Lahore", "Peshawar", "Quetta"]) {
+      expect(store.clinics.some((clinic) => clinic.city === city && clinic.published)).toBe(true);
+      const rows = filterClinics({
+        clinics: store.clinics,
+        resources: store.resources,
+        bookings: store.bookings,
+        params: { city },
+      });
+      expect(rows.length).toBeGreaterThan(0);
+      expect(rows.every((row) => row.clinic.city === city)).toBe(true);
+    }
+  });
+
+  it("matches any selected city or specialty", () => {
+    const rows = filterClinics({
+      clinics: store.clinics,
+      resources: store.resources,
+      bookings: store.bookings,
+      params: { city: "Lahore,Quetta", specialty: "Dentistry,Dermatology" },
+    });
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows.every((row) => row.clinic.city === "Lahore" || row.clinic.city === "Quetta")).toBe(true);
+  });
+
   it("excludes closed Sundays from clinic date searches", () => {
     const clinic = store.clinics.find((item) => item.id === "clinic-1")!;
     let sunday = "";

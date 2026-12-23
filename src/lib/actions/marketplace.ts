@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth/session";
 import { bookingsOverlap } from "@/lib/demo/booking-conflicts";
 import { sessionWithinClinicHours } from "@/lib/demo/hours";
 import { quoteBooking } from "@/lib/demo/pricing";
+import { DEMO_LIMITS } from "@/lib/demo/limits";
 import { getDemoStore, updateDemoStore } from "@/lib/demo/store";
 import type { Opportunity, Specialty } from "@/types";
 
@@ -30,6 +31,9 @@ export async function createBookingRequest(input: {
   const end = new Date(input.endAt);
   if (!(end > start)) {
     return { success: false, error: "End time must be after start time." };
+  }
+  if ((input.notes || "").length > DEMO_LIMITS.bookingNotes) {
+    return { success: false, error: "Booking notes are too long." };
   }
 
   const store = await getDemoStore();
@@ -86,6 +90,10 @@ export async function createBookingRequest(input: {
   const now = new Date().toISOString();
   const clinic = store.clinics.find((c) => c.id === input.clinicId);
 
+  if (store.bookings.length >= DEMO_LIMITS.bookingsTotal) {
+    return { success: false, error: "This demonstration has reached its booking limit." };
+  }
+
   await updateDemoStore((s) => {
     s.bookings.push({
       id,
@@ -96,7 +104,7 @@ export async function createBookingRequest(input: {
       endAt: input.endAt,
       status: "requested",
       totalPrice,
-      notes: input.notes,
+      notes: input.notes?.trim().slice(0, DEMO_LIMITS.bookingNotes),
       createdAt: now,
       updatedAt: now,
     });
@@ -471,7 +479,9 @@ export async function sendMessage(input: {
 }): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Unauthorized" };
-  if (!input.body.trim()) return { success: false, error: "Message cannot be empty." };
+  const body = input.body.trim();
+  if (!body) return { success: false, error: "Message cannot be empty." };
+  if (body.length > DEMO_LIMITS.messageLength) return { success: false, error: "Message is too long." };
 
   const store = await getDemoStore();
   const conversation = store.conversations.find((c) => c.id === input.conversationId);
@@ -479,12 +489,17 @@ export async function sendMessage(input: {
     return { success: false, error: "Forbidden" };
   }
 
+  const conversationMessages = store.messages.filter((message) => message.conversationId === input.conversationId).length;
+  if (conversationMessages >= DEMO_LIMITS.messagesPerConversation || store.messages.length >= DEMO_LIMITS.messagesTotal) {
+    return { success: false, error: "This demonstration conversation is full." };
+  }
+
   await updateDemoStore((s) => {
     s.messages.push({
       id: `msg-${crypto.randomUUID()}`,
       conversationId: input.conversationId,
       senderId: session.userId,
-      body: input.body.trim(),
+      body,
       createdAt: new Date().toISOString(),
       readBy: [session.userId],
     });

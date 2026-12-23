@@ -14,7 +14,7 @@ const practitionerSteps = [
   },
   {
     title: "Discover clinics and opportunities",
-    body: "Browse bookable clinical spaces and visiting assignments across Karachi.",
+    body: "Browse bookable clinical spaces and visiting assignments in Karachi, Islamabad, Lahore, Peshawar and Quetta.",
   },
   {
     title: "Start practicing",
