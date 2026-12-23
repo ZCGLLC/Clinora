@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { MultiSelect } from "@/components/ui/multi-select";
-import { LOCATION_OPTIONS } from "@/lib/demo/constants";
+import { LocationMultiSelect } from "@/components/marketplace/location-multi-select";
 import { filterOpportunities } from "@/lib/demo/search";
 import { getDemoStore } from "@/lib/demo/store";
 
@@ -34,7 +34,7 @@ export default async function OpportunitiesPage({
       <form method="get" className="mt-8 grid gap-3 rounded-2xl border border-[#E5EAE9] bg-white p-4 md:grid-cols-3">
         <div>
           <Label htmlFor="location">Location</Label>
-          <MultiSelect id="location" name="location" defaultValue={params.location || params.city || ""} options={LOCATION_OPTIONS} placeholder="All cities" className="mt-1.5" />
+          <LocationMultiSelect id="location" name="location" defaultValue={params.location || params.city || ""} className="mt-1.5" />
         </div>
         <div>
           <Label htmlFor="specialty">Specialty</Label>

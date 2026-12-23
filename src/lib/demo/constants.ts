@@ -34,6 +34,27 @@ export const ALL_AREAS = PAKISTAN_CITIES.flatMap((city) => [...CITY_AREAS[city]]
 
 export const LOCATION_OPTIONS = [...PAKISTAN_CITIES, ...ALL_AREAS];
 
+export function isPakistanCity(value: string): value is (typeof PAKISTAN_CITIES)[number] {
+  return (PAKISTAN_CITIES as readonly string[]).includes(value);
+}
+
+export function neighbourhoodsForCities(cities: string[]): string[] {
+  const selected = cities.filter(isPakistanCity);
+  if (selected.length === 0) return [...ALL_AREAS];
+  return selected.flatMap((city) => [...CITY_AREAS[city]]);
+}
+
+export function locationOptionsForSelection(selected: string[]): string[] {
+  return [...PAKISTAN_CITIES, ...neighbourhoodsForCities(selected.filter(isPakistanCity))];
+}
+
+export function keepLocationsForCities(selected: string[]): string[] {
+  const cities = selected.filter(isPakistanCity);
+  if (cities.length === 0) return selected;
+  const allowed = new Set(neighbourhoodsForCities(cities));
+  return selected.filter((item) => isPakistanCity(item) || allowed.has(item));
+}
+
 export const AREA_COORDINATES: Record<string, { lat: number; lng: number }> = {
   "Malir Cantt": { lat: 24.8934, lng: 67.2071 },
   DHA: { lat: 24.8131, lng: 67.067 },

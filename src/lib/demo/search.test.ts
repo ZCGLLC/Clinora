@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDemoSeed } from "@/data/demo-seed";
 import { filterClinics, filterOpportunities } from "@/lib/demo/search";
+import { keepLocationsForCities, neighbourhoodsForCities } from "@/lib/demo/constants";
 import { lowestStartingPrice } from "@/lib/demo/pricing";
 import { isClinicOpenOnDate, sessionWithinClinicHours } from "@/lib/demo/hours";
 import { dateKeyInKarachi } from "@/lib/demo/hours";
@@ -66,6 +67,14 @@ describe("demonstration data quality", () => {
       expect(rows.length).toBeGreaterThan(0);
       expect(rows.every((row) => row.clinic.city === city)).toBe(true);
     }
+  });
+
+  it("limits neighbourhood choices to the selected cities", () => {
+    expect(neighbourhoodsForCities(["Lahore"])).toEqual(expect.arrayContaining(["Gulberg", "Johar Town"]));
+    expect(neighbourhoodsForCities(["Lahore"])).not.toContain("Clifton");
+    expect(neighbourhoodsForCities(["Lahore", "Quetta"])).toEqual(expect.arrayContaining(["Gulberg", "Jinnah Town"]));
+    expect(neighbourhoodsForCities(["Lahore", "Quetta"])).not.toContain("Hayatabad");
+    expect(keepLocationsForCities(["Lahore", "Clifton", "Gulberg"])).toEqual(["Lahore", "Gulberg"]);
   });
 
   it("matches any selected city or specialty", () => {

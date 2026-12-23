@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MultiSelect, splitSelected } from "@/components/ui/multi-select";
-import { LOCATION_OPTIONS } from "@/lib/demo/constants";
+import { LocationMultiSelect } from "@/components/marketplace/location-multi-select";
 import { cn } from "@/lib/utils";
 
 const modes = [
@@ -103,13 +103,11 @@ export function HeroSearch() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="hero-location">Location</Label>
-            <MultiSelect
+            <LocationMultiSelect
               id="hero-location"
               className="mt-1.5"
               value={splitSelected(state.location)}
               onChange={(next) => update("location", next.join(","))}
-              options={LOCATION_OPTIONS}
-              placeholder="All cities"
             />
           </div>
           <div>
