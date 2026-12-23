@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
       allowedOrigins: [
         "clinora.apps.grok.bot",
         "clinova.apps.grok.bot",
+        "clinova-app.apps.grok.bot",
         "localhost:3000",
         "127.0.0.1:3000",
       ],
