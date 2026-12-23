@@ -15,7 +15,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-lg">
         <CardHeader>
           <CardTitle>Welcome back</CardTitle>
-          <CardDescription>Sign in to your Clinora account.</CardDescription>
+          <CardDescription>Sign in to your Clinova account.</CardDescription>
         </CardHeader>
         <CardContent>
           <AuthForm
@@ -33,7 +33,7 @@ export default function LoginPage() {
                   </Link>
                 </p>
                 <p>
-                  New to Clinora?{" "}
+                  New to Clinova?{" "}
                   <Link href="/get-started" className="text-[#087F78] hover:underline">
                     Get started
                   </Link>

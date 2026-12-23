@@ -10,7 +10,7 @@ const practitionerSteps = [
   },
   {
     title: "Complete verification",
-    body: "Upload professional credentials for manual review by the Clinora verification team.",
+    body: "Upload professional credentials for manual review by the Clinova verification team.",
   },
   {
     title: "Discover clinics and opportunities",
@@ -48,7 +48,7 @@ export function HowItWorksSection() {
   return (
     <section className="container-page py-20" id="how-it-works">
       <div className="mx-auto max-w-2xl text-center">
-        <p className="eyebrow">How Clinora works</p>
+        <p className="eyebrow">How Clinova works</p>
         <h2 className="section-heading mt-3">Built for both sides of care</h2>
         <p className="prose-muted mt-4">
           A clear path from registration to verified clinical collaboration.

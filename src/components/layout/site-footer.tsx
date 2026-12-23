@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClinoraLogo } from "@/components/brand/logo";
+import { ClinovaLogo } from "@/components/brand/logo";
 import { brand } from "@/lib/brand";
 
 const columns = [
@@ -38,7 +38,7 @@ export function SiteFooter() {
     <footer className="border-t border-[#E5EAE9] bg-white">
       <div className="container-page grid gap-10 py-14 md:grid-cols-[1.2fr_2fr]">
         <div>
-          <ClinoraLogo />
+          <ClinovaLogo />
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-[#64748B]">
             {brand.description}
           </p>

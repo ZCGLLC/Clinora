@@ -42,7 +42,7 @@ export function HomepageEarnings() {
         <p className="eyebrow">Earnings calculator</p>
         <h2 className="section-heading mt-3">Discover your earning potential.</h2>
         <p className="prose-muted mt-4">
-          Whether you own a clinic or are building your independent practice, discover what Clinora could make possible.
+          Whether you own a clinic or are building your independent practice, discover what Clinova could make possible.
         </p>
       </div>
       <div className="mt-10 grid gap-4 md:grid-cols-2">

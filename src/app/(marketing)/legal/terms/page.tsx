@@ -7,11 +7,11 @@ export default function Page() {
       <h1 className="section-heading mt-3">Terms</h1>
       <div className="prose-muted mt-8 space-y-4 text-sm">
         <p>
-          This terms policy is a placeholder for Clinora&apos;s commercial launch documentation.
+          This terms policy is a placeholder for Clinova&apos;s commercial launch documentation.
           It explains how the platform handles account data for healthcare professionals and clinics.
         </p>
         <p>
-          Clinora is a business-to-business marketplace. This version does not create patient accounts
+          Clinova is a business-to-business marketplace. This version does not create patient accounts
           or process identifiable patient medical records as marketplace content.
         </p>
         <p>

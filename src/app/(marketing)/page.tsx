@@ -259,7 +259,7 @@ export default async function HomePage() {
             <p className="eyebrow">Trust and verification</p>
             <h2 className="section-heading mt-3">Credentials before clinical access</h2>
             <p className="prose-muted mt-4">
-              Clinora reviews practitioner registrations, clinic documentation and
+              Clinova reviews practitioner registrations, clinic documentation and
               supporting evidence through a manual verification workflow. Document
               extraction may be added later. Final suitability decisions remain
               with authorized human reviewers.
@@ -309,7 +309,7 @@ export default async function HomePage() {
             Build your future in healthcare.
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-white/80">
-            Join Clinora as an independent practitioner or register your clinic
+            Join Clinova as an independent practitioner or register your clinic
             to list facilities and find qualified professionals.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">

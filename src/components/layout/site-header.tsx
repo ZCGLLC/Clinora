@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Menu, X } from "lucide-react";
-import { ClinoraLogo } from "@/components/brand/logo";
+import { ClinovaLogo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -59,7 +59,7 @@ export function SiteHeader({
   return (
     <header className="sticky top-0 z-50 border-b border-[#E5EAE9]/80 bg-[#FAFBFA]/90 backdrop-blur-md">
       <div className="container-page flex h-16 items-center justify-between gap-3">
-        <ClinoraLogo />
+        <ClinovaLogo />
 
         <nav className="hidden items-center gap-1 xl:flex" aria-label="Primary">
           {primary.map((item) => (

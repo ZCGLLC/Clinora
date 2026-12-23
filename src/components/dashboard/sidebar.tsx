@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
-import { ClinoraLogo } from "@/components/brand/logo";
+import { ClinovaLogo } from "@/components/brand/logo";
 import { adminNav, clinicNav, practitionerNav } from "@/components/dashboard/nav-items";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +30,7 @@ export function DashboardSidebar({
       )}
     >
       <div className="flex items-center justify-between gap-2 border-b border-[#E5EAE9] px-4 py-4">
-        <ClinoraLogo compact={collapsed} />
+        <ClinovaLogo compact={collapsed} />
         <button
           type="button"
           onClick={() => setCollapsed((v) => !v)}

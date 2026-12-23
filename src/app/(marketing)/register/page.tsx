@@ -21,7 +21,7 @@ export default async function RegisterPage({
         <CardHeader>
           <CardTitle>{title}</CardTitle>
           <CardDescription>
-            Create your Clinora account. On this preview, new accounts are ready to use immediately.
+            Create your Clinova account. On this preview, new accounts are ready to use immediately.
           </CardDescription>
         </CardHeader>
         <CardContent>

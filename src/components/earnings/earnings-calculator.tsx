@@ -244,7 +244,7 @@ export function EarningsCalculator({ initialRole, initialMode = "independent" }:
       charts,
       disclaimer: DISCLAIMER,
     });
-    downloadBlob(blob, state.role === "clinic" ? "Clinora_Clinic_Revenue_Report.pdf" : "Clinora_Practitioner_Earnings_Report.pdf");
+    downloadBlob(blob, state.role === "clinic" ? "Clinova_Clinic_Revenue_Report.pdf" : "Clinova_Practitioner_Earnings_Report.pdf");
   }
 
   const roleScenarios = scenarios.filter((scenario) => scenario.role === state.role);
@@ -254,7 +254,7 @@ export function EarningsCalculator({ initialRole, initialMode = "independent" }:
       <div className="calculator-screen">
       <section className="container-page py-12 md:py-16">
         <p className="eyebrow">Earnings calculator</p>
-        <h1 className="section-heading mt-3 max-w-3xl">What could you earn with Clinora?</h1>
+        <h1 className="section-heading mt-3 max-w-3xl">What could you earn with Clinova?</h1>
         <p className="prose-muted mt-4 max-w-2xl">
           Explore your financial potential, compare different working arrangements and make informed decisions about your practice.
         </p>
@@ -681,7 +681,7 @@ function ClinicPanel({
           value={input.commissionPercent}
           min={0}
           max={30}
-          hint="Optional assumption only. This is not an established Clinora commission rate."
+          hint="Optional assumption only. This is not an established Clinova commission rate."
           onChange={(commissionPercent) => onChange({ commissionPercent })}
         />
         <details className="rounded-2xl border border-[#E5EAE9] p-4">
@@ -896,7 +896,7 @@ function PractitionerPanel({
             <div>
               <h2 className="text-2xl font-semibold text-[#102A36]">Build your practice. Calculate your potential.</h2>
               <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
-                Discover what you could earn by treating your own patients, renting equipped clinical spaces and accepting visiting assignments through Clinora.
+                Discover what you could earn by treating your own patients, renting equipped clinical spaces and accepting visiting assignments through Clinova.
               </p>
             </div>
             <SelectField label="Professional specialty" value={input.specialty} options={PRACTITIONER_SPECIALTIES} onChange={(specialty) => update({ specialty })} />
@@ -937,7 +937,7 @@ function PractitionerPanel({
               value={input.serviceFeePercent}
               min={0}
               max={30}
-              hint="Optional assumption applied to gross patient revenue. This is not an established Clinora fee."
+              hint="Optional assumption applied to gross patient revenue. This is not an established Clinova fee."
               onChange={(serviceFeePercent) => update({ serviceFeePercent })}
             />
             <details className="rounded-2xl border border-[#E5EAE9] p-4">
@@ -1029,7 +1029,7 @@ function PractitionerPanel({
           <div>
             <h2 className="text-2xl font-semibold text-[#102A36]">Is independent practice right for you?</h2>
             <p className="mt-2 max-w-2xl text-sm text-[#64748B]">
-              Compare your current employment income with the potential financial outcome of managing your own practice through Clinora.
+              Compare your current employment income with the potential financial outcome of managing your own practice through Clinova.
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-2">
@@ -1060,7 +1060,7 @@ function PractitionerPanel({
                   ]}
                 />
                 <ComparisonColumn
-                  title="Independent Practice Through Clinora"
+                  title="Independent Practice Through Clinova"
                   rows={[
                     ["Gross monthly income", formatMoney(employment.independentGross)],
                     ["Monthly expenses", formatMoney(employment.independentExpenses)],
@@ -1242,7 +1242,7 @@ function OwnershipPanel({
           </label>
         </div>
         <div className="space-y-3 rounded-3xl border border-[#E5EAE9] bg-white p-5">
-          <h3 className="font-semibold text-[#102A36]">Renting through Clinora</h3>
+          <h3 className="font-semibold text-[#102A36]">Renting through Clinova</h3>
           <LabeledNumber label="Hourly clinic rental rate" value={input.hourlyRate} onChange={(hourlyRate) => onChange({ ...input, hourlyRate })} />
           <LabeledNumber label="Rental hours per day" value={input.rentalHoursPerDay} onChange={(rentalHoursPerDay) => onChange({ ...input, rentalHoursPerDay })} />
           <LabeledNumber label="Working days per month" value={input.workingDays} onChange={(workingDays) => onChange({ ...input, workingDays })} />
@@ -1338,7 +1338,7 @@ function VisitingPanel({
         <NumberField label="Transportation cost per assignment (PKR)" value={input.transportPerAssignment} min={0} max={100000} step={100} onChange={(transportPerAssignment) => onChange({ ...input, transportPerAssignment })} />
         <NumberField label="Professional material expenses (PKR)" value={input.materialsPerAssignment} min={0} max={100000} step={100} onChange={(materialsPerAssignment) => onChange({ ...input, materialsPerAssignment })} />
         <NumberField label="Other expenses per assignment (PKR)" value={input.otherPerAssignment} min={0} max={100000} step={100} onChange={(otherPerAssignment) => onChange({ ...input, otherPerAssignment })} />
-        <NumberField label="Optional hypothetical platform fee (%)" value={input.platformFeePercent} min={0} max={30} hint="Optional assumption applied to gross compensation. This is not an established Clinora fee." onChange={(platformFeePercent) => onChange({ ...input, platformFeePercent })} />
+        <NumberField label="Optional hypothetical platform fee (%)" value={input.platformFeePercent} min={0} max={30} hint="Optional assumption applied to gross compensation. This is not an established Clinova fee." onChange={(platformFeePercent) => onChange({ ...input, platformFeePercent })} />
       </div>
       <div className="space-y-4">
         {result ? (
@@ -1481,7 +1481,7 @@ function PrintReport({
 }) {
   return (
     <section className="print-only container-page py-8">
-      <p className="text-sm font-semibold tracking-[0.16em] text-[#087F78] uppercase">Clinora</p>
+      <p className="text-sm font-semibold tracking-[0.16em] text-[#087F78] uppercase">Clinova</p>
       <h2 className="mt-2 text-3xl font-semibold text-[#102A36]">
         {role === "clinic" ? "Clinic revenue report" : "Practitioner earnings report"}
       </h2>

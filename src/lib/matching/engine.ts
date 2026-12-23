@@ -179,7 +179,7 @@ export function scoreMatch(
 
   if ((practitioner.completedAssignments || 0) > 0) {
     score += Math.min(8, practitioner.completedAssignments || 0);
-    reasons.push("Relevant Clinora assignment history is on file.");
+    reasons.push("Relevant Clinova assignment history is on file.");
   }
   if ((practitioner.bookingReliability || 0) >= 90) {
     score += 5;
