@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useId, useMemo, useState, useTransition } from "react";
 import { createBookingRequest } from "@/lib/actions/marketplace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,9 +46,10 @@ export function BookingPanel({
   const [includeEquipment, setIncludeEquipment] = useState(false);
   const [includeConsumables, setIncludeConsumables] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const fieldId = useId();
   const [pending, startTransition] = useTransition();
   const resource = resources.find((r) => r.id === resourceId);
-  const submitted = message === "Booking request submitted.";
 
   const hours = date ? clinicHoursForDate(clinic, date) : null;
   const duration = useMemo(() => {
@@ -110,6 +111,7 @@ export function BookingPanel({
         includeConsumables,
       });
       if (result.success) {
+        setSubmitted(true);
         setMessage("Booking request submitted. Confirmation waits for the demonstration deposit.");
         return;
       }
@@ -131,9 +133,9 @@ export function BookingPanel({
       ) : null}
       <div className="mt-4 space-y-3">
         <div>
-          <Label htmlFor="booking-resource">Resource</Label>
+          <Label htmlFor={`${fieldId}-resource`}>Resource</Label>
           <Select
-            id="booking-resource"
+            id={`${fieldId}-resource`}
             className="mt-1.5"
             value={resourceId}
             onChange={(e) => {
@@ -149,9 +151,9 @@ export function BookingPanel({
           </Select>
         </div>
         <div>
-          <Label htmlFor="booking-date">Date</Label>
+          <Label htmlFor={`${fieldId}-date`}>Date</Label>
           <Input
-            id="booking-date"
+            id={`${fieldId}-date`}
             className="mt-1.5"
             type="date"
             value={date}
@@ -163,9 +165,9 @@ export function BookingPanel({
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <Label htmlFor="booking-start">Start</Label>
+            <Label htmlFor={`${fieldId}-start`}>Start</Label>
             <Input
-              id="booking-start"
+              id={`${fieldId}-start`}
               className="mt-1.5"
               type="time"
               value={start}
@@ -173,9 +175,9 @@ export function BookingPanel({
             />
           </div>
           <div>
-            <Label htmlFor="booking-end">End</Label>
+            <Label htmlFor={`${fieldId}-end`}>End</Label>
             <Input
-              id="booking-end"
+              id={`${fieldId}-end`}
               className="mt-1.5"
               type="time"
               value={end}
@@ -202,9 +204,9 @@ export function BookingPanel({
           </label>
         ) : null}
         <div>
-          <Label htmlFor="booking-notes">Notes</Label>
+          <Label htmlFor={`${fieldId}-notes`}>Notes</Label>
           <Textarea
-            id="booking-notes"
+            id={`${fieldId}-notes`}
             className="mt-1.5"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}

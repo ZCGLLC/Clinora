@@ -13,6 +13,7 @@ import { clinicInsights } from "@/lib/finance/insights";
 describe("clinic revenue", () => {
   it("matches the clinic owner base case", () => {
     const input = defaultClinicInput();
+    input.spaceCount = 2;
     input.commissionPercent = 0;
     const result = calculateClinic(input);
     expect(result).not.toBeNull();
@@ -25,7 +26,7 @@ describe("clinic revenue", () => {
 
   it("matches the three-space clinic baseline before and after the recipient fee", () => {
     const input = defaultClinicInput();
-    input.spaceCount = 3;
+    expect(input.spaceCount).toBe(3);
     input.hoursPerDay = 4;
     input.daysPerMonth = 25;
     input.hourlyRate = 3000;
@@ -42,6 +43,7 @@ describe("clinic revenue", () => {
 
   it("matches the clinic owner expense case", () => {
     const input = defaultClinicInput();
+    input.spaceCount = 2;
     input.commissionPercent = 10;
     input.expenses.other = 50000;
     const result = calculateClinic(input);
@@ -53,6 +55,7 @@ describe("clinic revenue", () => {
 
   it("matches maximum occupancy", () => {
     const input = defaultClinicInput();
+    input.spaceCount = 2;
     input.commissionPercent = 0;
     input.occupancyPercent = 100;
     const result = calculateClinic(input);
@@ -112,6 +115,7 @@ describe("clinic revenue", () => {
 
   it("explains break-even above full occupancy", () => {
     const input = defaultClinicInput();
+    input.spaceCount = 2;
     input.expenses.other = 700000;
     const result = calculateClinic(input);
     expect(result?.breakEvenOccupancy).toBeGreaterThan(100);
@@ -211,6 +215,8 @@ describe("employment, ownership, and visiting", () => {
 
   it("matches the visiting specialist example", () => {
     const visiting = defaultVisitingInput();
+    expect(visiting.assignmentsPerMonth).toBe(5);
+    visiting.assignmentsPerMonth = 10;
     visiting.platformFeePercent = 0;
     const result = calculateVisiting(visiting);
     expect(result?.monthlyGross).toBe(150000);
@@ -298,6 +304,7 @@ describe("employment, ownership, and visiting", () => {
 
   it("builds insights from calculated values", () => {
     const input = defaultClinicInput();
+    input.spaceCount = 2;
     const result = calculateClinic(input)!;
     const insights = clinicInsights(input, result);
     expect(insights[0]?.text).toContain("300,000");

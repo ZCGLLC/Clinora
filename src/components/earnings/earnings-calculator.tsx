@@ -715,7 +715,7 @@ function ClinicPanel({
               }
               onChange({
                 multiSpace: true,
-                rentalSpaces: Array.from({ length: Math.max(2, Math.min(input.spaceCount, 4)) }, (_, index) => ({
+                rentalSpaces: Array.from({ length: Math.min(Math.max(input.spaceCount, 1) + 1, 8) }, (_, index) => ({
                   id: `space-${index + 1}`,
                   name: `${input.spaceType} ${index + 1}`,
                   type: input.spaceType,

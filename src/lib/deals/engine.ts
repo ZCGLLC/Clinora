@@ -599,6 +599,14 @@ export function fundDeal(
   }
   systemMessage(store, deal.conversationId, "Demonstration deposit received. The engagement is funded and confirmed.", input.now);
   event(store, deal.id, input.actorUserId, "funded", "Simulated payment succeeded for the exact deposit.", input.now, input.idempotencyKey);
+  for (const note of store.notifications) {
+    if (note.href?.includes(deal.id) && note.title === "Deposit required") {
+      note.title = "Deposit received";
+      note.body = "The demonstration deposit is held. This is not real money.";
+      note.read = true;
+    }
+  }
+  notify(store, deal.payerUserId, "Deposit received", "The demonstration deposit is held. This is not real money.", deal.kind === "rental" ? `/dashboard/practitioner/payments/${deal.id}` : `/dashboard/clinic/payments/${deal.id}`, input.now);
   notify(store, deal.recipientUserId, "Engagement confirmed", "The demonstration deposit is held. This is not real money.", deal.kind === "rental" ? `/dashboard/clinic/payments/${deal.id}` : `/dashboard/practitioner/payments/${deal.id}`, input.now);
   markProcessed(store, input.idempotencyKey);
   return { ok: true, id: deal.id };

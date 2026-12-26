@@ -112,8 +112,8 @@ export function MessageInbox({
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
-      <div className={`space-y-2 ${mobileThread ? "hidden lg:block" : ""}`}>
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[18rem_1fr]">
+      <div className={`min-w-0 space-y-2 ${mobileThread ? "hidden lg:block" : ""}`}>
         <label className="sr-only" htmlFor="conversation-search">Search conversations</label>
         <input
           id="conversation-search"
@@ -146,7 +146,7 @@ export function MessageInbox({
           );
         })}
       </div>
-      <div className={`rounded-2xl border border-[#E5EAE9] bg-white p-4 ${mobileThread ? "" : "hidden lg:block"}`}>
+      <div className={`min-w-0 rounded-2xl border border-[#E5EAE9] bg-white p-4 ${mobileThread ? "" : "hidden lg:block"}`}>
         <button type="button" className="mb-3 text-sm text-[#087F78] lg:hidden" onClick={() => setMobileThread(false)}>
           Back to conversations
         </button>

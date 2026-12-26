@@ -35,7 +35,7 @@ export type VisitingCalculation = {
 export function defaultVisitingInput(): VisitingInput {
   return {
     model: "fixed",
-    assignmentsPerMonth: 10,
+    assignmentsPerMonth: 5,
     compensationPerAssignment: 15000,
     procedureRevenue: 40000,
     revenueSharePercent: 40,

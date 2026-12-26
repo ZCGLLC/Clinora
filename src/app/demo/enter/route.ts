@@ -16,18 +16,18 @@ export async function GET(request: Request) {
   }
   const url = new URL(request.url);
   const role = url.searchParams.get("role");
-  if (role !== "practitioner" && role !== "clinic") {
+  if (role !== "practitioner" && role !== "clinic" && role !== "admin") {
     return sameHostRedirect(request, "/login");
   }
   const store = await getDemoStore();
-  const email = role === "clinic" ? "owner@dental7.demo" : "sara.ahmed@clinova.demo";
+  const email = role === "admin" ? "admin@clinova.demo" : role === "clinic" ? "owner@dental7.demo" : "sara.ahmed@clinova.demo";
   const user = store.users.find((item) => item.email === email);
   if (!user) {
     return sameHostRedirect(request, "/login");
   }
   await setSession({
     ...user,
-    activeDashboard: role === "clinic" ? "clinic" : "practitioner",
+    activeDashboard: role === "admin" ? "admin" : role === "clinic" ? "clinic" : "practitioner",
   });
-  return sameHostRedirect(request, role === "clinic" ? "/dashboard/clinic" : "/dashboard/practitioner");
+  return sameHostRedirect(request, role === "admin" ? "/dashboard/admin" : role === "clinic" ? "/dashboard/clinic" : "/dashboard/practitioner");
 }
