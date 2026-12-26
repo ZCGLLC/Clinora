@@ -78,9 +78,11 @@ export function ReviewForm({
       : await submitMarketplaceReview({ ...draft, reviewerRole });
     setPending(false);
     const nextMessage = result.ok
-      ? reviewId
-        ? "Review updated. It stays hidden until both parties submit or the review period ends."
-        : "Review submitted. It stays hidden until both parties submit or the review period ends."
+      ? "published" in result && result.published
+        ? "Review submitted. Both parties have now submitted, so the demonstration reviews are published."
+        : reviewId
+          ? "Review updated. It stays hidden until both parties submit or the review period ends."
+          : "Review submitted. It stays hidden until both parties submit or the review period ends."
       : result.error || "Unable to submit.";
     setMessage(nextMessage);
     if (result.ok) {
