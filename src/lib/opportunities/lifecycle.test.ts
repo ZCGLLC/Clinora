@@ -60,8 +60,9 @@ describe("opportunity lifecycle", () => {
         updatedAt: "2026-12-20T00:00:00.000Z",
       },
     ];
-    expect(effectiveOpportunityStatus(opportunity(), applications, new Date("2026-12-25T06:00:00.000Z"))).toBe("in_progress");
-    expect(effectiveOpportunityStatus(opportunity(), applications, new Date("2026-12-25T07:00:00.000Z"))).toBe("completed");
+    expect(effectiveOpportunityStatus(opportunity({ status: "filled" }), applications, new Date("2026-12-25T06:00:00.000Z"))).toBe("in_progress");
+    expect(effectiveOpportunityStatus(opportunity({ status: "filled" }), applications, new Date("2026-12-25T07:00:00.000Z"))).toBe("completed");
+    expect(effectiveOpportunityStatus(opportunity(), applications, new Date("2026-12-24T12:00:00.000Z"))).toBe("open");
   });
 
   it("rolls stale demo listings forward and leaves owner dates unchanged", () => {

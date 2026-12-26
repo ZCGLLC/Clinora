@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-export function ApplyForm({ opportunityId }: { opportunityId: string }) {
+export function ApplyForm({ opportunityId, existing }: { opportunityId: string; existing?: boolean }) {
   const [coverMessage, setCoverMessage] = useState("");
   const [proposedCompensation, setProposedCompensation] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -15,7 +15,7 @@ export function ApplyForm({ opportunityId }: { opportunityId: string }) {
 
   return (
     <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
-      <h3 className="font-semibold text-[#102A36]">Apply For This Opportunity</h3>
+      <h3 className="font-semibold text-[#102A36]">{existing ? "Your Application" : "Apply For This Opportunity"}</h3>
       <div className="mt-4 space-y-3">
         <div>
           <Label>Cover message</Label>
@@ -25,6 +25,9 @@ export function ApplyForm({ opportunityId }: { opportunityId: string }) {
           <Label>Proposed compensation (PKR, optional)</Label>
           <Input className="mt-1.5" type="number" value={proposedCompensation} onChange={(e) => setProposedCompensation(e.target.value)} />
         </div>
+        {existing ? (
+          <a className="inline-flex h-11 items-center rounded-xl bg-[#102A36] px-4 text-sm text-white" href="/dashboard/practitioner/applications">View application</a>
+        ) : (
         <Button
           disabled={pending}
           onClick={() =>
@@ -40,6 +43,7 @@ export function ApplyForm({ opportunityId }: { opportunityId: string }) {
         >
           {pending ? "Submitting…" : "Submit application"}
         </Button>
+        )}
         {message ? <p className="text-sm text-[#64748B]">{message}</p> : null}
       </div>
     </div>

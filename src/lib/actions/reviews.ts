@@ -64,7 +64,10 @@ export async function submitMarketplaceReview(draft: ReviewDraft & { reviewerRol
   revalidatePath("/dashboard");
   revalidatePath("/clinics");
   revalidatePath("/professionals");
-  return { ok: true };
+  const updated = await getDemoStore();
+  const submitted = (updated.marketplaceReviews ?? []).filter((item) => item.engagementId === engagement.id);
+  const published = submitted.some((item) => item.reviewerRole === "clinic") && submitted.some((item) => item.reviewerRole === "practitioner");
+  return { ok: true, published };
 }
 
 export async function editMarketplaceReview(reviewId: string, draft: ReviewDraft) {

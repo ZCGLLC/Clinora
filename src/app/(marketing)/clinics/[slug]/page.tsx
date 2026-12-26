@@ -13,6 +13,8 @@ import { getClinicBySlug } from "@/lib/demo/queries";
 import { ReputationPanel } from "@/components/reputation/reputation-panel";
 import { summarizeReputation } from "@/lib/reputation/engine";
 import { reputationFromStore } from "@/lib/reputation/dataset";
+import { getSession } from "@/lib/auth/session";
+import { OpenConversationButton } from "@/components/marketplace/open-conversation-button";
 
 export default async function ClinicDetailPage({
   params,
@@ -27,6 +29,7 @@ export default async function ClinicDetailPage({
   if (!data) notFound();
   const { clinic, resources, bookings, similar, store } = data;
   const reputation = summarizeReputation(reputationFromStore(store), "clinic", clinic.id);
+  const session = await getSession();
 
   return (
     <div className="pb-28 lg:pb-16">
@@ -65,6 +68,17 @@ export default async function ClinicDetailPage({
               {reputation.recommendationPercent === null ? "Recommendation: not enough data yet" : `${reputation.recommendationPercent}% would work here again`}
             </p>
             <Link href={`/clinics/compare?ids=${clinic.id}`} className="mt-2 inline-block text-sm text-[#087F78]">Add to comparison</Link>
+            {session?.roles.includes("practitioner") ? (
+              <div className="mt-3">
+                <OpenConversationButton
+                  otherUserId={clinic.ownerUserId}
+                  subject={`Inquiry · ${clinic.name}`}
+                  contextType="inquiry"
+                  contextId={clinic.id}
+                  messagesPath="/dashboard/practitioner/messages"
+                />
+              </div>
+            ) : null}
             <p className="mt-6 leading-relaxed text-[#475569]">{clinic.description}</p>
 
             <section className="mt-10">
@@ -176,9 +190,11 @@ export default async function ClinicDetailPage({
               </section>
             ) : null}
 
-            <Button asChild variant="outline" className="mt-8">
-              <Link href="/login">Contact clinic</Link>
-            </Button>
+            {session?.roles.includes("practitioner") ? null : (
+              <Button asChild variant="outline" className="mt-8">
+                <Link href="/login">Contact clinic</Link>
+              </Button>
+            )}
           </div>
 
           <div className="lg:sticky lg:top-24 lg:self-start">

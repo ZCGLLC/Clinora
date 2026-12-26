@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { ApplyForm } from "@/components/marketplace/apply-form";
+import { OpenConversationButton } from "@/components/marketplace/open-conversation-button";
+import { applicationEligibility } from "@/lib/opportunities/eligibility";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime, formatPKR } from "@/lib/utils";
 import { getOpportunityById } from "@/lib/demo/queries";
@@ -33,6 +35,15 @@ export default async function OpportunityDetailPage({
     ? store.practitioners.find((item) => item.userId === session.userId)
     : undefined;
   const applicationBlock = opportunityApplicationBlock(opportunity, store.applications, practitioner?.id);
+  const eligibility = practitioner && session
+    ? applicationEligibility({
+        opportunity,
+        practitioner,
+        clinic,
+        applications: store.applications,
+        actorUserId: session.userId,
+      })
+    : null;
   const matches = showMatching
     ? matchPractitionersToOpportunity(
         opportunity,
@@ -133,13 +144,36 @@ export default async function OpportunityDetailPage({
           ) : null}
         </div>
         <div className="space-y-4">
-          {applicationBlock ? (
+          {eligibility?.existingApplicationId ? (
+            <ApplyForm opportunityId={opportunity.id} existing />
+          ) : eligibility && !eligibility.eligible ? (
+            <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5 text-sm text-[#64748B]">
+              <p className="font-medium text-[#102A36]">You cannot apply yet</p>
+              <ul className="mt-2 list-disc pl-5">
+                {eligibility.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+              </ul>
+              <a className="mt-3 inline-block text-[#087F78] hover:underline" href="/dashboard/practitioner/profile">Update profile</a>
+            </div>
+          ) : applicationBlock ? (
             <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5 text-sm text-[#64748B]">
               {applicationBlock}
             </div>
-          ) : (
+          ) : session?.roles.includes("practitioner") ? (
             <ApplyForm opportunityId={opportunity.id} />
+          ) : (
+            <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5 text-sm text-[#64748B]">
+              Sign in as an eligible practitioner to apply. Posting and applying stay free.
+            </div>
           )}
+          {clinic && session?.roles.includes("practitioner") ? (
+            <OpenConversationButton
+              otherUserId={clinic.ownerUserId}
+              subject={`Inquiry · ${opportunity.title}`}
+              contextType="opportunity"
+              contextId={`${opportunity.id}:${practitioner?.id || session.userId}`}
+              messagesPath="/dashboard/practitioner/messages"
+            />
+          ) : null}
           <div className="rounded-2xl border border-[#E5EAE9] bg-[#FAFBFA] p-5 text-sm text-[#64748B]">
             Equipment provided: {opportunity.equipmentProvided.join(", ")}. Supporting staff:{" "}
             {opportunity.supportingStaff.join(", ")}.

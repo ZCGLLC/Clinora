@@ -40,7 +40,7 @@ export function RevenueCalculator() {
       hourlyRate,
       occupancyPercent: utilizationPercent,
       expenses: { ...emptyClinicExpenses(), other: operatingCosts },
-      commissionPercent: 0,
+      commissionPercent: 5,
       multiSpace: false,
     });
   }, [chairs, costs, days, hours, rate, utilization]);

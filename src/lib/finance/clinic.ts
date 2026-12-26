@@ -102,13 +102,13 @@ export function defaultClinicInput(): ClinicCalculatorInput {
   return {
     specialty: "Dentistry",
     spaceType: "Dental Chair",
-    spaceCount: 2,
+    spaceCount: 3,
     hoursPerDay: 4,
     daysPerMonth: 25,
     hourlyRate: 3000,
     occupancyPercent: 50,
     expenses: emptyClinicExpenses(),
-    commissionPercent: 0,
+    commissionPercent: 5,
     multiSpace: false,
     rentalSpaces: [
       {

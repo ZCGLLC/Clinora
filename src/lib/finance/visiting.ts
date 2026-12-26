@@ -35,7 +35,7 @@ export type VisitingCalculation = {
 export function defaultVisitingInput(): VisitingInput {
   return {
     model: "fixed",
-    assignmentsPerMonth: 10,
+    assignmentsPerMonth: 5,
     compensationPerAssignment: 15000,
     procedureRevenue: 40000,
     revenueSharePercent: 40,
@@ -44,7 +44,7 @@ export function defaultVisitingInput(): VisitingInput {
     transportPerAssignment: 1000,
     materialsPerAssignment: 0,
     otherPerAssignment: 500,
-    platformFeePercent: 0,
+    platformFeePercent: 5,
   };
 }
 
@@ -76,9 +76,8 @@ export function calculateVisiting(input: VisitingInput): VisitingCalculation | n
   const expensesPerAssignment =
     input.transportPerAssignment +
     input.materialsPerAssignment +
-    input.otherPerAssignment +
-    platformFee;
-  const netPerAssignment = grossPerAssignment - expensesPerAssignment;
+    input.otherPerAssignment;
+  const netPerAssignment = grossPerAssignment - expensesPerAssignment - platformFee;
   const monthlyHours = input.assignmentsPerMonth * input.hoursPerAssignment;
   const monthlyNet = netPerAssignment * input.assignmentsPerMonth;
 

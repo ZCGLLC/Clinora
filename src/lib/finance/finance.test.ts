@@ -12,7 +12,10 @@ import { clinicInsights } from "@/lib/finance/insights";
 
 describe("clinic revenue", () => {
   it("matches the clinic owner base case", () => {
-    const result = calculateClinic(defaultClinicInput());
+    const input = defaultClinicInput();
+    input.spaceCount = 2;
+    input.commissionPercent = 0;
+    const result = calculateClinic(input);
     expect(result).not.toBeNull();
     expect(result?.availableHours).toBe(200);
     expect(result?.bookedHours).toBe(100);
@@ -21,8 +24,26 @@ describe("clinic revenue", () => {
     expect(result?.maximumMonthlyRevenue).toBe(600000);
   });
 
+  it("matches the three-space clinic baseline before and after the recipient fee", () => {
+    const input = defaultClinicInput();
+    expect(input.spaceCount).toBe(3);
+    input.hoursPerDay = 4;
+    input.daysPerMonth = 25;
+    input.hourlyRate = 3000;
+    input.occupancyPercent = 50;
+    input.commissionPercent = 0;
+    const gross = calculateClinic(input);
+    expect(gross?.grossMonthlyRevenue).toBe(450000);
+    expect(gross?.annualGrossRevenue).toBe(5400000);
+    input.commissionPercent = 5;
+    const net = calculateClinic(input);
+    expect(net?.commission).toBe(22500);
+    expect(net?.netMonthlyContribution).toBe(427500);
+  });
+
   it("matches the clinic owner expense case", () => {
     const input = defaultClinicInput();
+    input.spaceCount = 2;
     input.commissionPercent = 10;
     input.expenses.other = 50000;
     const result = calculateClinic(input);
@@ -34,6 +55,8 @@ describe("clinic revenue", () => {
 
   it("matches maximum occupancy", () => {
     const input = defaultClinicInput();
+    input.spaceCount = 2;
+    input.commissionPercent = 0;
     input.occupancyPercent = 100;
     const result = calculateClinic(input);
     expect(result?.grossMonthlyRevenue).toBe(600000);
@@ -92,6 +115,7 @@ describe("clinic revenue", () => {
 
   it("explains break-even above full occupancy", () => {
     const input = defaultClinicInput();
+    input.spaceCount = 2;
     input.expenses.other = 700000;
     const result = calculateClinic(input);
     expect(result?.breakEvenOccupancy).toBeGreaterThan(100);
@@ -190,7 +214,11 @@ describe("employment, ownership, and visiting", () => {
   });
 
   it("matches the visiting specialist example", () => {
-    const result = calculateVisiting(defaultVisitingInput());
+    const visiting = defaultVisitingInput();
+    expect(visiting.assignmentsPerMonth).toBe(5);
+    visiting.assignmentsPerMonth = 10;
+    visiting.platformFeePercent = 0;
+    const result = calculateVisiting(visiting);
     expect(result?.monthlyGross).toBe(150000);
     expect(result?.monthlyExpenses).toBe(15000);
     expect(result?.monthlyNet).toBe(135000);
@@ -213,6 +241,18 @@ describe("employment, ownership, and visiting", () => {
     expect(result?.monthlyExpenses).toBe(7500);
     expect(result?.monthlyNet).toBe(67500);
     expect(result?.annualNet).toBe(810000);
+    const withFee = calculateVisiting({
+      ...defaultVisitingInput(),
+      assignmentsPerMonth: 5,
+      compensationPerAssignment: 15000,
+      transportPerAssignment: 1000,
+      otherPerAssignment: 500,
+      materialsPerAssignment: 0,
+      platformFeePercent: 5,
+    });
+    expect(withFee?.monthlyPlatformFee).toBe(3750);
+    expect(withFee?.monthlyExpenses).toBe(7500);
+    expect(withFee?.monthlyNet).toBe(63750);
   });
 
   it("uses one employment target after extra rental time", () => {
@@ -265,6 +305,7 @@ describe("employment, ownership, and visiting", () => {
 
   it("builds insights from calculated values", () => {
     const input = defaultClinicInput();
+    input.spaceCount = 2;
     const result = calculateClinic(input)!;
     const insights = clinicInsights(input, result);
     expect(insights[0]?.text).toContain("300,000");
