@@ -23,6 +23,9 @@ export type VisitingCalculation = {
   monthlyGross: number;
   monthlyExpenses: number;
   monthlyTransport: number;
+  monthlyMaterials: number;
+  monthlyOther: number;
+  monthlyPlatformFee: number;
   monthlyNet: number;
   annualNet: number;
   monthlyHours: number;
@@ -86,6 +89,9 @@ export function calculateVisiting(input: VisitingInput): VisitingCalculation | n
     monthlyGross: grossPerAssignment * input.assignmentsPerMonth,
     monthlyExpenses: expensesPerAssignment * input.assignmentsPerMonth,
     monthlyTransport: input.transportPerAssignment * input.assignmentsPerMonth,
+    monthlyMaterials: input.materialsPerAssignment * input.assignmentsPerMonth,
+    monthlyOther: input.otherPerAssignment * input.assignmentsPerMonth,
+    monthlyPlatformFee: platformFee * input.assignmentsPerMonth,
     monthlyNet,
     annualNet: monthlyNet * 12,
     monthlyHours,

@@ -10,6 +10,7 @@ export function ProfessionalCard({
   compared,
   publishedRating,
   publishedReviewCount,
+  completedEngagements,
   matchNotes,
 }: {
   practitioner: PractitionerProfile;
@@ -17,6 +18,7 @@ export function ProfessionalCard({
   compared?: boolean;
   publishedRating?: number | null;
   publishedReviewCount?: number;
+  completedEngagements?: number;
   matchNotes?: string[];
 }) {
   return (
@@ -66,6 +68,9 @@ export function ProfessionalCard({
           ? `${publishedRating == null ? "No published rating yet" : `${publishedRating.toFixed(1)} / 5`} · ${publishedReviewCount} demonstration reviews`
           : "New profile · no published reviews yet"}
       </p>
+      {completedEngagements != null ? (
+        <p className="mt-1 text-sm text-[#64748B]">{completedEngagements} completed professional engagements</p>
+      ) : null}
       <div className="mt-4 flex items-center justify-between border-t border-[#E5EAE9] pt-3 text-sm">
         <span className="text-[#64748B]">
           {practitioner.preferredLocations.slice(0, 2).join(", ")}
@@ -76,11 +81,16 @@ export function ProfessionalCard({
             : "Rate on request"}
         </span>
       </div>
-      {compareHref ? (
-        <Link href={compareHref} className="mt-3 inline-block text-sm text-[#087F78] hover:underline">
-          {compared ? "Remove from comparison" : "Add to comparison"}
+      <div className="mt-3 flex flex-wrap gap-3">
+        <Link href={`/professionals/${practitioner.id}`} className="text-sm font-medium text-[#087F78] hover:underline">
+          View profile
         </Link>
-      ) : null}
+        {compareHref ? (
+          <Link href={compareHref} className="text-sm text-[#087F78] hover:underline">
+            {compared ? "Remove from comparison" : "Add to comparison"}
+          </Link>
+        ) : null}
+      </div>
     </article>
   );
 }

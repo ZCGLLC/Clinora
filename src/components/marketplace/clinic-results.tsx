@@ -9,6 +9,7 @@ export function ClinicResults({
   rows,
   view,
   date,
+  detailQuery,
   compare,
   compareBase,
 }: {
@@ -18,16 +19,18 @@ export function ClinicResults({
     resources: ClinicResource[];
     publishedRating?: number | null;
     publishedReviewCount?: number;
+    recommendationPercent?: number | null;
     matchNotes?: string[];
   }>;
   view?: string;
   date?: string;
+  detailQuery?: string;
   compare?: string[];
   compareBase?: string;
 }) {
   const [saved, setSaved] = useState<string[]>([]);
   const clinics = useMemo(() => rows.map((row) => row.clinic), [rows]);
-  const suffix = date ? `?date=${date}` : "";
+  const suffix = detailQuery ? `?${detailQuery}` : date ? `?date=${date}` : "";
 
   if (view === "map") {
     return <DemoMap clinics={clinics} />;
@@ -35,7 +38,7 @@ export function ClinicResults({
 
   return (
     <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-      {rows.map(({ clinic, resource, resources, publishedRating, publishedReviewCount, matchNotes }) => {
+      {rows.map(({ clinic, resource, resources, publishedRating, publishedReviewCount, recommendationPercent, matchNotes }) => {
         const selected = compare?.includes(clinic.id) ?? false;
         const next = selected
           ? (compare || []).filter((id) => id !== clinic.id)
@@ -45,6 +48,7 @@ export function ClinicResults({
         const compareHref = compareBase
           ? `${compareBase}${compareBase.includes("?") ? "&" : "?"}compare=${next.join(",")}`
           : undefined;
+        const safeCompareHref = next.length === 0 && compareBase ? compareBase : compareHref;
         return (
         <ClinicCard
           key={clinic.id}
@@ -56,7 +60,8 @@ export function ClinicResults({
           requestedDate={date}
           publishedRating={publishedRating}
           publishedReviewCount={publishedReviewCount}
-          compareHref={!selected && (compare || []).length >= 3 ? undefined : compareHref}
+          recommendationPercent={recommendationPercent}
+          compareHref={!selected && (compare || []).length >= 3 ? undefined : safeCompareHref}
           compared={selected}
           matchNotes={matchNotes}
           onToggleSave={() =>

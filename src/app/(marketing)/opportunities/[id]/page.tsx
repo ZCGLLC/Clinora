@@ -7,6 +7,14 @@ import { formatDateTime, formatPKR } from "@/lib/utils";
 import { getOpportunityById } from "@/lib/demo/queries";
 import { getSession } from "@/lib/auth/session";
 import { matchPractitionersToOpportunity } from "@/lib/matching/engine";
+import { marketplaceMetrics } from "@/lib/marketplace/metrics";
+import { reputationFromStore } from "@/lib/reputation/dataset";
+import { formatHours } from "@/lib/format";
+import {
+  OPPORTUNITY_STATUS_LABELS,
+  effectiveOpportunityStatus,
+  opportunityApplicationBlock,
+} from "@/lib/opportunities/lifecycle";
 
 export default async function OpportunityDetailPage({
   params,
@@ -20,10 +28,20 @@ export default async function OpportunityDetailPage({
   const session = await getSession();
   const showMatching =
     session?.roles.includes("clinic_owner") || session?.roles.includes("admin");
+  const status = effectiveOpportunityStatus(opportunity, store.applications);
+  const practitioner = session
+    ? store.practitioners.find((item) => item.userId === session.userId)
+    : undefined;
+  const applicationBlock = opportunityApplicationBlock(opportunity, store.applications, practitioner?.id);
   const matches = showMatching
     ? matchPractitionersToOpportunity(
         opportunity,
-        store.practitioners.filter((p) => p.verificationStatus === "verified" && p.publicConsent),
+        store.practitioners
+          .filter((p) => p.verificationStatus === "verified" && p.publicConsent)
+          .map((p) => ({
+            ...p,
+            completedAssignments: marketplaceMetrics(reputationFromStore(store), "practitioner", p.id).completedEngagements,
+          })),
         { clinic },
       ).filter((match) => match.eligible)
     : [];
@@ -31,7 +49,7 @@ export default async function OpportunityDetailPage({
   const facts = [
     ["Procedure", opportunity.procedureCategory],
     ["Compensation", formatPKR(opportunity.compensation)],
-    ["Duration", `${opportunity.durationHours} hours`],
+    ["Duration", formatHours(opportunity.durationHours)],
     ["Starts", formatDateTime(opportunity.startAt)],
     ["Ends", formatDateTime(opportunity.endAt)],
     ["Deadline", formatDateTime(opportunity.applicationDeadline)],
@@ -45,7 +63,7 @@ export default async function OpportunityDetailPage({
         <div>
           <div className="flex flex-wrap gap-2">
             <Badge>{opportunity.specialty}</Badge>
-            <Badge variant="secondary">{opportunity.status}</Badge>
+            <Badge variant="secondary">{OPPORTUNITY_STATUS_LABELS[status]}</Badge>
             {clinic?.verificationStatus === "verified" ? <Badge variant="success">Verified clinic</Badge> : null}
             {opportunity.isDemo ? <Badge variant="warning">Demo listing</Badge> : null}
           </div>
@@ -115,7 +133,13 @@ export default async function OpportunityDetailPage({
           ) : null}
         </div>
         <div className="space-y-4">
-          <ApplyForm opportunityId={opportunity.id} />
+          {applicationBlock ? (
+            <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5 text-sm text-[#64748B]">
+              {applicationBlock}
+            </div>
+          ) : (
+            <ApplyForm opportunityId={opportunity.id} />
+          )}
           <div className="rounded-2xl border border-[#E5EAE9] bg-[#FAFBFA] p-5 text-sm text-[#64748B]">
             Equipment provided: {opportunity.equipmentProvided.join(", ")}. Supporting staff:{" "}
             {opportunity.supportingStaff.join(", ")}.

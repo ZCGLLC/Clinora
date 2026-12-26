@@ -4,6 +4,7 @@ import { DashboardShell } from "@/components/dashboard/shell";
 import { practitionerNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
+import { isOpportunityPubliclyOpen } from "@/lib/opportunities/lifecycle";
 
 export default async function Page() {
   const session = await getSession();
@@ -29,20 +30,20 @@ export default async function Page() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            ["Requested bookings", bookings.filter((b) => b.status === "requested").length],
-            ["Confirmed bookings", bookings.filter((b) => b.status === "approved").length],
-            ["Completed bookings", Math.max(bookings.filter((b) => b.status === "completed").length, completedEngagements.length)],
-            ["Cancelled bookings", bookings.filter((b) => b.status === "cancelled").length],
-            ["Pending applications", applications.filter((a) => a.status === "submitted").length],
-            ["Invitations", invitations.length],
-            ["Saved clinics", savedClinics.length],
-            ["Unread notifications", notifications.length],
-            ["Reviews to submit", (store.engagements || []).filter((item) => item.status === "completed" && item.practitionerUserId === session.userId && !(store.marketplaceReviews || []).some((review) => review.engagementId === item.id && review.reviewerUserId === session.userId)).length],
-          ].map(([label, value]) => (
-            <div key={String(label)} className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
+            ["Requested bookings", bookings.filter((b) => b.status === "requested").length, "/dashboard/practitioner/bookings"],
+            ["Confirmed bookings", bookings.filter((b) => b.status === "approved").length, "/dashboard/practitioner/bookings"],
+            ["Completed bookings", completedEngagements.length, "/dashboard/practitioner/bookings"],
+            ["Cancelled bookings", bookings.filter((b) => b.status === "cancelled").length, "/dashboard/practitioner/bookings"],
+            ["Pending applications", applications.filter((a) => a.status === "submitted").length, "/dashboard/practitioner/applications"],
+            ["Invitations", invitations.length, "/dashboard/practitioner/invitations"],
+            ["Saved clinics", savedClinics.length, "/dashboard/practitioner/saved"],
+            ["Unread notifications", notifications.length, "/dashboard/practitioner/notifications"],
+            ["Reviews to submit", (store.engagements || []).filter((item) => item.status === "completed" && item.practitionerUserId === session.userId && !(store.marketplaceReviews || []).some((review) => review.engagementId === item.id && review.reviewerUserId === session.userId)).length, "/dashboard/practitioner/reviews"],
+          ].map(([label, value, href]) => (
+            <Link key={String(label)} href={String(href)} className="rounded-2xl border border-[#E5EAE9] bg-white p-5 hover:border-[#087F78]">
               <p className="text-sm text-[#64748B]">{String(label)}</p>
               <p className="mt-2 text-3xl font-semibold text-[#102A36]">{Number(value)}</p>
-            </div>
+            </Link>
           ))}
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
@@ -55,7 +56,7 @@ export default async function Page() {
           <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
             <h2 className="font-semibold text-[#102A36]">Recommended Opportunities</h2>
             <ul className="mt-3 space-y-2 text-sm">
-              {store.opportunities.filter((o) => o.status === "open").slice(0, 4).map((o) => (
+              {store.opportunities.filter((o) => isOpportunityPubliclyOpen(o, store.applications)).slice(0, 4).map((o) => (
                 <li key={o.id}>
                   <Link href={`/opportunities/${o.id}`} className="text-[#087F78] hover:underline">{o.title}</Link>
                 </li>

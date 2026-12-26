@@ -157,6 +157,9 @@ export function EarningsCalculator({ initialRole, initialMode = "independent" }:
             heading: "Expense Breakdown",
             lines: [
               moneyLine("Transportation", visitingResult.monthlyTransport),
+              moneyLine("Materials", visitingResult.monthlyMaterials),
+              moneyLine("Other expenses", visitingResult.monthlyOther),
+              moneyLine("Platform fees", visitingResult.monthlyPlatformFee),
               moneyLine("Total expenses", visitingResult.monthlyExpenses),
               moneyLine("Remaining earnings", visitingResult.monthlyNet),
             ],
@@ -174,7 +177,7 @@ export function EarningsCalculator({ initialRole, initialMode = "independent" }:
         ]
       : state.role === "clinic" && clinicResult
         ? [
-            { heading: "Assumptions", lines: [`Occupancy: ${state.clinic.occupancyPercent}%`, `Hours per day: ${state.clinic.hoursPerDay}`, `Days per month: ${state.clinic.daysPerMonth}`, `Rental spaces: ${state.clinic.multiSpace ? state.clinic.rentalSpaces.length : 1}`] },
+            { heading: "Assumptions", lines: [`Occupancy: ${state.clinic.occupancyPercent}%`, `Hours per day: ${state.clinic.hoursPerDay}`, `Days per month: ${state.clinic.daysPerMonth}`, `Hourly rental: ${state.clinic.hourlyRate}`, `Rental spaces: ${state.clinic.multiSpace ? state.clinic.rentalSpaces.length : state.clinic.spaceCount}`] },
             { heading: "Monthly And Annual Projections", lines: [moneyLine("Gross monthly revenue", clinicResult.grossMonthlyRevenue), moneyLine("Net monthly contribution", clinicResult.netMonthlyContribution), moneyLine("Annual gross revenue", clinicResult.annualGrossRevenue), moneyLine("Annual net contribution", clinicResult.annualNetContribution)] },
             { heading: "Expense Breakdown", lines: [moneyLine("Commission", clinicResult.commission), moneyLine("Operating expenses", clinicResult.additionalExpenses), moneyLine("Total expenses", clinicResult.commission + clinicResult.additionalExpenses), moneyLine("Remaining earnings", clinicResult.netMonthlyContribution)] },
             { heading: "Break-Even Analysis", lines: [clinicResult.breakEvenOccupancy === null ? "Break-even occupancy: Unavailable" : `Break-even occupancy: ${clinicResult.breakEvenOccupancy}%`, clinicResult.breakEvenNote || "Break-even occupancy is reachable within the entered assumptions."] },
@@ -186,7 +189,7 @@ export function EarningsCalculator({ initialRole, initialMode = "independent" }:
           ? [
               { heading: "Assumptions", lines: [moneyLine("Monthly salary", state.employment.monthlySalary), `Working days: ${state.practitioner.workingDays}`, `Rental hours per day: ${state.practitioner.rentalHoursPerDay}`, `Appointment duration: ${state.practitioner.appointmentMinutes} minutes`] },
               { heading: "Monthly And Annual Projections", lines: [moneyLine("Employment monthly value", employmentResult.employmentMonthlyValue), moneyLine("Independent monthly earnings", employmentResult.independentMonthly), moneyLine("Employment annual value", employmentResult.employmentAnnualValue), moneyLine("Independent annual earnings", employmentResult.independentAnnual)] },
-              { heading: "Break-Even Analysis", lines: [employmentResult.requiredMonthlyPatients === null ? "Required patient volume: Unavailable" : `Appointments needed to match employment: ${employmentResult.requiredMonthlyPatients}`] },
+              { heading: "Break-Even Analysis", lines: [(employmentResult.finalRequiredMonthlyPatients ?? employmentResult.requiredMonthlyPatients) === null ? (employmentResult.targetImpossibleReason || "Required patient volume: Unavailable") : `Appointments needed to match employment: ${employmentResult.finalRequiredMonthlyPatients ?? employmentResult.requiredMonthlyPatients}`, employmentResult.finalRentalHours === null ? "Rental time for that volume: Unavailable" : `Rental time for that volume: ${employmentResult.finalRentalHours} hours`, employmentResult.finalRentalCost === null ? "Rental expense for that volume: Unavailable" : moneyLine("Rental expense for that volume", employmentResult.finalRentalCost)] },
               { heading: "Capacity Warnings", lines: [employmentResult.capacityWarning || "The entered rental schedule covers the estimated matching volume.", employmentResult.matchNote || "No additional schedule note."] },
               { heading: "Scenario Comparison", lines: [moneyLine("Monthly difference", employmentResult.monthlyDifference), moneyLine("Annual difference", employmentResult.annualDifference)] },
               { heading: "Financial Insights", lines: practitionerInsights(state.practitioner, practiceResult!, employmentResult, ownershipResult).map((insight) => insight.text) },
@@ -215,7 +218,7 @@ export function EarningsCalculator({ initialRole, initialMode = "independent" }:
     const charts = visitingMode && visitingResult
       ? [
           { title: "Visiting Assignment Income", rows: visitingScenarios(state.visiting).map((scenario) => ({ label: scenario.label, value: scenario.result?.monthlyNet ?? 0 })) },
-          { title: "Visiting Expense Breakdown", rows: [{ label: "Transportation", value: visitingResult.monthlyTransport }, { label: "Total expenses", value: visitingResult.monthlyExpenses }, { label: "Remaining earnings", value: visitingResult.monthlyNet }] },
+          { title: "Visiting Expense Breakdown", rows: [{ label: "Transportation", value: visitingResult.monthlyTransport }, { label: "Materials", value: visitingResult.monthlyMaterials }, { label: "Other expenses", value: visitingResult.monthlyOther }, { label: "Platform fees", value: visitingResult.monthlyPlatformFee }, { label: "Total expenses", value: visitingResult.monthlyExpenses }, { label: "Remaining earnings", value: visitingResult.monthlyNet }] },
         ]
       : state.role === "clinic" && clinicResult
         ? [
@@ -1083,13 +1086,13 @@ function PractitionerPanel({
               </div>
               {employment.capacityWarning ? (
                 <p className="rounded-2xl border border-[#F3D2A2] bg-[#FFF8EE] p-4 text-sm text-[#102A36]">{employment.matchNote}</p>
-              ) : employment.requiredMonthlyPatients !== null ? (
+              ) : (employment.finalRequiredMonthlyPatients ?? employment.requiredMonthlyPatients) !== null ? (
                 <p className="rounded-2xl bg-white p-4 text-sm text-[#142D36]">
-                  Based on your assumptions, you would need approximately {formatQuantity(employment.requiredMonthlyPatients, 0)} patients per month to match your current employment income.
+                  Based on your assumptions, you would need approximately {formatQuantity(employment.finalRequiredMonthlyPatients ?? employment.requiredMonthlyPatients ?? 0, 0)} patients per month to match your current employment income.
                   {employment.maxMonthlyAppointments !== null ? ` Your current rental schedule accommodates approximately ${employment.maxMonthlyAppointments} appointments per month.` : ""}
                 </p>
               ) : (
-                <p className="text-sm text-[#B45309]">{employment.matchNote}</p>
+                <p className="text-sm text-[#B45309]">{employment.targetImpossibleReason || employment.matchNote}</p>
               )}
               <p className="text-sm text-[#64748B]">
                 Employment may provide benefits, income stability and paid leave. Independent practice may require additional administrative and patient acquisition time.
@@ -1350,12 +1353,17 @@ function VisitingPanel({
             <Metric label="Total monthly working hours" value={formatQuantity(result.monthlyHours)} />
             <Metric label="Effective hourly earnings" value={result.hourlyEarnings === null ? "Unavailable" : formatMoney(result.hourlyEarnings)} />
             <Metric label="Monthly transportation expenses" value={formatMoney(result.monthlyTransport)} />
+            <Metric label="Monthly materials" value={formatMoney(result.monthlyMaterials)} />
+            <Metric label="Monthly other expenses" value={formatMoney(result.monthlyOther)} />
+            <Metric label="Monthly platform fees" value={formatMoney(result.monthlyPlatformFee)} />
             <Metric label="Total professional expenses" value={formatMoney(result.monthlyExpenses)} />
             <BreakdownChart
               title="Visiting Assignment Expense Breakdown"
               rows={[
                 { label: "Transportation", value: result.monthlyTransport },
-                { label: "Other assignment expenses", value: Math.max(0, result.monthlyExpenses - result.monthlyTransport) },
+                { label: "Materials", value: result.monthlyMaterials },
+                { label: "Other expenses", value: result.monthlyOther },
+                { label: "Platform fees", value: result.monthlyPlatformFee },
                 { label: "Remaining earnings", value: result.monthlyNet },
               ]}
             />

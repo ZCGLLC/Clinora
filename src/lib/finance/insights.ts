@@ -107,11 +107,18 @@ export function practitionerInsights(
     }
   }
 
-  if (comparison?.requiredMonthlyPatients) {
+  const matchTarget = comparison?.finalRequiredMonthlyPatients ?? comparison?.requiredMonthlyPatients;
+  if (matchTarget) {
     insights.push({
       id: "practice-match",
       tone: "neutral",
-      text: `You would need approximately ${formatQuantity(comparison.requiredMonthlyPatients, 0)} patients per month to match your current employment income.`,
+      text: `You would need approximately ${formatQuantity(matchTarget, 0)} patients per month to match your current employment income.`,
+    });
+  } else if (comparison?.targetImpossibleReason) {
+    insights.push({
+      id: "practice-match-impossible",
+      tone: "caution",
+      text: comparison.targetImpossibleReason,
     });
   }
   if (comparison && comparison.favorable === "employment") {

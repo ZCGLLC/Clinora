@@ -11,7 +11,7 @@ export function FilterShell({ children, resultCount }: { children: ReactNode; re
         <Button type="button" variant="outline" onClick={() => setOpen(true)}>
           Filters
         </Button>
-        <p className="text-sm text-[#64748B]">{resultCount} results</p>
+        <p className="text-sm text-[#64748B]">{resultCount} {resultCount === 1 ? "result" : "results"}</p>
       </div>
       <div className={`${open ? "fixed inset-0 z-50 overflow-y-auto bg-[#102A36]/40 p-4" : "hidden"} lg:static lg:block lg:bg-transparent lg:p-0`}>
         <div className={`${open ? "rounded-3xl bg-[#FAFBFA] p-4" : ""}`}>

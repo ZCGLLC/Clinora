@@ -8,6 +8,8 @@ import { quoteBooking } from "@/lib/demo/pricing";
 import { DEMO_LIMITS } from "@/lib/demo/limits";
 import { getDemoStore, updateDemoStore } from "@/lib/demo/store";
 import type { Opportunity, Specialty } from "@/types";
+import { marketplaceNow } from "@/lib/marketplace/clock";
+import { opportunityApplicationBlock } from "@/lib/opportunities/lifecycle";
 
 export type ActionResult = { success: boolean; error?: string; id?: string };
 
@@ -31,6 +33,13 @@ export async function createBookingRequest(input: {
   const end = new Date(input.endAt);
   if (!(end > start)) {
     return { success: false, error: "End time must be after start time." };
+  }
+  if (start.getTime() <= marketplaceNow().getTime()) {
+    return { success: false, error: "Choose a future date and time." };
+  }
+  const durationHours = (end.getTime() - start.getTime()) / (1000 * 60 * 60);
+  if (durationHours < 0.5 || durationHours > 12) {
+    return { success: false, error: "Choose a session between 30 minutes and 12 hours." };
   }
   if ((input.notes || "").length > DEMO_LIMITS.bookingNotes) {
     return { success: false, error: "Booking notes are too long." };
@@ -82,8 +91,22 @@ export async function createBookingRequest(input: {
   if (conflict) {
     return {
       success: false,
-      error: "This resource already has an approved booking for the selected time.",
+      error: "This resource already has a requested or confirmed booking for the selected time.",
     };
+  }
+  const duplicate = store.bookings.some(
+    (booking) =>
+      booking.practitionerId === practitioner.id &&
+      booking.resourceId === input.resourceId &&
+      booking.startAt === input.startAt &&
+      booking.endAt === input.endAt &&
+      (booking.status === "requested" || booking.status === "approved"),
+  );
+  if (duplicate) {
+    return { success: false, error: "This booking request has already been submitted." };
+  }
+  if (!Number.isFinite(totalPrice) || totalPrice < 0) {
+    return { success: false, error: "The booking price could not be calculated." };
   }
 
   const id = `booking-${crypto.randomUUID()}`;
@@ -224,18 +247,11 @@ export async function applyToOpportunity(input: {
   }
 
   const opportunity = store.opportunities.find((o) => o.id === input.opportunityId);
-  if (!opportunity || opportunity.status !== "open") {
+  if (!opportunity) {
     return { success: false, error: "Opportunity is not open for applications." };
   }
-
-  if (
-    store.applications.some(
-      (a) =>
-        a.opportunityId === input.opportunityId && a.practitionerId === practitioner.id,
-    )
-  ) {
-    return { success: false, error: "You already applied to this opportunity." };
-  }
+  const blocked = opportunityApplicationBlock(opportunity, store.applications, practitioner.id);
+  if (blocked) return { success: false, error: blocked };
 
   const id = `app-${crypto.randomUUID()}`;
   const now = new Date().toISOString();
@@ -309,6 +325,8 @@ export async function createOpportunity(input: {
   compensation: number;
   description: string;
   specialistQualification?: string;
+  applicationDeadline?: string;
+  status?: "draft" | "open";
 }): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in." };
@@ -319,6 +337,12 @@ export async function createOpportunity(input: {
   }
   const hoursCheck = sessionWithinClinicHours(clinic, input.startAt, input.endAt);
   if (!hoursCheck.ok) return { success: false, error: hoursCheck.reason };
+  if (/patient\s*name|cnic|medical record/i.test(input.description)) {
+    return { success: false, error: "Remove patient-identifying details from the opportunity description." };
+  }
+  if (input.applicationDeadline && new Date(input.applicationDeadline).getTime() > new Date(input.startAt).getTime()) {
+    return { success: false, error: "The application deadline must be on or before the assignment start." };
+  }
 
   const id = `opp-${crypto.randomUUID()}`;
   const now = new Date().toISOString();
@@ -343,9 +367,9 @@ export async function createOpportunity(input: {
     compensation: input.compensation,
     equipmentProvided: ["As listed on the clinic profile"],
     supportingStaff: ["Reception"],
-    applicationDeadline: input.startAt,
+    applicationDeadline: input.applicationDeadline || input.startAt,
     description: input.description,
-    status: "open",
+    status: input.status === "draft" ? "draft" : "open",
     createdAt: now,
     updatedAt: now,
     isDemo: true,

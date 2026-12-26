@@ -8,19 +8,28 @@ import { MultiSelect } from "@/components/ui/multi-select";
 import { LocationMultiSelect } from "@/components/marketplace/location-multi-select";
 import { filterOpportunities } from "@/lib/demo/search";
 import { getDemoStore } from "@/lib/demo/store";
+import { normalizeSearchParams, type RawSearchParams } from "@/lib/search-params";
+import {
+  OPPORTUNITY_STATUS_LABELS,
+  effectiveOpportunityStatus,
+} from "@/lib/opportunities/lifecycle";
 
-export const metadata = { title: "Find Opportunities" };
+export const metadata = {
+  title: "Find Opportunities",
+  description: "Browse open fictional visiting assignments. Expired and filled listings stay in dashboard history.",
+};
 
 export default async function OpportunitiesPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | undefined>>;
+  searchParams: Promise<RawSearchParams>;
 }) {
-  const params = await searchParams;
+  const params = normalizeSearchParams(await searchParams);
   const store = await getDemoStore();
   const filtered = filterOpportunities({
     opportunities: store.opportunities,
     clinics: store.clinics,
+    applications: store.applications,
     params,
   });
 
@@ -104,7 +113,12 @@ export default async function OpportunitiesPage({
       <p className="mt-6 text-sm text-[#64748B]">{filtered.length} opportunities</p>
       <div className="mt-8 grid gap-5 lg:grid-cols-2">
         {filtered.map(({ opportunity, clinic }) => (
-          <OpportunityCard key={opportunity.id} opportunity={opportunity} clinic={clinic} />
+          <OpportunityCard
+            key={opportunity.id}
+            opportunity={opportunity}
+            clinic={clinic}
+            statusLabel={OPPORTUNITY_STATUS_LABELS[effectiveOpportunityStatus(opportunity, store.applications)]}
+          />
         ))}
       </div>
       {filtered.length === 0 ? (

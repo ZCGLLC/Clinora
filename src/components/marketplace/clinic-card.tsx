@@ -35,6 +35,7 @@ export function ClinicCard({
   requestedDate,
   publishedRating,
   publishedReviewCount,
+  recommendationPercent,
   compareHref,
   compared,
   matchNotes,
@@ -48,6 +49,7 @@ export function ClinicCard({
   requestedDate?: string;
   publishedRating?: number | null;
   publishedReviewCount?: number;
+  recommendationPercent?: number | null;
   compareHref?: string;
   compared?: boolean;
   matchNotes?: string[];
@@ -120,6 +122,9 @@ export function ClinicCard({
         ) : (
           <p className="text-sm text-[#64748B]">New profile · no published reviews yet</p>
         )}
+        {recommendationPercent != null ? (
+          <p className="text-sm text-[#64748B]">{recommendationPercent}% would work here again</p>
+        ) : null}
         <p className="text-sm text-[#64748B]">
           {equipment.join(" · ") || clinic.amenities.slice(0, 3).join(" · ")}
         </p>
@@ -146,11 +151,18 @@ export function ClinicCard({
             {clinic.bookingMode === "instant" ? "Instant request" : "Approval required"}
           </p>
         </div>
-        {compareHref ? (
-          <Link href={compareHref} className="inline-block text-sm text-[#087F78] hover:underline">
-            {compared ? "Remove from comparison" : "Add to comparison"}
+        <div className="flex flex-wrap gap-3">
+          <Link href={`/clinics/${clinic.slug}${hrefSuffix}`} className="text-sm font-medium text-[#087F78] hover:underline">
+            View clinic
           </Link>
-        ) : null}
+          {compareHref ? (
+            <Link href={compareHref} className="text-sm text-[#087F78] hover:underline">
+              {compared ? "Remove from comparison" : "Add to comparison"}
+            </Link>
+          ) : compared ? (
+            <span className="text-sm text-[#64748B]">Selected for comparison</span>
+          ) : null}
+        </div>
       </div>
     </article>
   );

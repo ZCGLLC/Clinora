@@ -1,20 +1,26 @@
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { formatPKR } from "@/lib/utils";
+import { formatHours, formatYears } from "@/lib/format";
 import { getDemoStore } from "@/lib/demo/store";
-import { summarizeReputation } from "@/lib/reputation/engine";
+import { marketplaceMetrics } from "@/lib/marketplace/metrics";
 import { reputationFromStore } from "@/lib/reputation/dataset";
+import { parseCompareIds, type RawSearchParams } from "@/lib/search-params";
 
-export const metadata = { title: "Compare professionals" };
+export const metadata = { title: "Compare Professionals" };
 
 export default async function ComparePage({
   searchParams,
 }: {
-  searchParams: Promise<{ ids?: string }>;
+  searchParams: Promise<RawSearchParams>;
 }) {
-  const { ids } = await searchParams;
-  const selected = (ids || "").split(",").filter(Boolean).slice(0, 3);
+  const raw = await searchParams;
+  const selected = parseCompareIds(raw.ids ?? raw.compare);
   const store = await getDemoStore();
+  const missing = selected.filter((id) => {
+    const item = store.practitioners.find((practitioner) => practitioner.id === id);
+    return !item || item.verificationStatus !== "verified" || !item.publicConsent;
+  });
   const professionals = selected
     .map((id) => store.practitioners.find((item) => item.id === id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item && item.verificationStatus === "verified" && item.publicConsent));
@@ -26,8 +32,14 @@ export default async function ComparePage({
       <p className="prose-muted mt-3 max-w-2xl">
         Side-by-side comparison of qualifications, procedures, availability and compensation. This does not rank clinical competence.
       </p>
+      {missing.length > 0 ? (
+        <p className="mt-4 text-sm text-[#B45309]">Some selected professionals are unavailable and were left out of this comparison.</p>
+      ) : null}
       {professionals.length === 0 ? (
-        <p className="mt-8 text-sm text-[#64748B]">Select up to three professionals from the directory.</p>
+        <div className="mt-8">
+          <p className="text-sm text-[#64748B]">Select up to three professionals from the directory.</p>
+          <Link href="/professionals" className="mt-3 inline-block text-sm text-[#087F78]">Return to professional search</Link>
+        </div>
       ) : (
         <div className="mt-8 overflow-x-auto">
           <table className="min-w-full border-collapse text-sm">
@@ -41,7 +53,7 @@ export default async function ComparePage({
                     </Link>
                     <div className="mt-2 flex flex-col gap-1">
                       <Link href={`/professionals/${item.id}#reviews`} className="text-xs text-[#64748B]">View reviews</Link>
-                      <Link href={`/professionals/compare?ids=${selected.filter((id) => id !== item.id).join(",")}`} className="text-xs text-[#64748B]">Remove</Link>
+                      <Link href={`/professionals/compare?ids=${professionals.filter((professional) => professional.id !== item.id).map((professional) => professional.id).join(",")}`} className="text-xs text-[#64748B]">Remove</Link>
                     </div>
                   </th>
                 ))}
@@ -55,25 +67,29 @@ export default async function ComparePage({
                 ["Compensation", (p: (typeof professionals)[number]) => p.hourlyRateExpectation ? `${formatPKR(p.hourlyRateExpectation)}/hr` : "On request"],
                 ["Location", (p: (typeof professionals)[number]) => p.preferredLocations.join(", ")],
                 ["Verified credentials", (p: (typeof professionals)[number]) => p.verificationChecks?.registration || p.verificationStatus],
-                ["Completed assignments", (p: (typeof professionals)[number]) => String(p.completedAssignments || 0)],
+                ["Completed professional engagements", (p: (typeof professionals)[number]) => String(marketplaceMetrics(reputationFromStore(store), "practitioner", p.id).completedEngagements)],
+                ["Completed visiting assignments", (p: (typeof professionals)[number]) => String(marketplaceMetrics(reputationFromStore(store), "practitioner", p.id).completedVisitingAssignments)],
+                ["Completed chair rentals", (p: (typeof professionals)[number]) => String(marketplaceMetrics(reputationFromStore(store), "practitioner", p.id).completedChairRentals)],
+                ["Unique clinics worked with", (p: (typeof professionals)[number]) => String(marketplaceMetrics(reputationFromStore(store), "practitioner", p.id).uniqueCounterparts)],
                 ["Specialty", (p: (typeof professionals)[number]) => p.primarySpecialty],
                 ["Verification status", (p: (typeof professionals)[number]) => p.verificationStatus],
-                ["Relevant experience", (p: (typeof professionals)[number]) => `${p.yearsExperience} years`],
+                ["Relevant experience", (p: (typeof professionals)[number]) => formatYears(p.yearsExperience)],
                 ["Overall rating", (p: (typeof professionals)[number]) => {
-                  const summary = summarizeReputation(reputationFromStore(store), "practitioner", p.id);
+                  const summary = marketplaceMetrics(reputationFromStore(store), "practitioner", p.id);
                   return summary.overall === null ? "No published rating yet" : summary.overall.toFixed(1);
                 }],
-                ["Review count", (p: (typeof professionals)[number]) => String(summarizeReputation(reputationFromStore(store), "practitioner", p.id).reviewCount)],
-                ["Punctuality rating", (p: (typeof professionals)[number]) => summarizeReputation(reputationFromStore(store), "practitioner", p.id).categories.find((item) => item.key === "punctuality")?.average?.toFixed(1) || "Not enough data yet"],
-                ["Reliability rating", (p: (typeof professionals)[number]) => summarizeReputation(reputationFromStore(store), "practitioner", p.id).categories.find((item) => item.key === "reliability")?.average?.toFixed(1) || "Not enough data yet"],
+                ["Review count", (p: (typeof professionals)[number]) => String(marketplaceMetrics(reputationFromStore(store), "practitioner", p.id).reviewCount)],
+                ["Punctuality rating", (p: (typeof professionals)[number]) => marketplaceMetrics(reputationFromStore(store), "practitioner", p.id).categories.find((item) => item.key === "punctuality")?.average?.toFixed(1) || "Not enough data yet"],
+                ["Reliability rating", (p: (typeof professionals)[number]) => marketplaceMetrics(reputationFromStore(store), "practitioner", p.id).categories.find((item) => item.key === "reliability")?.average?.toFixed(1) || "Not enough data yet"],
                 ["Repeat clinic rate", (p: (typeof professionals)[number]) => {
-                  const rate = summarizeReputation(reputationFromStore(store), "practitioner", p.id).repeatRate;
+                  const rate = marketplaceMetrics(reputationFromStore(store), "practitioner", p.id).repeatRate;
                   return rate === null ? "Not enough data yet" : `${rate}%`;
                 }],
                 ["Recommendation", (p: (typeof professionals)[number]) => {
-                  const rate = summarizeReputation(reputationFromStore(store), "practitioner", p.id).recommendationPercent;
+                  const rate = marketplaceMetrics(reputationFromStore(store), "practitioner", p.id).recommendationPercent;
                   return rate === null ? "Not enough data yet" : `${rate}%`;
                 }],
+                ["Response time", (p: (typeof professionals)[number]) => formatHours(marketplaceMetrics(reputationFromStore(store), "practitioner", p.id).responseHours)],
               ].map(([label, render]) => {
                 const values = professionals.map((item) => (render as (p: (typeof professionals)[number]) => string)(item));
                 const differs = new Set(values).size > 1;
