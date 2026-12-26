@@ -20,7 +20,7 @@ export function ApplicantActions({
         Shortlist
       </Button>
       <Button size="sm" variant="outline" disabled={pending} onClick={() => startTransition(async () => { await reviewApplication(applicationId, "accepted"); })}>
-        Accept
+        Select and propose terms
       </Button>
       <Button size="sm" variant="ghost" disabled={pending} onClick={() => startTransition(async () => { await reviewApplication(applicationId, "declined"); })}>
         Decline

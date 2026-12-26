@@ -10,8 +10,7 @@ export async function DemoBanner() {
   return (
     <div className="demo-banner flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 py-2 text-center">
       <span>
-        You&apos;re exploring Clinova&apos;s interactive demo. All listings and
-        transactions are illustrative.
+        You&apos;re exploring Clinova&apos;s interactive demo. Demo only. No real money moves and no messages leave this demo. Build clinova-demo-3.2.
       </span>
       <DemoControls role={role} />
     </div>

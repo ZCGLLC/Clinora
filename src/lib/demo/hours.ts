@@ -116,7 +116,7 @@ export function resourceHasConflict(
   const end = new Date(endAt).getTime();
   return bookings.some((booking) => {
     if (booking.resourceId !== resourceId) return false;
-    if (booking.status !== "approved" && booking.status !== "requested") return false;
+    if (!["approved", "requested", "awaiting_deposit", "funded", "in_progress"].includes(booking.status)) return false;
     const bStart = new Date(booking.startAt).getTime();
     const bEnd = new Date(booking.endAt).getTime();
     return start < bEnd && bStart < end;

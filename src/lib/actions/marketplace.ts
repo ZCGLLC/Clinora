@@ -10,6 +10,10 @@ import { getDemoStore, updateDemoStore } from "@/lib/demo/store";
 import type { Opportunity, Specialty } from "@/types";
 import { marketplaceNow } from "@/lib/marketplace/clock";
 import { opportunityApplicationBlock } from "@/lib/opportunities/lifecycle";
+import { applicationEligibility } from "@/lib/opportunities/eligibility";
+import { createDeal, postTextMessage, respondToOffer } from "@/lib/deals/engine";
+import { quoteSettlement } from "@/lib/money/settlement";
+import { practitionerAvailableForSession } from "@/lib/demo/hours";
 
 export type ActionResult = { success: boolean; error?: string; id?: string };
 
@@ -71,6 +75,21 @@ export async function createBookingRequest(input: {
   if (!hoursCheck.ok) {
     return { success: false, error: hoursCheck.reason };
   }
+  if (!practitioner.willingToRentSpace) {
+    return { success: false, error: "This demonstration profile is not open to renting clinic space." };
+  }
+  if (!practitionerAvailableForSession(practitioner.availability, input.startAt, input.endAt)) {
+    return { success: false, error: "Your listed availability does not cover this session." };
+  }
+  const practitionerConflict = store.bookings.some(
+    (booking) =>
+      booking.practitionerId === practitioner.id &&
+      ["requested", "awaiting_deposit", "approved", "funded", "in_progress"].includes(booking.status) &&
+      bookingsOverlap(booking.startAt, booking.endAt, input.startAt, input.endAt),
+  );
+  if (practitionerConflict) {
+    return { success: false, error: "You already have a session that overlaps this time." };
+  }
 
   const hours = Math.max(0.5, (end.getTime() - start.getTime()) / (1000 * 60 * 60));
   const quote = quoteBooking({
@@ -85,7 +104,7 @@ export async function createBookingRequest(input: {
   const conflict = store.bookings.some(
     (b) =>
       b.resourceId === input.resourceId &&
-      (b.status === "approved" || b.status === "requested") &&
+      ["approved", "requested", "awaiting_deposit", "funded", "in_progress"].includes(b.status) &&
       bookingsOverlap(b.startAt, b.endAt, input.startAt, input.endAt),
   );
   if (conflict) {
@@ -117,6 +136,11 @@ export async function createBookingRequest(input: {
     return { success: false, error: "This demonstration has reached its booking limit." };
   }
 
+  const quoteMoney = quoteSettlement(totalPrice);
+  if (!quoteMoney) {
+    return { success: false, error: "The booking price could not be calculated." };
+  }
+
   await updateDemoStore((s) => {
     s.bookings.push({
       id,
@@ -131,12 +155,45 @@ export async function createBookingRequest(input: {
       createdAt: now,
       updatedAt: now,
     });
+    const extras = [
+      input.includeAssistant ? "Assistant support" : "",
+      input.includeEquipment ? "Equipment add-on" : "",
+      input.includeConsumables ? "Optional consumables" : "",
+    ].filter(Boolean);
+    const created = createDeal(s, {
+      kind: "rental",
+      clinicId: input.clinicId,
+      practitionerId: practitioner.id,
+      bookingId: id,
+      resourceId: input.resourceId,
+      startAt: input.startAt,
+      endAt: input.endAt,
+      basePaisa: quoteMoney.basePaisa,
+      serviceOrResource: resource.name,
+      location: clinic ? `${clinic.area}, ${clinic.city}` : "Pakistan",
+      extras,
+      terms: "Published rental terms. A fixed total is required before funding.",
+      senderUserId: session.userId,
+      now: marketplaceNow(),
+    });
+    if (created.ok && clinicForHours.bookingMode === "instant" && created.id) {
+      const deal = s.deals?.find((item) => item.id === created.id);
+      const offer = s.offers?.find((item) => item.id === deal?.activeOfferId);
+      if (offer) {
+        respondToOffer(s, {
+          offerId: offer.id,
+          actorUserId: clinicForHours.ownerUserId,
+          decision: "accepted",
+          now: marketplaceNow(),
+        });
+      }
+    }
     if (clinic) {
       s.notifications.push({
         id: `notif-${crypto.randomUUID()}`,
         userId: clinic.ownerUserId,
         title: "New booking request",
-        body: `${practitioner.displayName} requested ${resource.name}.`,
+        body: `${practitioner.displayName} requested ${resource.name}. The session is not confirmed until the demonstration deposit is funded.`,
         href: "/dashboard/clinic/bookings",
         read: false,
         createdAt: now,
@@ -178,23 +235,46 @@ export async function respondToBooking(
       (b) =>
         b.id !== booking.id &&
         b.resourceId === booking.resourceId &&
-        b.status === "approved" &&
+        ["approved", "funded", "awaiting_deposit", "in_progress"].includes(b.status) &&
         bookingsOverlap(b.startAt, b.endAt, booking.startAt, booking.endAt),
     );
     if (conflict) {
       return {
         success: false,
-        error: "Cannot approve — conflicts with another confirmed booking.",
+        error: "Cannot approve — conflicts with another held or confirmed booking.",
       };
     }
   }
 
+  let actionError: string | undefined;
   await updateDemoStore((s) => {
     const row = s.bookings.find((b) => b.id === bookingId);
     if (!row) return;
+    if (decision === "approved") {
+      const deal = s.deals?.find((item) => item.bookingId === bookingId);
+      const offer = s.offers?.find((item) => item.id === deal?.activeOfferId);
+      if (!offer) {
+        actionError = "This request has no active terms to accept.";
+        return;
+      }
+      const accepted = respondToOffer(s, {
+        offerId: offer.id,
+        actorUserId: session.userId,
+        decision: "accepted",
+        now: marketplaceNow(),
+      });
+      if (!accepted.ok) actionError = accepted.error;
+      return;
+    }
     row.status = decision;
     row.updatedAt = new Date().toISOString();
+    const deal = s.deals?.find((item) => item.bookingId === bookingId);
+    if (deal && !deal.settled && ["proposed", "awaiting_deposit", "funding_pending"].includes(deal.status)) {
+      deal.status = "cancelled";
+      deal.updatedAt = new Date().toISOString();
+    }
   });
+  if (actionError) return { success: false, error: actionError };
 
   revalidatePath("/dashboard/clinic/bookings");
   revalidatePath("/dashboard/practitioner/bookings");
@@ -249,6 +329,20 @@ export async function applyToOpportunity(input: {
   const opportunity = store.opportunities.find((o) => o.id === input.opportunityId);
   if (!opportunity) {
     return { success: false, error: "Opportunity is not open for applications." };
+  }
+  const clinicForApply = store.clinics.find((item) => item.id === opportunity.clinicId);
+  const eligibility = applicationEligibility({
+    opportunity,
+    practitioner,
+    clinic: clinicForApply,
+    applications: store.applications,
+    actorUserId: session.userId,
+  });
+  if (eligibility.existingApplicationId) {
+    return { success: false, error: "You already applied to this opportunity.", id: eligibility.existingApplicationId };
+  }
+  if (!eligibility.eligible) {
+    return { success: false, error: eligibility.reasons[0] || "You are not eligible for this opportunity." };
   }
   const blocked = opportunityApplicationBlock(opportunity, store.applications, practitioner.id);
   if (blocked) return { success: false, error: blocked };
@@ -325,6 +419,8 @@ export async function createOpportunity(input: {
   compensation: number;
   description: string;
   specialistQualification?: string;
+  registrationRequirement?: string;
+  requiredProcedure?: string;
   applicationDeadline?: string;
   status?: "draft" | "open";
 }): Promise<ActionResult> {
@@ -356,10 +452,10 @@ export async function createOpportunity(input: {
     title: input.title,
     specialty: input.specialty,
     procedureCategory: input.procedureCategory,
-    requiredQualifications:
-      input.specialty === "Dentistry"
-        ? ["BDS", "Valid PM&DC dental registration"]
-        : ["MBBS", "Dermatology qualification"],
+    requiredQualifications: [
+      ...(input.specialty === "Dentistry" ? ["BDS", "Valid PM&DC dental registration"] : ["MBBS", "Dermatology qualification"]),
+      ...(input.requiredProcedure?.trim() ? [`Procedure credential: ${input.requiredProcedure.trim()}`] : []),
+    ],
     experienceYearsRequired: input.experienceYearsRequired,
     startAt: input.startAt,
     endAt: input.endAt,
@@ -375,9 +471,10 @@ export async function createOpportunity(input: {
     isDemo: true,
     specialistQualification: input.specialistQualification,
     registrationRequirement:
-      input.specialty === "Dentistry"
+      input.registrationRequirement?.trim() ||
+      (input.specialty === "Dentistry"
         ? "General dental registration is required. Specialist credentials are listed separately."
-        : "Medical registration is required.",
+        : "Medical registration is required."),
     clinicalReviewNote: input.specialistQualification
       ? "Demonstration requirement flagged for future clinical review."
       : undefined,
@@ -436,13 +533,34 @@ export async function reviewApplication(
   if (!application || !clinic || clinic.ownerUserId !== session.userId) {
     return { success: false, error: "Forbidden" };
   }
+  let reviewError: string | undefined;
   await updateDemoStore((s) => {
     const row = s.applications.find((a) => a.id === applicationId);
-    if (row) {
-      row.status = decision;
-      row.updatedAt = new Date().toISOString();
-    }
+    if (!row) return;
+    row.status = decision;
+    row.updatedAt = new Date().toISOString();
+    if (decision !== "accepted" || !opportunity) return;
+    const practitioner = s.practitioners.find((item) => item.id === row.practitionerId);
+    if (!practitioner) return;
+    const created = createDeal(s, {
+      kind: "assignment",
+      clinicId: opportunity.clinicId,
+      practitionerId: practitioner.id,
+      opportunityId: opportunity.id,
+      applicationId: row.id,
+      startAt: opportunity.startAt,
+      endAt: opportunity.endAt,
+      basePaisa: Math.round((row.proposedCompensation || opportunity.compensation) * 100),
+      serviceOrResource: opportunity.title,
+      location: clinic ? `${clinic.area}, ${clinic.city}` : "Pakistan",
+      extras: opportunity.equipmentProvided,
+      terms: "Selection is provisional until both parties accept the terms and the clinic funds the demonstration deposit.",
+      senderUserId: session.userId,
+      now: marketplaceNow(),
+    });
+    if (!created.ok) reviewError = created.error;
   });
+  if (reviewError) return { success: false, error: reviewError };
   revalidatePath("/dashboard/clinic/applicants");
   return { success: true };
 }
@@ -518,18 +636,17 @@ export async function sendMessage(input: {
     return { success: false, error: "This demonstration conversation is full." };
   }
 
+  let sendError: string | undefined;
   await updateDemoStore((s) => {
-    s.messages.push({
-      id: `msg-${crypto.randomUUID()}`,
+    const sent = postTextMessage(s, {
       conversationId: input.conversationId,
       senderId: session.userId,
       body,
-      createdAt: new Date().toISOString(),
-      readBy: [session.userId],
+      now: marketplaceNow(),
     });
-    const conv = s.conversations.find((c) => c.id === input.conversationId);
-    if (conv) conv.updatedAt = new Date().toISOString();
+    if (!sent.ok) sendError = sent.error;
   });
+  if (sendError) return { success: false, error: sendError };
 
   revalidatePath("/dashboard/practitioner/messages");
   revalidatePath("/dashboard/clinic/messages");

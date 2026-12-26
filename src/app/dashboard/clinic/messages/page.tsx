@@ -5,10 +5,11 @@ import { clinicNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ conversation?: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
   if (!session.roles.includes("clinic_owner") && !session.roles.includes("admin")) redirect("/dashboard");
+  const { conversation } = await searchParams;
   const store = await getDemoStore();
   const conversations = store.conversations.filter((item) => item.participantIds.includes(session.userId));
   const ids = new Set(conversations.map((item) => item.id));
@@ -17,9 +18,17 @@ export default async function Page() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Messages</h1>
-          <p className="mt-1 text-sm text-[#64748B]">Simulated conversations for the demonstration clinic. No patient information is included.</p>
+          <p className="mt-1 text-sm text-[#64748B]">Private demonstration threads. Applicants cannot see each other&apos;s offers. Demo only. No real money moves and no messages leave this demo.</p>
         </div>
-        <MessageInbox conversations={conversations} messages={store.messages.filter((item) => ids.has(item.conversationId))} currentUserId={session.userId} />
+        <MessageInbox
+          conversations={conversations}
+          messages={store.messages.filter((item) => ids.has(item.conversationId))}
+          currentUserId={session.userId}
+          deals={(store.deals || []).filter((item) => item.clinicOwnerUserId === session.userId)}
+          offers={store.offers || []}
+          initialConversationId={conversation}
+          paymentsBase="/dashboard/clinic/payments"
+        />
       </div>
     </DashboardShell>
   );

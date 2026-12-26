@@ -136,7 +136,7 @@ function availabilityFor(index: number): WeeklyAvailability {
   const friday = [{ start: "09:00", end: "14:00" }];
   return {
     monday: index % 5 === 0 ? afternoon : full,
-    tuesday: index % 4 === 0 ? morning : full,
+    tuesday: index === 0 ? full : index % 4 === 0 ? morning : full,
     wednesday: full,
     thursday: index % 3 === 0 ? afternoon : full,
     friday,
@@ -681,7 +681,7 @@ function nextOpenDay(clinic: Clinic, startOffset: number): number {
 function makeOpportunities(clinics: Clinic[]): Opportunity[] {
   const now = new Date().toISOString();
   const defs = [
-    { title: "Visiting Endodontist Required", clinicId: "clinic-1", specialty: "Dentistry" as const, procedure: "Root canal treatment", compensation: 15000, hours: 2, specialist: "MDS Endodontics or equivalent specialist training preferred", experience: 4 },
+    { title: "Visiting Endodontist Required", clinicId: "clinic-1", specialty: "Dentistry" as const, procedure: "Root canal treatment", compensation: 15000, hours: 2, specialist: "MDS Endodontics or equivalent specialist training preferred", experience: 3 },
     { title: "Implant Placement Session Coverage", clinicId: "clinic-2", specialty: "Dentistry" as const, procedure: "Dental implants", compensation: 25000, hours: 3, experience: 5 },
     { title: "Orthodontic Review Clinic", clinicId: "clinic-3", specialty: "Dentistry" as const, procedure: "Orthodontics", compensation: 18000, hours: 4, experience: 3 },
     { title: "Cosmetic Veneer Case Support", clinicId: "clinic-4", specialty: "Dentistry" as const, procedure: "Veneers", compensation: 22000, hours: 3, experience: 3 },
@@ -760,7 +760,42 @@ function makeOpportunities(clinics: Clinic[]): Opportunity[] {
         ? "Demonstration requirement flagged for future clinical review. Specialist qualification is distinct from general registration."
         : undefined,
     };
-  });
+  }).concat(
+    (() => {
+      const sourceClinic = clinics.find((row) => row.id === "clinic-1")!;
+      const offset = nextOpenDay(sourceClinic, 8);
+      const startAt = isoKarachi(offset, 10);
+      const endAt = isoKarachi(offset, 12);
+      return [
+        {
+          id: "opp-ineligible",
+          clinicId: "clinic-1",
+          title: "Senior Endodontic Cover",
+          specialty: "Dentistry" as const,
+          procedureCategory: "Root canal treatment",
+          requiredQualifications: ["BDS", "Valid PM&DC dental registration"],
+          experienceYearsRequired: 4,
+          startAt,
+          endAt,
+          durationHours: 2,
+          compensation: 18000,
+          equipmentProvided: ["Dental chair", "Sterile kit"],
+          supportingStaff: ["Dental assistant"],
+          applicationDeadline: isoKarachi(Math.max(1, offset - 1), 18),
+          description: "Demonstration listing with a hard four-year minimum. No patient information is included.",
+          status: "open" as const,
+          createdAt: now,
+          updatedAt: now,
+          isDemo: true,
+          recurring: false,
+          shortNotice: false,
+          specialistQualification: undefined,
+          clinicalReviewNote: undefined,
+          registrationRequirement: "General dental registration is required.",
+        },
+      ];
+    })(),
+  );
 }
 
 export function createDemoSeed(): DemoStore {
@@ -776,8 +811,8 @@ export function createDemoSeed(): DemoStore {
       clinicId: "clinic-1",
       resourceId: "resource-1-1",
       practitionerId: "prac-1",
-      startAt: isoKarachi(nextOpenDay(clinics[0], 2), 10),
-      endAt: isoKarachi(nextOpenDay(clinics[0], 2), 14),
+      startAt: isoKarachi(nextOpenDay(clinics[0], 9), 10),
+      endAt: isoKarachi(nextOpenDay(clinics[0], 9), 14),
       status: "approved",
       totalPrice: 14000,
       notes: "Demonstration approved booking.",

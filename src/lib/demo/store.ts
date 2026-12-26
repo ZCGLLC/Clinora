@@ -2,6 +2,8 @@ import "server-only";
 import { createDemoSeed } from "@/data/demo-seed";
 import { DEMO_SCHEMA_VERSION } from "@/lib/demo/constants";
 import { refreshDemoOpportunityDates } from "@/lib/opportunities/lifecycle";
+import { reconcileDeals } from "@/lib/deals/engine";
+import { marketplaceNow, setDemoClock } from "@/lib/marketplace/clock";
 import { sql } from "@/lib/db";
 import type { DemoStore } from "@/types";
 
@@ -14,13 +16,50 @@ let writeQueue: Promise<void> = Promise.resolve();
 
 function isCurrentSchema(store: DemoStore): boolean {
   return (
-    store.schemaVersion === DEMO_SCHEMA_VERSION &&
+    (store.schemaVersion === DEMO_SCHEMA_VERSION || store.schemaVersion === 11) &&
     store.clinics.length >= 15 &&
     store.practitioners.length >= 30 &&
     store.opportunities.length >= 20 &&
     (store.engagements?.length || 0) >= 1 &&
     (store.marketplaceReviews?.length || 0) >= 1
   );
+}
+
+function migrateStore(store: DemoStore): boolean {
+  let changed = store.schemaVersion !== DEMO_SCHEMA_VERSION;
+  store.schemaVersion = DEMO_SCHEMA_VERSION;
+  store.deals ??= [];
+  store.offers ??= [];
+  store.dealEvents ??= [];
+  store.ledger ??= [];
+  store.paymentAttempts ??= [];
+  store.withdrawals ??= [];
+  store.conversationSafety ??= [];
+  store.processedActions ??= [];
+  const sara = store.practitioners.find((item) => item.id === "prac-1");
+  if (sara && sara.availability.tuesday.length === 1 && sara.availability.tuesday[0]?.end === "13:00") {
+    sara.availability.tuesday = [{ start: "09:00", end: "17:00" }];
+    changed = true;
+  }
+  const walkthrough = store.opportunities.find((item) => item.id === "opp-1");
+  if (walkthrough && walkthrough.experienceYearsRequired === 4) {
+    walkthrough.experienceYearsRequired = 3;
+    changed = true;
+  }
+  if (!store.opportunities.some((item) => item.id === "opp-ineligible")) {
+    const source = store.opportunities.find((item) => item.id === "opp-1");
+    if (source) {
+      store.opportunities.push({
+        ...source,
+        id: "opp-ineligible",
+        title: "Senior Endodontic Cover",
+        experienceYearsRequired: 4,
+        description: "Demonstration listing used to show a hard experience minimum. No patient information is included.",
+      });
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 async function readStore(): Promise<DemoStore | null> {
@@ -53,9 +92,16 @@ async function ensureStore(): Promise<DemoStore> {
 
 export async function getDemoStore(): Promise<DemoStore> {
   const store = await ensureStore();
-  if (!refreshDemoOpportunityDates(store.opportunities)) return store;
+  setDemoClock(store.demoNowIso);
+  const migrated = migrateStore(store);
+  const dates = refreshDemoOpportunityDates(store.opportunities);
+  const deals = reconcileDeals(store, marketplaceNow());
+  if (!migrated && !dates && !deals) return store;
   return updateDemoStore((current) => {
+    migrateStore(current);
+    setDemoClock(current.demoNowIso);
     refreshDemoOpportunityDates(current.opportunities);
+    reconcileDeals(current, marketplaceNow());
   });
 }
 

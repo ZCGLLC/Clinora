@@ -19,6 +19,8 @@ export function OpportunityForm({ clinics }: { clinics: Array<{ id: string; name
   const [specialty, setSpecialty] = useState("Dentistry");
   const [procedure, setProcedure] = useState("Root canal treatment");
   const [experience, setExperience] = useState("4");
+  const [credential, setCredential] = useState("Valid PM&DC dental registration");
+  const [notes, setNotes] = useState("Demonstration assignment. No patient information is included.");
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -42,8 +44,10 @@ export function OpportunityForm({ clinics }: { clinics: Array<{ id: string; name
             startAt: new Date(`${date}T${start}:00+05:00`).toISOString(),
             endAt: new Date(`${date}T${end}:00+05:00`).toISOString(),
             compensation: Number(compensation),
-            description: "Demonstration root canal assignment. No patient information is included.",
+            description: notes,
             specialistQualification: "MDS Endodontics or equivalent specialist training preferred",
+            registrationRequirement: credential,
+            requiredProcedure: procedure,
           });
           setMessage(result.success ? "Opportunity posted." : result.error || "Could not post opportunity.");
         });
@@ -103,7 +107,11 @@ export function OpportunityForm({ clinics }: { clinics: Array<{ id: string; name
       </div>
       <div>
         <Label>Notes</Label>
-        <Textarea className="mt-1.5" defaultValue="Specialist qualification is listed separately from general dental registration." />
+        <Textarea className="mt-1.5" value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </div>
+      <div>
+        <Label>Required credential</Label>
+        <Input className="mt-1.5" value={credential} onChange={(e) => setCredential(e.target.value)} />
       </div>
       <Button type="submit" disabled={pending || !clinicId}>{pending ? "Posting…" : "Post opportunity"}</Button>
       {message ? <p className="text-sm text-[#64748B]">{message}</p> : null}

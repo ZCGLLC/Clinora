@@ -44,7 +44,7 @@ export function defaultVisitingInput(): VisitingInput {
     transportPerAssignment: 1000,
     materialsPerAssignment: 0,
     otherPerAssignment: 500,
-    platformFeePercent: 0,
+    platformFeePercent: 5,
   };
 }
 

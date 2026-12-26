@@ -108,7 +108,7 @@ export function defaultClinicInput(): ClinicCalculatorInput {
     hourlyRate: 3000,
     occupancyPercent: 50,
     expenses: emptyClinicExpenses(),
-    commissionPercent: 0,
+    commissionPercent: 5,
     multiSpace: false,
     rentalSpaces: [
       {

@@ -13,7 +13,10 @@ export type VerificationStatus =
 
 export type BookingStatus =
   | "requested"
+  | "awaiting_deposit"
   | "approved"
+  | "funded"
+  | "in_progress"
   | "declined"
   | "cancelled"
   | "completed"
@@ -315,8 +318,18 @@ export interface Conversation {
   id: string;
   participantIds: string[];
   subject: string;
+  contextKey?: string;
+  contextType?: "inquiry" | "opportunity" | "application" | "booking" | "invitation";
+  contextId?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface MessageAttachment {
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  href: string;
 }
 
 export interface Message {
@@ -326,6 +339,9 @@ export interface Message {
   body: string;
   createdAt: string;
   readBy: string[];
+  kind?: "text" | "system" | "offer" | "attachment";
+  offerId?: string;
+  attachment?: MessageAttachment;
 }
 
 export interface Review {
@@ -394,6 +410,7 @@ export interface Dispute {
   id: string;
   subject: string;
   bookingId?: string;
+  dealId?: string;
   status: "open" | "reviewing" | "resolved";
   notes: string;
   createdAt: string;
@@ -425,6 +442,15 @@ export interface DemoStore {
   passwordResetTokens: { email: string; token: string; expiresAt: string }[];
   complaints?: Complaint[];
   disputes?: Dispute[];
+  deals?: import("@/lib/deals/types").DealRecord[];
+  offers?: import("@/lib/deals/types").DealOffer[];
+  dealEvents?: import("@/lib/deals/types").DealEvent[];
+  ledger?: import("@/lib/deals/types").LedgerEntry[];
+  paymentAttempts?: import("@/lib/deals/types").PaymentAttempt[];
+  withdrawals?: import("@/lib/deals/types").WithdrawalRecord[];
+  conversationSafety?: import("@/lib/deals/types").ConversationSafety[];
+  processedActions?: string[];
+  demoNowIso?: string;
 }
 
 export interface MatchResult {

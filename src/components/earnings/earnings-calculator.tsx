@@ -684,7 +684,7 @@ function ClinicPanel({
           value={input.commissionPercent}
           min={0}
           max={30}
-          hint="Optional assumption only. This is not an established Clinova commission rate."
+          hint="Default Clinova projection uses the clinic recipient fee of 5%. Set this to 0 for a comparison without fees. Calculator figures never change a demonstration agreement."
           onChange={(commissionPercent) => onChange({ commissionPercent })}
         />
         <details className="rounded-2xl border border-[#E5EAE9] p-4">
@@ -1341,7 +1341,7 @@ function VisitingPanel({
         <NumberField label="Transportation cost per assignment (PKR)" value={input.transportPerAssignment} min={0} max={100000} step={100} onChange={(transportPerAssignment) => onChange({ ...input, transportPerAssignment })} />
         <NumberField label="Professional material expenses (PKR)" value={input.materialsPerAssignment} min={0} max={100000} step={100} onChange={(materialsPerAssignment) => onChange({ ...input, materialsPerAssignment })} />
         <NumberField label="Other expenses per assignment (PKR)" value={input.otherPerAssignment} min={0} max={100000} step={100} onChange={(otherPerAssignment) => onChange({ ...input, otherPerAssignment })} />
-        <NumberField label="Optional hypothetical platform fee (%)" value={input.platformFeePercent} min={0} max={30} hint="Optional assumption applied to gross compensation. This is not an established Clinova fee." onChange={(platformFeePercent) => onChange({ ...input, platformFeePercent })} />
+        <NumberField label="Optional hypothetical platform fee (%)" value={input.platformFeePercent} min={0} max={30} hint="Default Clinova projection uses the practitioner recipient fee of 5% on assignment compensation. Set this to 0 for a comparison without fees." onChange={(platformFeePercent) => onChange({ ...input, platformFeePercent })} />
       </div>
       <div className="space-y-4">
         {result ? (

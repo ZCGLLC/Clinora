@@ -1,0 +1,16 @@
+import { describe, expect, it } from "vitest";
+import { offPlatformWarnings } from "@/lib/messages/safety";
+
+describe("off-platform warnings", () => {
+  it("flags phones, emails, WhatsApp, and payment requests", () => {
+    expect(offPlatformWarnings("Call me on 0300 1111222").length).toBeGreaterThan(0);
+    expect(offPlatformWarnings("Write to sara@example.com").length).toBeGreaterThan(0);
+    expect(offPlatformWarnings("Message me on WhatsApp").length).toBeGreaterThan(0);
+    expect(offPlatformWarnings("Please pay by JazzCash").length).toBeGreaterThan(0);
+  });
+
+  it("does not flag ordinary prices, dates, or times", () => {
+    expect(offPlatformWarnings("The agreed amount is Rs 25,000 on 12 January at 10:00.")).toEqual([]);
+    expect(offPlatformWarnings("Session runs 10:00 to 14:00.")).toEqual([]);
+  });
+});

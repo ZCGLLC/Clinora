@@ -7,6 +7,18 @@ import { clinicNav } from "@/components/dashboard/nav-items";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
+import type { DealRecord } from "@/lib/deals/types";
+import type { OpportunityApplication } from "@/types";
+
+function applicantStatus(application: OpportunityApplication, deals: DealRecord[]): string {
+  if (application.status !== "accepted") return application.status;
+  const deal = deals.find((item) => item.applicationId === application.id);
+  if (!deal) return "selected, awaiting agreement and funding";
+  if (["funded", "in_progress", "completion_requested"].includes(deal.status)) return "funded and confirmed";
+  if (deal.status === "released") return "released";
+  if (deal.status === "awaiting_deposit" || deal.status === "funding_pending") return "awaiting deposit";
+  return "selected, awaiting agreement and funding";
+}
 
 export default async function Page() {
   const session = await getSession();
@@ -35,7 +47,7 @@ export default async function Page() {
               return (
                 <div key={application.id} className="rounded-2xl border border-[#E5EAE9] bg-white p-4">
                   <p className="font-medium text-[#102A36]">{prac?.displayName}</p>
-                  <p className="text-sm text-[#64748B]">{opp?.title} · {application.status}</p>
+                  <p className="text-sm text-[#64748B]">{opp?.title} · {applicantStatus(application, store.deals || [])}</p>
                   <p className="mt-2 text-sm text-[#64748B]">{application.coverMessage}</p>
                   {prac ? (
                     <Link href={`/professionals/${prac.id}`} className="mt-2 inline-block text-sm text-[#087F78] hover:underline">

@@ -26,15 +26,12 @@ export const OPPORTUNITY_STATUS_LABELS: Record<EffectiveOpportunityStatus, strin
   archived: "Archived",
 };
 
-function acceptedCount(opportunityId: string, applications: OpportunityApplication[]): number {
-  return applications.filter((item) => item.opportunityId === opportunityId && item.status === "accepted").length;
-}
-
 export function effectiveOpportunityStatus(
   opportunity: Opportunity,
   applications: OpportunityApplication[] = [],
   now = marketplaceNow(),
 ): EffectiveOpportunityStatus {
+  void applications;
   const stored = opportunity.status;
   if (stored === "cancelled") return "cancelled";
   if (stored === "moderated") return "archived";
@@ -45,7 +42,7 @@ export function effectiveOpportunityStatus(
   const start = new Date(opportunity.startAt).getTime();
   const end = new Date(opportunity.endAt).getTime();
   const deadline = new Date(opportunity.applicationDeadline).getTime();
-  const filled = stored === "filled" || acceptedCount(opportunity.id, applications) > 0;
+  const filled = stored === "filled";
 
   if (Number.isNaN(start) || Number.isNaN(end) || Number.isNaN(deadline)) return "expired";
 
