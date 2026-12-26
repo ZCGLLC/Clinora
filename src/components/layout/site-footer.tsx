@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ClinovaLogo } from "@/components/brand/logo";
 import { brand } from "@/lib/brand";
+import { BUILD_ID } from "@/lib/build-id";
 
 const columns = [
   {
@@ -75,7 +76,7 @@ export function SiteFooter() {
           <p>
             © {new Date().getFullYear()} {brand.legalName}. All rights reserved.
           </p>
-          <p>Built for healthcare professionals in Pakistan. Currency: PKR.</p>
+          <p>Built for healthcare professionals in Pakistan. Currency: PKR. Build {BUILD_ID}.</p>
         </div>
       </div>
     </footer>

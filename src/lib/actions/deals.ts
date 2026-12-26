@@ -14,6 +14,8 @@ import {
   resolveDispute,
   respondToOffer,
   sendOffer,
+  removeOwnAttachment,
+  reportConversation,
   setConversationBlock,
   startDeal,
   withdrawAvailable,
@@ -267,6 +269,30 @@ export async function attachDemoFileAction(input: {
   let error: string | undefined;
   await updateDemoStore((store) => {
     const result = attachDemoFile(store, { ...input, senderId: session.userId, now: marketplaceNow() });
+    if (!result.ok) error = result.error;
+  });
+  refreshDeals();
+  return error ? { success: false, error } : { success: true };
+}
+
+export async function reportConversationAction(conversationId: string, reason: string): Promise<DealActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Unauthorized" };
+  let error: string | undefined;
+  await updateDemoStore((store) => {
+    const result = reportConversation(store, { conversationId, userId: session.userId, reason, now: marketplaceNow() });
+    if (!result.ok) error = result.error;
+  });
+  refreshDeals();
+  return error ? { success: false, error } : { success: true };
+}
+
+export async function removeAttachmentAction(messageId: string): Promise<DealActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Unauthorized" };
+  let error: string | undefined;
+  await updateDemoStore((store) => {
+    const result = removeOwnAttachment(store, { messageId, userId: session.userId });
     if (!result.ok) error = result.error;
   });
   refreshDeals();

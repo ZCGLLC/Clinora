@@ -34,6 +34,7 @@ function ensureCollections(store: DemoStore): void {
   store.withdrawals ??= [];
   store.conversationSafety ??= [];
   store.processedActions ??= [];
+  store.complaints ??= [];
 }
 
 function event(
@@ -453,7 +454,7 @@ export function respondToOffer(
     deal.payerUserId,
     "Deposit required",
     "The agreed terms are waiting for a demonstration deposit. The booking is not confirmed yet.",
-    deal.kind === "rental" ? "/dashboard/practitioner/payments" : "/dashboard/clinic/payments",
+    deal.kind === "rental" ? `/dashboard/practitioner/payments/${deal.id}` : `/dashboard/clinic/payments/${deal.id}`,
     input.now,
   );
   return { ok: true, id: deal.id };
@@ -598,7 +599,7 @@ export function fundDeal(
   }
   systemMessage(store, deal.conversationId, "Demonstration deposit received. The engagement is funded and confirmed.", input.now);
   event(store, deal.id, input.actorUserId, "funded", "Simulated payment succeeded for the exact deposit.", input.now, input.idempotencyKey);
-  notify(store, deal.recipientUserId, "Engagement confirmed", "The demonstration deposit is held. This is not real money.", deal.kind === "rental" ? "/dashboard/clinic/payments" : "/dashboard/practitioner/payments", input.now);
+  notify(store, deal.recipientUserId, "Engagement confirmed", "The demonstration deposit is held. This is not real money.", deal.kind === "rental" ? `/dashboard/clinic/payments/${deal.id}` : `/dashboard/practitioner/payments/${deal.id}`, input.now);
   markProcessed(store, input.idempotencyKey);
   return { ok: true, id: deal.id };
 }
@@ -649,7 +650,7 @@ export function requestCompletion(
     `Completion requested. The payer can approve release, or the demo releases after ${deal.autoReleaseAt} unless a dispute is open.`,
     input.now,
   );
-  notify(store, deal.payerUserId, "Completion requested", "Review the demonstration completion request.", deal.kind === "rental" ? "/dashboard/practitioner/payments" : "/dashboard/clinic/payments", input.now);
+  notify(store, deal.payerUserId, "Completion requested", "Review the demonstration completion request.", deal.kind === "rental" ? `/dashboard/practitioner/payments/${deal.id}` : `/dashboard/clinic/payments/${deal.id}`, input.now);
   return { ok: true, id: deal.id };
 }
 
@@ -944,6 +945,53 @@ export function markConversationRead(store: DemoStore, conversationId: string, u
       message.readBy.push(userId);
     }
   }
+}
+
+export function reportConversation(
+  store: DemoStore,
+  input: { conversationId: string; userId: string; reason: string; now: Date },
+): EngineResult {
+  ensureCollections(store);
+  const conversation = store.conversations.find((item) => item.id === input.conversationId);
+  if (!conversation || !conversation.participantIds.includes(input.userId)) {
+    return { ok: false, error: "Conversation not found." };
+  }
+  if (/patient|cnic/i.test(input.reason)) return { ok: false, error: "Do not include patient details in a report." };
+  let safety = store.conversationSafety!.find(
+    (item) => item.conversationId === input.conversationId && item.userId === input.userId,
+  );
+  if (!safety) {
+    safety = { conversationId: input.conversationId, userId: input.userId, blockedUserIds: [], reported: false };
+    store.conversationSafety!.push(safety);
+  }
+  safety.reported = true;
+  store.complaints ??= [];
+  store.complaints.push({
+    id: id("complaint"),
+    subject: "Demonstration conversation report",
+    submittedBy: input.userId,
+    relatedEntityType: "conversation",
+    relatedEntityId: input.conversationId,
+    status: "open",
+    notes: input.reason.trim().slice(0, 400) || "Reported from Messages.",
+    createdAt: input.now.toISOString(),
+  });
+  systemMessage(store, conversation.id, "This conversation was reported. Dispute and payment records stay available.", input.now);
+  return { ok: true };
+}
+
+export function removeOwnAttachment(
+  store: DemoStore,
+  input: { messageId: string; userId: string },
+): EngineResult {
+  const message = store.messages.find((item) => item.id === input.messageId);
+  if (!message || message.senderId !== input.userId || message.kind !== "attachment") {
+    return { ok: false, error: "You can remove only your own demonstration attachment." };
+  }
+  message.kind = "text";
+  message.body = "Demonstration attachment removed.";
+  message.attachment = undefined;
+  return { ok: true };
 }
 
 export function setConversationBlock(

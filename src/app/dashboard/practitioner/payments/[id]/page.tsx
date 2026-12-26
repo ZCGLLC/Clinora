@@ -22,6 +22,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <p className="text-sm text-[#64748B]">{DEAL_STATUS_LABELS[deal.status]}</p>
         <DealActions deal={deal} userId={session.userId} />
         <Link className="text-sm text-[#087F78] hover:underline" href={`/dashboard/practitioner/messages?conversation=${deal.conversationId}`}>Open messages</Link>
+        <Link className="ml-4 text-sm text-[#087F78] hover:underline" href="/dashboard/practitioner/bookings">Open bookings</Link>
         <Link className="ml-4 text-sm text-[#087F78] hover:underline" href={`/dashboard/practitioner/payments/${deal.id}/receipt`}>Download demo receipt</Link>
         <ol className="space-y-2 text-sm text-[#64748B]">
           {events.map((event) => (

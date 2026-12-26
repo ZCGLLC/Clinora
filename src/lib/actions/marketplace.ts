@@ -11,7 +11,7 @@ import type { Opportunity, Specialty } from "@/types";
 import { marketplaceNow } from "@/lib/marketplace/clock";
 import { opportunityApplicationBlock } from "@/lib/opportunities/lifecycle";
 import { applicationEligibility } from "@/lib/opportunities/eligibility";
-import { createDeal, postTextMessage, respondToOffer } from "@/lib/deals/engine";
+import { createDeal, ensureConversation, postTextMessage, respondToOffer } from "@/lib/deals/engine";
 import { quoteSettlement } from "@/lib/money/settlement";
 import { practitionerAvailableForSession } from "@/lib/demo/hours";
 
@@ -373,6 +373,30 @@ export async function applyToOpportunity(input: {
         createdAt: now,
       });
     }
+    if (clinic) {
+      const conversation = ensureConversation(s, {
+        participantIds: [clinic.ownerUserId, practitioner.userId],
+        subject: `Assignment · ${opportunity.title}`,
+        contextType: "opportunity",
+        contextId: `${opportunity.id}:${practitioner.id}`,
+        now: marketplaceNow(),
+      });
+      postTextMessage(s, {
+        conversationId: conversation.id,
+        senderId: session.userId,
+        body: (input.coverMessage.trim() || "Application submitted for this demonstration assignment.").slice(0, DEMO_LIMITS.messageLength),
+        now: marketplaceNow(),
+      });
+      s.notifications.push({
+        id: `notif-${crypto.randomUUID()}`,
+        userId: clinic.ownerUserId,
+        title: "Application conversation opened",
+        body: `${practitioner.displayName} can now negotiate in Messages.`,
+        href: `/dashboard/clinic/messages?conversation=${conversation.id}`,
+        read: false,
+        createdAt: now,
+      });
+    }
   });
 
   revalidatePath(`/opportunities/${input.opportunityId}`);
@@ -514,9 +538,35 @@ export async function invitePractitioner(input: {
       createdAt: now,
       updatedAt: now,
     });
+    const practitioner = s.practitioners.find((item) => item.id === input.practitionerId);
+    if (practitioner) {
+      const conversation = ensureConversation(s, {
+        participantIds: [clinic.ownerUserId, practitioner.userId],
+        subject: `Invitation · ${opportunity.title}`,
+        contextType: "invitation",
+        contextId: id,
+        now: marketplaceNow(),
+      });
+      postTextMessage(s, {
+        conversationId: conversation.id,
+        senderId: session.userId,
+        body: input.message.trim().slice(0, DEMO_LIMITS.messageLength) || "Invitation to a demonstration assignment.",
+        now: marketplaceNow(),
+      });
+      s.notifications.push({
+        id: `notif-${crypto.randomUUID()}`,
+        userId: practitioner.userId,
+        title: "Clinic invitation",
+        body: `${clinic.name} invited you to ${opportunity.title}.`,
+        href: `/dashboard/practitioner/messages?conversation=${conversation.id}`,
+        read: false,
+        createdAt: now,
+      });
+    }
   });
   revalidatePath("/dashboard/clinic/applicants");
   revalidatePath("/dashboard/practitioner/invitations");
+  revalidatePath("/dashboard/practitioner/messages");
   return { success: true, id };
 }
 

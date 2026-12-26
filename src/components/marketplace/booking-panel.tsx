@@ -110,7 +110,7 @@ export function BookingPanel({
         includeConsumables,
       });
       if (result.success) {
-        setMessage("Booking request submitted.");
+        setMessage("Booking request submitted. Confirmation waits for the demonstration deposit.");
         return;
       }
       setMessage(result.error || "Request failed.");
@@ -238,7 +238,7 @@ export function BookingPanel({
         {validation && !submitted ? <p className="text-sm text-[#B45309]">{validation}</p> : null}
         {message ? <p className="text-sm text-[#64748B]">{message}</p> : null}
         <p className="text-xs text-[#64748B]">
-          Requests require a verified practitioner account. Confirmed sessions cannot overlap on the same resource.
+          Requests require a verified practitioner account. The session is confirmed only after the demonstration deposit succeeds. Confirmed sessions cannot overlap on the same resource.
         </p>
       </div>
     </div>

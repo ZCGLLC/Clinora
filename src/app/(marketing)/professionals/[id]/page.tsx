@@ -11,6 +11,8 @@ import { marketplaceMetrics } from "@/lib/marketplace/metrics";
 import { formatHours } from "@/lib/format";
 import { reputationFromStore } from "@/lib/reputation/dataset";
 import type { CredentialCheckStatus } from "@/types";
+import { getSession } from "@/lib/auth/session";
+import { OpenConversationButton } from "@/components/marketplace/open-conversation-button";
 
 const checkLabels: Record<string, string> = {
   identity: "Identity",
@@ -35,6 +37,8 @@ export default async function ProfessionalDetailPage({
   if (!data || !data.public) notFound();
   const { practitioner, store } = data;
   const reputation = marketplaceMetrics(reputationFromStore(store), "practitioner", practitioner.id);
+  const session = await getSession();
+  const clinicOwner = Boolean(session?.roles.includes("clinic_owner"));
 
   return (
     <div className="container-page py-12 md:py-16">
@@ -60,9 +64,19 @@ export default async function ProfessionalDetailPage({
             {practitioner.isDemo ? <Badge variant="warning">Demo profile</Badge> : null}
           </div>
           <div className="mt-6 grid gap-2">
-            <Button asChild><Link href="/login">Invite to opportunity</Link></Button>
-            <Button asChild variant="outline"><Link href="/login">Request availability</Link></Button>
-            <Button asChild variant="outline"><Link href="/login">Send message</Link></Button>
+            <Button asChild><Link href={clinicOwner ? "/dashboard/clinic/opportunities" : "/login"}>{clinicOwner ? "Invite from an opportunity" : "Invite to opportunity"}</Link></Button>
+            <Button asChild variant="outline"><Link href={clinicOwner ? "/dashboard/clinic/availability" : "/login"}>Request availability</Link></Button>
+            {clinicOwner ? (
+              <OpenConversationButton
+                otherUserId={practitioner.userId}
+                subject={`Inquiry · ${practitioner.displayName}`}
+                contextType="inquiry"
+                contextId={practitioner.id}
+                messagesPath="/dashboard/clinic/messages"
+              />
+            ) : (
+              <Button asChild variant="outline"><Link href="/login">Send message</Link></Button>
+            )}
             <Button asChild variant="ghost"><Link href={`/professionals/compare?ids=${practitioner.id}`}>Compare professional</Link></Button>
           </div>
           <dl className="mt-8 space-y-3 text-sm">

@@ -53,10 +53,14 @@ export function DealActions({ deal, userId }: { deal: DealRecord; userId: string
         {payer && deal.status === "completion_requested" ? (
           <Button type="button" onClick={() => run(releaseDealAction(deal.id, `release:${deal.id}`))}>Approve release</Button>
         ) : null}
-        <Button type="button" variant="outline" onClick={() => run(cancelDealAction(deal.id, ["funded", "in_progress", "completion_requested"].includes(deal.status), `cancel:${deal.id}`))}>
-          {["funded", "in_progress", "completion_requested"].includes(deal.status) ? "Cancel and refund deposit" : "Withdraw before funding"}
-        </Button>
-        <Button type="button" variant="ghost" onClick={() => run(disputeDealAction(deal.id, "Demonstration dispute opened from the transaction."))}>Open dispute</Button>
+        {!deal.settled ? (
+          <Button type="button" variant="outline" onClick={() => run(cancelDealAction(deal.id, ["funded", "in_progress", "completion_requested"].includes(deal.status), `cancel:${deal.id}`))}>
+            {["funded", "in_progress", "completion_requested"].includes(deal.status) ? "Cancel and refund deposit" : "Withdraw before funding"}
+          </Button>
+        ) : null}
+        {["funded", "in_progress", "completion_requested", "disputed"].includes(deal.status) ? (
+          <Button type="button" variant="ghost" onClick={() => run(disputeDealAction(deal.id, "Demonstration dispute opened from the transaction."))}>Open dispute</Button>
+        ) : null}
       </div>
       {deal.autoReleaseAt ? <p className="text-sm text-[#64748B]">Demo auto-release deadline: {deal.autoReleaseAt}</p> : null}
       {confirm && deal.quote ? (
@@ -65,6 +69,8 @@ export function DealActions({ deal, userId }: { deal: DealRecord; userId: string
           <div className="mt-2 flex flex-wrap gap-2">
             <Button type="button" onClick={() => run(fundDealAction({ dealId: deal.id, amountPaisa: deal.quote!.depositPaisa, outcome: "succeeded", idempotencyKey: `fund:${deal.id}` }))}>Confirm successful payment</Button>
             <Button type="button" variant="outline" onClick={() => run(fundDealAction({ dealId: deal.id, amountPaisa: deal.quote!.depositPaisa, outcome: "failed", idempotencyKey: `fail:${deal.id}:${Date.now()}` }))}>Simulate failure</Button>
+            <Button type="button" variant="outline" onClick={() => run(fundDealAction({ dealId: deal.id, amountPaisa: deal.quote!.depositPaisa, outcome: "pending", idempotencyKey: `pending:${deal.id}:${Date.now()}` }))}>Simulate pending</Button>
+            <Button type="button" variant="ghost" onClick={() => run(fundDealAction({ dealId: deal.id, amountPaisa: deal.quote!.depositPaisa, outcome: "cancelled", idempotencyKey: `cancel-pay:${deal.id}:${Date.now()}` }))}>Simulate cancelled payment</Button>
             <Button type="button" variant="ghost" onClick={() => setConfirm(false)}>Cancel checkout</Button>
           </div>
         </div>

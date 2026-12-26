@@ -190,9 +190,11 @@ export default async function ClinicDetailPage({
               </section>
             ) : null}
 
-            <Button asChild variant="outline" className="mt-8">
-              <Link href="/login">Contact clinic</Link>
-            </Button>
+            {session?.roles.includes("practitioner") ? null : (
+              <Button asChild variant="outline" className="mt-8">
+                <Link href="/login">Contact clinic</Link>
+              </Button>
+            )}
           </div>
 
           <div className="lg:sticky lg:top-24 lg:self-start">

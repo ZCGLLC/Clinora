@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Inbox } from "lucide-react";
 import { BookingActions } from "@/components/dashboard/booking-actions";
@@ -7,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { formatDateTime, formatPKR } from "@/lib/utils";
+import { DEAL_STATUS_LABELS } from "@/lib/deals/types";
 
 export default async function Page() {
   const session = await getSession();
@@ -23,14 +25,15 @@ export default async function Page() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Bookings</h1>
-          <p className="mt-1 text-sm text-[#64748B]">Pending requests, upcoming sessions and completed bookings. Requested amounts are not collected revenue.</p>
+          <p className="mt-1 text-sm text-[#64748B]">Requests stay unconfirmed until the demonstration deposit succeeds. Requested amounts are not collected revenue.</p>
         </div>
         {bookings.length === 0 ? (
           <EmptyState icon={Inbox} title="No Booking Requests" description="Incoming practitioner booking requests will appear here." />
         ) : (
           ([
             ["Pending Booking Requests", bookings.filter((booking) => booking.status === "requested")],
-            ["Upcoming Bookings", bookings.filter((booking) => booking.status === "approved")],
+            ["Awaiting Deposit", bookings.filter((booking) => booking.status === "awaiting_deposit")],
+            ["Confirmed Bookings", bookings.filter((booking) => booking.status === "approved" || booking.status === "funded" || booking.status === "in_progress")],
             ["Completed Bookings", bookings.filter((booking) => booking.status === "completed")],
           ] as const).map(([title, group]) => (
             <section key={title} className="space-y-3">
@@ -38,13 +41,18 @@ export default async function Page() {
               {group.length === 0 ? <p className="text-sm text-[#64748B]">None in this demonstration list.</p> : group.map((booking) => {
                 const prac = store.practitioners.find((p) => p.id === booking.practitionerId);
                 const resource = store.resources.find((r) => r.id === booking.resourceId);
+                const deal = store.deals?.find((item) => item.bookingId === booking.id);
                 return (
                   <div key={booking.id} className="rounded-2xl border border-[#E5EAE9] bg-white p-4">
                     <p className="font-medium text-[#102A36]">{prac?.displayName}</p>
                     <p className="text-sm text-[#64748B]">
-                      {resource?.name} · {booking.status} · {formatDateTime(booking.startAt)} · {formatPKR(booking.totalPrice)}
+                      {resource?.name} · {deal ? DEAL_STATUS_LABELS[deal.status] : booking.status} · {formatDateTime(booking.startAt)} · {formatPKR(booking.totalPrice)}
                     </p>
                     {booking.status === "requested" ? <BookingActions bookingId={booking.id} /> : null}
+                    <div className="mt-2 flex flex-wrap gap-3 text-sm">
+                      {deal ? <Link href={`/dashboard/clinic/payments/${deal.id}`} className="text-[#087F78] hover:underline">Open payment</Link> : null}
+                      {deal ? <Link href={`/dashboard/clinic/messages?conversation=${deal.conversationId}`} className="text-[#087F78] hover:underline">Open messages</Link> : null}
+                    </div>
                   </div>
                 );
               })}

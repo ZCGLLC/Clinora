@@ -3,6 +3,8 @@ import {
   cancelDeal,
   createDeal,
   fundDeal,
+  removeOwnAttachment,
+  reportConversation,
   openDispute,
   releaseDeal,
   requestCompletion,
@@ -311,5 +313,32 @@ describe("deal lifecycle", () => {
     expect(refund).toBe(1_575_000);
     expect(payout).toBe(950_000);
     expect(fees).toBe(100_000);
+  });
+
+  it("keeps a reported conversation available and lets a sender remove only their attachment", () => {
+    const data = store();
+    data.conversations.push({
+      id: "conv-1",
+      participantIds: ["user-prac-1", "user-clinic-1"],
+      subject: "Demonstration thread",
+      updatedAt: NOW.toISOString(),
+      createdAt: NOW.toISOString(),
+    });
+    data.messages.push({
+      id: "msg-file",
+      conversationId: "conv-1",
+      senderId: "user-prac-1",
+      body: "Demonstration room photo",
+      createdAt: NOW.toISOString(),
+      readBy: ["user-prac-1"],
+      kind: "attachment",
+      attachment: { fileName: "sample-room.png", mimeType: "image/png", sizeBytes: 1200, href: "/demo/attachments/sample-room.png" },
+    });
+    expect(reportConversation(data, { conversationId: "conv-1", userId: "user-clinic-1", reason: "Demonstration report", now: NOW }).ok).toBe(true);
+    expect(data.complaints?.[0]?.relatedEntityId).toBe("conv-1");
+    expect(removeOwnAttachment(data, { messageId: "msg-file", userId: "user-clinic-1" }).ok).toBe(false);
+    expect(removeOwnAttachment(data, { messageId: "msg-file", userId: "user-prac-1" }).ok).toBe(true);
+    expect(data.messages[0]?.attachment).toBeUndefined();
+    expect(data.messages[0]?.body).toBe("Demonstration attachment removed.");
   });
 });

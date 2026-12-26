@@ -140,5 +140,4 @@ export const DEAL_STATUS_LABELS: Record<DealStatus, string> = {
 
 export const AUTO_RELEASE_HOURS = 48;
 export const OFFER_LIFETIME_HOURS = 48;
-export const DEMO_BUILD_ID = "clinova-demo-3.2";
 export const DEMO_MONEY_NOTICE = "Demo only. No real money moves and no messages leave this demo.";

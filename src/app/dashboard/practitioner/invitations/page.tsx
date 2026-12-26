@@ -1,6 +1,9 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Inbox } from "lucide-react";
 import { DashboardShell } from "@/components/dashboard/shell";
+import { InvitationActions } from "@/components/dashboard/invitation-actions";
+import { OpenConversationButton } from "@/components/marketplace/open-conversation-button";
 import { practitionerNav } from "@/components/dashboard/nav-items";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getSession } from "@/lib/auth/session";
@@ -18,19 +21,37 @@ export default async function Page() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Invitations</h1>
-          <p className="mt-1 text-sm text-[#64748B]">Fictional demonstration records for product exploration.</p>
+          <p className="mt-1 text-sm text-[#64748B]">Clinic invitations stay free. A booking is confirmed only after the demonstration deposit.</p>
         </div>
-        
+
         {invitations.length === 0 ? (
           <EmptyState icon={Inbox} title="No Invitations" description="Clinic invitations will appear here." />
         ) : (
           <div className="space-y-3">
-            {invitations.map((i) => (
-              <div key={i.id} className="rounded-2xl border border-[#E5EAE9] bg-white p-4">
-                <p className="font-medium text-[#102A36]">{i.message}</p>
-                <p className="text-sm text-[#64748B]">{i.status}</p>
-              </div>
-            ))}
+            {invitations.map((invitation) => {
+              const clinic = store.clinics.find((item) => item.id === invitation.clinicId);
+              const opportunity = store.opportunities.find((item) => item.id === invitation.opportunityId);
+              return (
+                <div key={invitation.id} className="rounded-2xl border border-[#E5EAE9] bg-white p-4">
+                  <p className="font-medium text-[#102A36]">{opportunity?.title || "Demonstration invitation"}</p>
+                  <p className="mt-1 text-sm text-[#64748B]">{invitation.message}</p>
+                  <p className="text-sm text-[#64748B]">{clinic?.name} · {invitation.status}</p>
+                  {opportunity ? <Link href={`/opportunities/${opportunity.id}`} className="mt-2 inline-block text-sm text-[#087F78] hover:underline">View listing</Link> : null}
+                  {clinic ? (
+                    <div className="mt-3">
+                      <OpenConversationButton
+                        otherUserId={clinic.ownerUserId}
+                        subject={`Invitation · ${opportunity?.title || clinic.name}`}
+                        contextType="invitation"
+                        contextId={invitation.id}
+                        messagesPath="/dashboard/practitioner/messages"
+                      />
+                    </div>
+                  ) : null}
+                  <InvitationActions invitationId={invitation.id} status={invitation.status} />
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

@@ -6,6 +6,8 @@ import {
   attachDemoFileAction,
   blockConversationAction,
   markThreadRead,
+  removeAttachmentAction,
+  reportConversationAction,
   respondToOfferAction,
   sendOfferAction,
 } from "@/lib/actions/deals";
@@ -14,6 +16,7 @@ import { OFF_PLATFORM_GUIDANCE, offPlatformWarnings } from "@/lib/messages/safet
 import { formatPkrFromPaisa, quoteSettlementFromPaisa } from "@/lib/money/settlement";
 import { DEAL_STATUS_LABELS, DEMO_MONEY_NOTICE, type DealOffer, type DealRecord } from "@/lib/deals/types";
 import { Button } from "@/components/ui/button";
+import { DealActions } from "@/components/dashboard/deal-actions";
 import type { Conversation, Message } from "@/types";
 
 function karachiTime(iso: string): string {
@@ -149,11 +152,23 @@ export function MessageInbox({
         </button>
         <p className="text-xs text-[#64748B]">{DEMO_MONEY_NOTICE}</p>
         {deal ? (
-          <div className="mt-3 rounded-xl bg-[#FAFBFA] p-3 text-sm">
-            <p className="font-medium text-[#102A36]">{DEAL_STATUS_LABELS[deal.status]}</p>
-            <a className="text-[#087F78] hover:underline" href={`${paymentsBase}/${deal.id}`}>
-              Open transaction
-            </a>
+          <div className="mt-3 space-y-3">
+            <div className="rounded-xl bg-[#FAFBFA] p-3 text-sm">
+              <p className="font-medium text-[#102A36]">{DEAL_STATUS_LABELS[deal.status]}</p>
+              {["awaiting_deposit", "funding_pending"].includes(deal.status) ? (
+                <p className="mt-1 text-[#64748B]">
+                  {deal.payerUserId === currentUserId
+                    ? "Agreement accepted. Fund the demonstration deposit to confirm this booking."
+                    : "Waiting for the payer to fund the demonstration deposit. This is not confirmed yet."}
+                </p>
+              ) : null}
+              <a className="text-[#087F78] hover:underline" href={`${paymentsBase}/${deal.id}`}>
+                Open transaction
+              </a>
+            </div>
+            {["awaiting_deposit", "funding_pending"].includes(deal.status) ? (
+              <DealActions deal={deal} userId={currentUserId} />
+            ) : null}
           </div>
         ) : null}
         <div className="mt-4 space-y-3">
@@ -192,7 +207,12 @@ export function MessageInbox({
                   <p>{message.body}</p>
                 )}
                 {message.attachment ? (
-                  <a className="mt-1 block underline" href={message.attachment.href}>{message.attachment.fileName}</a>
+                  <span className="mt-1 block">
+                    <a className="underline" href={message.attachment.href}>{message.attachment.fileName}</a>
+                    {mine ? (
+                      <button type="button" className="ml-2 underline" onClick={() => removeAttachmentAction(message.id).then(() => router.refresh())}>Remove</button>
+                    ) : null}
+                  </span>
                 ) : null}
                 <p className={`mt-1 text-[11px] ${mine && message.kind !== "system" ? "text-white/70" : "text-[#64748B]"}`}>
                   {message.kind === "system" ? "Clinova demo" : mine ? "You" : "Other party"} · {karachiTime(message.createdAt)} PKT
@@ -299,6 +319,13 @@ export function MessageInbox({
               }}
             >
               Block
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => reportConversationAction(activeId, "Reported from the demonstration inbox.").then(() => router.refresh())}
+            >
+              Report
             </Button>
           </div>
         </form>
