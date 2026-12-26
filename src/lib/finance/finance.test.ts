@@ -251,6 +251,7 @@ describe("employment, ownership, and visiting", () => {
       platformFeePercent: 5,
     });
     expect(withFee?.monthlyPlatformFee).toBe(3750);
+    expect(withFee?.monthlyExpenses).toBe(7500);
     expect(withFee?.monthlyNet).toBe(63750);
   });
 

@@ -209,7 +209,7 @@ describe("deal lifecycle", () => {
     expect(again.ok).toBe(true);
     expect(data.paymentAttempts?.filter((item) => item.status === "succeeded")).toHaveLength(1);
     expect(startDeal(data, { dealId: deal.id, actorUserId: "user-clinic-1", now: new Date("2026-12-29T05:05:00.000Z") }).ok).toBe(true);
-    expect(requestCompletion(data, { dealId: deal.id, actorUserId: "user-prac-1", note: "Session finished.", now: new Date("2026-12-29T07:05:00.000Z") }).ok).toBe(true);
+    expect(requestCompletion(data, { dealId: deal.id, actorUserId: "user-prac-1", note: "Demonstration session completed. No patient information included.", now: new Date("2026-12-29T07:05:00.000Z") }).ok).toBe(true);
     expect(releaseDeal(data, { dealId: deal.id, actorUserId: "user-clinic-1", idempotencyKey: "rel-1", now: new Date("2026-12-29T08:00:00.000Z") }).ok).toBe(true);
     const available = data.ledger!.filter((item) => item.userId === "user-prac-1" && item.bucket === "available").reduce((sum, item) => sum + item.amountPaisa, 0);
     const fees = data.ledger!.filter((item) => item.bucket === "platform_fees").reduce((sum, item) => sum + item.amountPaisa, 0);

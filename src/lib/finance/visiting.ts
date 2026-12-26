@@ -76,9 +76,8 @@ export function calculateVisiting(input: VisitingInput): VisitingCalculation | n
   const expensesPerAssignment =
     input.transportPerAssignment +
     input.materialsPerAssignment +
-    input.otherPerAssignment +
-    platformFee;
-  const netPerAssignment = grossPerAssignment - expensesPerAssignment;
+    input.otherPerAssignment;
+  const netPerAssignment = grossPerAssignment - expensesPerAssignment - platformFee;
   const monthlyHours = input.assignmentsPerMonth * input.hoursPerAssignment;
   const monthlyNet = netPerAssignment * input.assignmentsPerMonth;
 

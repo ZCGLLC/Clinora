@@ -44,7 +44,7 @@ export function DealActions({ deal, userId }: { deal: DealRecord; userId: string
         {payer && ["awaiting_deposit", "funding_pending"].includes(deal.status) ? (
           <Button type="button" onClick={() => setConfirm(true)}>Fund demonstration deposit</Button>
         ) : null}
-        {["funded", "in_progress"].includes(deal.status) ? (
+        {deal.status === "funded" ? (
           <Button type="button" variant="outline" onClick={() => run(startDealAction(deal.id))}>Start session</Button>
         ) : null}
         {deal.recipientUserId === userId && ["funded", "in_progress"].includes(deal.status) ? (

@@ -606,7 +606,6 @@ export function fundDeal(
       note.read = true;
     }
   }
-  notify(store, deal.payerUserId, "Deposit received", "The demonstration deposit is held. This is not real money.", deal.kind === "rental" ? `/dashboard/practitioner/payments/${deal.id}` : `/dashboard/clinic/payments/${deal.id}`, input.now);
   notify(store, deal.recipientUserId, "Engagement confirmed", "The demonstration deposit is held. This is not real money.", deal.kind === "rental" ? `/dashboard/clinic/payments/${deal.id}` : `/dashboard/practitioner/payments/${deal.id}`, input.now);
   markProcessed(store, input.idempotencyKey);
   return { ok: true, id: deal.id };
@@ -641,8 +640,8 @@ export function requestCompletion(
   if (deal.status !== "in_progress" && deal.status !== "funded") {
     return { ok: false, error: "Completion can be requested only after the engagement is funded." };
   }
-  if (/patient|diagnosis|treatment photo/i.test(input.note)) {
-    return { ok: false, error: "Keep the completion note free of patient information." };
+  if (/\b(patient name|patient id|cnic|diagnosis|treatment photo)\b/i.test(input.note)) {
+    return { ok: false, error: "Keep the completion note free of patient details." };
   }
   const requestedAt = input.now.toISOString();
   const later = Math.max(new Date(deal.sessionEndAt).getTime(), input.now.getTime());

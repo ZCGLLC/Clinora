@@ -1356,7 +1356,8 @@ function VisitingPanel({
             <Metric label="Monthly materials" value={formatMoney(result.monthlyMaterials)} />
             <Metric label="Monthly other expenses" value={formatMoney(result.monthlyOther)} />
             <Metric label="Monthly platform fees" value={formatMoney(result.monthlyPlatformFee)} />
-            <Metric label="Total professional expenses" value={formatMoney(result.monthlyExpenses)} />
+            <Metric label="Operating expenses before Clinova fees" value={formatMoney(result.monthlyExpenses)} />
+            <Metric label="Earnings before Clinova fees" value={formatMoney(result.monthlyGross - result.monthlyExpenses)} />
             <BreakdownChart
               title="Visiting Assignment Expense Breakdown"
               rows={[
