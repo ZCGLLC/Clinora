@@ -4,8 +4,10 @@ import {
   createDeal,
   fundDeal,
   removeOwnAttachment,
+  postTextMessage,
   reportConversation,
   openDispute,
+  sendOffer,
   releaseDeal,
   requestCompletion,
   resolveDispute,
@@ -340,5 +342,58 @@ describe("deal lifecycle", () => {
     expect(removeOwnAttachment(data, { messageId: "msg-file", userId: "user-prac-1" }).ok).toBe(true);
     expect(data.messages[0]?.attachment).toBeUndefined();
     expect(data.messages[0]?.body).toBe("Demonstration attachment removed.");
+  });
+
+  it("stops a conversation once the demonstration message limit is reached", () => {
+    const data = store();
+    data.messages = Array.from({ length: 200 }, (_, index) => ({
+      id: `msg-${index}`,
+      conversationId: "conv-1",
+      senderId: "user-prac-1",
+      body: "Earlier demonstration message",
+      createdAt: NOW.toISOString(),
+      readBy: ["user-prac-1"],
+      kind: "text" as const,
+    }));
+    const blocked = postTextMessage(data, {
+      conversationId: "conv-1",
+      senderId: "user-clinic-1",
+      body: "One more demonstration message",
+      now: NOW,
+    });
+    expect(blocked.ok).toBe(false);
+    expect(data.messages).toHaveLength(200);
+  });
+
+  it("rejects an offer whose terms are empty", () => {
+    const data = store();
+    const created = createDeal(data, {
+      kind: "assignment",
+      clinicId: "clinic-1",
+      practitionerId: "prac-1",
+      opportunityId: "opp-1",
+      startAt: "2026-12-29T05:00:00.000Z",
+      endAt: "2026-12-29T07:00:00.000Z",
+      basePaisa: 2_500_000,
+      serviceOrResource: "Visiting Endodontist Required",
+      location: "Malir Cantt, Karachi",
+      extras: [],
+      terms: "Fixed demonstration assignment.",
+      senderUserId: "user-clinic-1",
+      now: NOW,
+    });
+    expect(created.ok).toBe(true);
+    const rejected = sendOffer(data, {
+      dealId: created.ok ? created.id! : "",
+      senderUserId: "user-clinic-1",
+      basePaisa: 2_500_000,
+      startAt: "2026-12-30T05:00:00.000Z",
+      endAt: "2026-12-30T07:00:00.000Z",
+      extras: [],
+      terms: "   ",
+      now: NOW,
+    });
+    expect(rejected.ok).toBe(false);
+    expect(data.offers).toHaveLength(1);
   });
 });

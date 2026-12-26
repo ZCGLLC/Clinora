@@ -5,6 +5,7 @@ import { refreshDemoOpportunityDates } from "@/lib/opportunities/lifecycle";
 import { reconcileDeals } from "@/lib/deals/engine";
 import { marketplaceNow, setDemoClock } from "@/lib/marketplace/clock";
 import { sql } from "@/lib/db";
+import { DEMO_LIMITS, keepNewest } from "@/lib/demo/limits";
 import type { DemoStore } from "@/types";
 
 /**
@@ -112,6 +113,11 @@ export async function updateDemoStore(
   writeQueue = writeQueue.then(async () => {
     const store = await ensureStore();
     await mutator(store);
+    store.notifications = keepNewest(store.notifications, DEMO_LIMITS.notificationsTotal);
+    store.dealEvents = keepNewest(store.dealEvents, DEMO_LIMITS.dealEventsTotal);
+    store.ledger = keepNewest(store.ledger, DEMO_LIMITS.ledgerTotal);
+    store.paymentAttempts = keepNewest(store.paymentAttempts, DEMO_LIMITS.paymentAttemptsTotal);
+    store.processedActions = keepNewest(store.processedActions, DEMO_LIMITS.processedActionsTotal);
     await writeStore(store);
     updated = store;
   });

@@ -13,6 +13,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const store = await getDemoStore();
   const conversations = store.conversations.filter((item) => item.participantIds.includes(session.userId));
   const ids = new Set(conversations.map((item) => item.id));
+  const deals = (store.deals || []).filter((item) => item.practitionerUserId === session.userId && ids.has(item.conversationId));
+  const dealIds = new Set(deals.map((item) => item.id));
   return (
     <DashboardShell session={session} title="Practitioner" items={practitionerNav}>
       <div className="space-y-6">
@@ -24,8 +26,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           conversations={conversations}
           messages={store.messages.filter((item) => ids.has(item.conversationId))}
           currentUserId={session.userId}
-          deals={(store.deals || []).filter((item) => item.practitionerUserId === session.userId)}
-          offers={store.offers || []}
+          deals={deals}
+          offers={(store.offers || []).filter((item) => dealIds.has(item.dealId))}
           initialConversationId={conversation}
           paymentsBase="/dashboard/practitioner/payments"
         />

@@ -141,6 +141,7 @@ export async function createBookingRequest(input: {
     return { success: false, error: "The booking price could not be calculated." };
   }
 
+  let bookingError: string | undefined;
   await updateDemoStore((s) => {
     s.bookings.push({
       id,
@@ -176,6 +177,11 @@ export async function createBookingRequest(input: {
       senderUserId: session.userId,
       now: marketplaceNow(),
     });
+    if (!created.ok) {
+      bookingError = created.error;
+      s.bookings = s.bookings.filter((item) => item.id !== id);
+      return;
+    }
     if (created.ok && clinicForHours.bookingMode === "instant" && created.id) {
       const deal = s.deals?.find((item) => item.id === created.id);
       const offer = s.offers?.find((item) => item.id === deal?.activeOfferId);
@@ -201,6 +207,7 @@ export async function createBookingRequest(input: {
     }
   });
 
+  if (bookingError) return { success: false, error: bookingError };
   revalidatePath("/dashboard/clinic/bookings");
   revalidatePath("/dashboard/practitioner/bookings");
   return { success: true, id };
@@ -297,7 +304,7 @@ export async function toggleFavorite(input: {
     );
     if (existing) {
       s.favorites = s.favorites.filter((f) => f.id !== existing.id);
-    } else {
+    } else if (s.favorites.length < DEMO_LIMITS.favoritesTotal) {
       s.favorites.push({
         id: `fav-${crypto.randomUUID()}`,
         userId: session.userId,
@@ -346,12 +353,29 @@ export async function applyToOpportunity(input: {
   }
   const blocked = opportunityApplicationBlock(opportunity, store.applications, practitioner.id);
   if (blocked) return { success: false, error: blocked };
+  if (store.applications.length >= DEMO_LIMITS.applicationsTotal) {
+    return { success: false, error: "This demonstration has reached its application limit." };
+  }
 
   const id = `app-${crypto.randomUUID()}`;
   const now = new Date().toISOString();
   const clinic = store.clinics.find((c) => c.id === opportunity.clinicId);
 
+  let conversationBlocked = false;
   await updateDemoStore((s) => {
+    if (clinic) {
+      const conversation = ensureConversation(s, {
+        participantIds: [clinic.ownerUserId, practitioner.userId],
+        subject: `Assignment · ${opportunity.title}`,
+        contextType: "opportunity",
+        contextId: `${opportunity.id}:${practitioner.id}`,
+        now: marketplaceNow(),
+      });
+      if (!conversation) {
+        conversationBlocked = true;
+        return;
+      }
+    }
     s.applications.push({
       id,
       opportunityId: input.opportunityId,
@@ -381,6 +405,7 @@ export async function applyToOpportunity(input: {
         contextId: `${opportunity.id}:${practitioner.id}`,
         now: marketplaceNow(),
       });
+      if (!conversation) return;
       postTextMessage(s, {
         conversationId: conversation.id,
         senderId: session.userId,
@@ -398,6 +423,9 @@ export async function applyToOpportunity(input: {
       });
     }
   });
+  if (conversationBlocked) {
+    return { success: false, error: "This demonstration has reached its conversation limit." };
+  }
 
   revalidatePath(`/opportunities/${input.opportunityId}`);
   revalidatePath("/dashboard/practitioner/applications");
@@ -454,6 +482,9 @@ export async function createOpportunity(input: {
   const clinic = store.clinics.find((c) => c.id === input.clinicId);
   if (!clinic || clinic.ownerUserId !== session.userId) {
     return { success: false, error: "You can only post opportunities for your own clinic." };
+  }
+  if (store.opportunities.length >= DEMO_LIMITS.opportunitiesTotal) {
+    return { success: false, error: "This demonstration has reached its opportunity limit." };
   }
   const hoursCheck = sessionWithinClinicHours(clinic, input.startAt, input.endAt);
   if (!hoursCheck.ok) return { success: false, error: hoursCheck.reason };
@@ -525,9 +556,27 @@ export async function invitePractitioner(input: {
   if (!opportunity || !clinic || clinic.ownerUserId !== session.userId) {
     return { success: false, error: "Only the clinic owner can send invitations." };
   }
+  if (store.invitations.length >= DEMO_LIMITS.invitationsTotal) {
+    return { success: false, error: "This demonstration has reached its invitation limit." };
+  }
   const id = `inv-${crypto.randomUUID()}`;
   const now = new Date().toISOString();
+  let conversationBlocked = false;
   await updateDemoStore((s) => {
+    const practitioner = s.practitioners.find((item) => item.id === input.practitionerId);
+    if (practitioner) {
+      const conversation = ensureConversation(s, {
+        participantIds: [clinic.ownerUserId, practitioner.userId],
+        subject: `Invitation · ${opportunity.title}`,
+        contextType: "invitation",
+        contextId: id,
+        now: marketplaceNow(),
+      });
+      if (!conversation) {
+        conversationBlocked = true;
+        return;
+      }
+    }
     s.invitations.push({
       id,
       opportunityId: input.opportunityId,
@@ -538,7 +587,6 @@ export async function invitePractitioner(input: {
       createdAt: now,
       updatedAt: now,
     });
-    const practitioner = s.practitioners.find((item) => item.id === input.practitionerId);
     if (practitioner) {
       const conversation = ensureConversation(s, {
         participantIds: [clinic.ownerUserId, practitioner.userId],
@@ -547,6 +595,7 @@ export async function invitePractitioner(input: {
         contextId: id,
         now: marketplaceNow(),
       });
+      if (!conversation) return;
       postTextMessage(s, {
         conversationId: conversation.id,
         senderId: session.userId,
@@ -564,6 +613,9 @@ export async function invitePractitioner(input: {
       });
     }
   });
+  if (conversationBlocked) {
+    return { success: false, error: "This demonstration has reached its conversation limit." };
+  }
   revalidatePath("/dashboard/clinic/applicants");
   revalidatePath("/dashboard/practitioner/invitations");
   revalidatePath("/dashboard/practitioner/messages");
@@ -587,9 +639,11 @@ export async function reviewApplication(
   await updateDemoStore((s) => {
     const row = s.applications.find((a) => a.id === applicationId);
     if (!row) return;
-    row.status = decision;
-    row.updatedAt = new Date().toISOString();
-    if (decision !== "accepted" || !opportunity) return;
+    if (decision !== "accepted" || !opportunity) {
+      row.status = decision;
+      row.updatedAt = new Date().toISOString();
+      return;
+    }
     const practitioner = s.practitioners.find((item) => item.id === row.practitionerId);
     if (!practitioner) return;
     const created = createDeal(s, {
@@ -608,7 +662,12 @@ export async function reviewApplication(
       senderUserId: session.userId,
       now: marketplaceNow(),
     });
-    if (!created.ok) reviewError = created.error;
+    if (!created.ok) {
+      reviewError = created.error;
+      return;
+    }
+    row.status = "accepted";
+    row.updatedAt = new Date().toISOString();
   });
   if (reviewError) return { success: false, error: reviewError };
   revalidatePath("/dashboard/clinic/applicants");
@@ -640,6 +699,9 @@ export async function createClinicResource(input: {
   if (!resourceType) return { success: false, error: "Enter a resource type." };
   if (!Number.isFinite(input.hourlyPrice) || input.hourlyPrice <= 0) {
     return { success: false, error: "Enter an hourly price greater than zero." };
+  }
+  if (store.resources.length >= DEMO_LIMITS.resourcesTotal) {
+    return { success: false, error: "This demonstration has reached its resource limit." };
   }
   const id = `resource-${crypto.randomUUID()}`;
   await updateDemoStore((s) => {

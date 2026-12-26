@@ -54,9 +54,11 @@ export async function openConversation(input: {
       contextId: input.contextId,
       now: marketplaceNow(),
     });
+    if (!conversation) return;
     conversationId = conversation.id;
   });
   refreshDeals();
+  if (!conversationId) return { success: false, error: "This demonstration has reached its conversation limit." };
   return { success: true, id: conversationId };
 }
 
