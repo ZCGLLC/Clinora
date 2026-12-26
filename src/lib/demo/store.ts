@@ -1,6 +1,7 @@
 import "server-only";
 import { createDemoSeed } from "@/data/demo-seed";
 import { DEMO_SCHEMA_VERSION } from "@/lib/demo/constants";
+import { refreshDemoOpportunityDates } from "@/lib/opportunities/lifecycle";
 import { sql } from "@/lib/db";
 import type { DemoStore } from "@/types";
 
@@ -51,7 +52,11 @@ async function ensureStore(): Promise<DemoStore> {
 }
 
 export async function getDemoStore(): Promise<DemoStore> {
-  return ensureStore();
+  const store = await ensureStore();
+  if (!refreshDemoOpportunityDates(store.opportunities)) return store;
+  return updateDemoStore((current) => {
+    refreshDemoOpportunityDates(current.opportunities);
+  });
 }
 
 export async function updateDemoStore(

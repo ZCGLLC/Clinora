@@ -5,6 +5,7 @@ import { clinicNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { formatDateTime, formatPKR } from "@/lib/utils";
+import { OPPORTUNITY_STATUS_LABELS, effectiveOpportunityStatus } from "@/lib/opportunities/lifecycle";
 
 export default async function Page() {
   const session = await getSession();
@@ -25,7 +26,7 @@ export default async function Page() {
           {opportunities.map((opportunity) => (
             <div key={opportunity.id} className="rounded-2xl border border-[#E5EAE9] bg-white p-4">
               <p className="font-medium text-[#102A36]">{opportunity.title}</p>
-              <p className="text-sm text-[#64748B]">{formatDateTime(opportunity.startAt)} · {formatPKR(opportunity.compensation)} · {opportunity.status}</p>
+              <p className="text-sm text-[#64748B]">{formatDateTime(opportunity.startAt)} · {formatPKR(opportunity.compensation)} · {OPPORTUNITY_STATUS_LABELS[effectiveOpportunityStatus(opportunity, store.applications)]}</p>
             </div>
           ))}
         </div>

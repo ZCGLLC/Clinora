@@ -35,6 +35,10 @@ export type EmploymentComparison = {
   additionalRentalHours: number | null;
   additionalRentalCost: number | null;
   adjustedRequiredMonthlyPatients: number | null;
+  finalRequiredMonthlyPatients: number | null;
+  finalRentalHours: number | null;
+  finalRentalCost: number | null;
+  targetImpossibleReason: string | null;
 };
 
 export function defaultEmploymentInput(): EmploymentInput {
@@ -116,25 +120,45 @@ export function compareEmployment(
   let additionalRentalHours: number | null = null;
   let additionalRentalCost: number | null = null;
   let adjustedRequiredMonthlyPatients = requiredMonthlyPatients;
+  let finalRequiredMonthlyPatients = requiredMonthlyPatients;
+  let finalRentalHours: number | null = schedule
+    ? schedule.rentalHoursPerDay * schedule.workingDays
+    : null;
+  let finalRentalCost: number | null = schedule ? practice.rentalExpenses : null;
+  let targetImpossibleReason: string | null = matchNote;
 
-  if (
-    schedule &&
-    maxMonthlyAppointments !== null &&
-    requiredMonthlyPatients !== null &&
-    requiredMonthlyPatients > maxMonthlyAppointments
-  ) {
-    const requiredMinutes = requiredMonthlyPatients * schedule.appointmentMinutes;
-    const availableMinutes = schedule.rentalHoursPerDay * schedule.workingDays * 60;
-    additionalRentalHours = Math.ceil(((requiredMinutes - availableMinutes) / 60) * 10) / 10;
-    additionalRentalCost = additionalRentalHours * schedule.hourlyRate;
-    if (practice.contributionPerPatient && practice.contributionPerPatient > 0) {
-      adjustedRequiredMonthlyPatients = roundUp(
-        (employmentMonthlyValue + practice.rentalExpenses + additionalRentalCost + practice.additionalExpenses) /
-          practice.contributionPerPatient,
-      );
+  if (practice.contributionPerPatient !== null && practice.contributionPerPatient <= 0) {
+    targetImpossibleReason = matchNote;
+    finalRequiredMonthlyPatients = null;
+  } else if (schedule && practice.contributionPerPatient && practice.contributionPerPatient > 0) {
+    const solved = smallestMatchingAppointments({
+      employmentMonthlyValue,
+      contributionPerPatient: practice.contributionPerPatient,
+      additionalExpenses: practice.additionalExpenses,
+      scheduledRentalCost: practice.rentalExpenses,
+      schedule,
+    });
+    if (solved === null) {
+      targetImpossibleReason =
+        "No whole number of appointments can match the employment income under the entered contribution and rental assumptions.";
+      finalRequiredMonthlyPatients = null;
+      matchNote = targetImpossibleReason;
+    } else {
+      finalRequiredMonthlyPatients = solved.appointments;
+      finalRentalHours = solved.rentalHours;
+      finalRentalCost = solved.rentalCost;
+      adjustedRequiredMonthlyPatients = solved.appointments;
+      if (maxMonthlyAppointments !== null && solved.appointments > maxMonthlyAppointments) {
+        const scheduledHours = schedule.rentalHoursPerDay * schedule.workingDays;
+        additionalRentalHours = Math.round((solved.rentalHours - scheduledHours) * 100) / 100;
+        additionalRentalCost = Math.max(0, solved.rentalCost - practice.rentalExpenses);
+        capacityWarning = `Your current rental schedule accommodates approximately ${maxMonthlyAppointments} appointments per month.`;
+        matchNote = `${capacityWarning} The smallest whole number of appointments that matches employment income, after the extra rental time those appointments require, is ${solved.appointments}. That volume uses about ${formatHoursAndMinutes(solved.rentalHours)} and ${Math.round(solved.rentalCost).toLocaleString("en-PK")} in rental expense. This schedule check is not a clinical recommendation.`;
+        targetImpossibleReason = null;
+      } else {
+        targetImpossibleReason = null;
+      }
     }
-    capacityWarning = `Your current rental schedule accommodates approximately ${maxMonthlyAppointments} appointments per month. Matching your entered employment income would require ${requiredMonthlyPatients} appointments.`;
-    matchNote = `${capacityWarning} Covering that volume would need about ${additionalRentalHours} additional rental hours, adding ${Math.round(additionalRentalCost).toLocaleString("en-PK")} in rental expense. After that cost, the income target is about ${adjustedRequiredMonthlyPatients ?? requiredMonthlyPatients} appointments. This schedule check is not a clinical recommendation.`;
   }
 
   return {
@@ -165,5 +189,37 @@ export function compareEmployment(
     additionalRentalHours,
     additionalRentalCost,
     adjustedRequiredMonthlyPatients,
+    finalRequiredMonthlyPatients,
+    finalRentalHours,
+    finalRentalCost,
+    targetImpossibleReason,
   };
+}
+
+function formatHoursAndMinutes(hours: number): string {
+  const totalMinutes = Math.round(hours * 60);
+  const wholeHours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (minutes === 0) return wholeHours === 1 ? "1 hour" : `${wholeHours} hours`;
+  return `${wholeHours} hours and ${minutes} minutes`;
+}
+
+function smallestMatchingAppointments(input: {
+  employmentMonthlyValue: number;
+  contributionPerPatient: number;
+  additionalExpenses: number;
+  scheduledRentalCost: number;
+  schedule: CapacitySchedule;
+}): { appointments: number; rentalHours: number; rentalCost: number } | null {
+  const scheduledHours = input.schedule.rentalHoursPerDay * input.schedule.workingDays;
+  for (let appointments = 1; appointments <= 5000; appointments += 1) {
+    const rentalHours = (appointments * input.schedule.appointmentMinutes) / 60;
+    const rentalCost =
+      rentalHours > scheduledHours ? rentalHours * input.schedule.hourlyRate : input.scheduledRentalCost;
+    const net = appointments * input.contributionPerPatient - rentalCost - input.additionalExpenses;
+    if (net + 1e-6 >= input.employmentMonthlyValue) {
+      return { appointments, rentalHours: Math.max(rentalHours, scheduledHours), rentalCost };
+    }
+  }
+  return null;
 }

@@ -5,6 +5,8 @@ import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { formatPKR } from "@/lib/utils";
 import { publishedReviewsFor } from "@/lib/reputation/engine";
+import { isOpportunityPubliclyOpen } from "@/lib/opportunities/lifecycle";
+import Link from "next/link";
 import { reputationFromStore } from "@/lib/reputation/dataset";
 
 export default async function Page() {
@@ -18,7 +20,7 @@ export default async function Page() {
   const resources = store.resources.filter((r) => clinicIds.has(r.clinicId));
   const bookings = store.bookings.filter((b) => clinicIds.has(b.clinicId));
   const completedEngagements = (store.engagements || []).filter((item) => clinicIds.has(item.clinicId) && item.status === "completed");
-  const opportunities = store.opportunities.filter((o) => clinicIds.has(o.clinicId) && o.status === "open");
+  const opportunities = store.opportunities.filter((o) => clinicIds.has(o.clinicId) && isOpportunityPubliclyOpen(o, store.applications));
   const approved = bookings.filter((b) => b.status === "approved" || b.status === "completed");
   const approvedHours = approved.reduce((sum, b) => {
     return sum + (new Date(b.endAt).getTime() - new Date(b.startAt).getTime()) / 3600000;
@@ -42,20 +44,20 @@ export default async function Page() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
-            ["Available chair hours", availableHours],
-            ["Booked chair hours", Math.round(approvedHours)],
-            ["Chair utilization %", utilization],
-            ["Pending requests", bookings.filter((b) => b.status === "requested").length],
-            ["Upcoming assignments", opportunities.length],
-            ["Completed rental value", formatPKR(collected)],
-            ["Completed engagements", completedEngagements.length],
-            ["Published reviews", clinics.reduce((sum, clinic) => sum + publishedReviewsFor(reputationFromStore(store), "clinic", clinic.id).length, 0)],
-            ["Reviews to submit", (store.engagements || []).filter((item) => item.status === "completed" && item.clinicOwnerUserId === session.userId && !(store.marketplaceReviews || []).some((review) => review.engagementId === item.id && review.reviewerUserId === session.userId)).length],
-          ].map(([label, value]) => (
-            <div key={String(label)} className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
+            ["Available chair hours", availableHours, "/dashboard/clinic/availability"],
+            ["Booked chair hours", Math.round(approvedHours), "/dashboard/clinic/bookings"],
+            ["Chair utilization %", utilization, "/dashboard/clinic/analytics"],
+            ["Pending requests", bookings.filter((b) => b.status === "requested").length, "/dashboard/clinic/bookings"],
+            ["Upcoming assignments", opportunities.length, "/dashboard/clinic/opportunities"],
+            ["Completed rental value", formatPKR(collected), "/dashboard/clinic/analytics"],
+            ["Completed engagements", completedEngagements.length, "/dashboard/clinic/bookings"],
+            ["Published reviews", clinics.reduce((sum, clinic) => sum + publishedReviewsFor(reputationFromStore(store), "clinic", clinic.id).length, 0), "/dashboard/clinic/reviews"],
+            ["Reviews to submit", (store.engagements || []).filter((item) => item.status === "completed" && item.clinicOwnerUserId === session.userId && !(store.marketplaceReviews || []).some((review) => review.engagementId === item.id && review.reviewerUserId === session.userId)).length, "/dashboard/clinic/reviews"],
+          ].map(([label, value, href]) => (
+            <Link key={String(label)} href={String(href)} className="rounded-2xl border border-[#E5EAE9] bg-white p-5 hover:border-[#087F78]">
               <p className="text-sm text-[#64748B]">{String(label)}</p>
               <p className="mt-2 text-3xl font-semibold text-[#102A36]">{value}</p>
-            </div>
+            </Link>
           ))}
         </div>
         <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">

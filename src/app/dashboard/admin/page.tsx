@@ -3,6 +3,7 @@ import { DashboardShell } from "@/components/dashboard/shell";
 import { adminNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
+import { isOpportunityPubliclyOpen } from "@/lib/opportunities/lifecycle";
 
 export default async function Page() {
   const session = await getSession();
@@ -26,7 +27,7 @@ export default async function Page() {
           <Stat label="Approved practitioners" value={store.practitioners.filter((p) => p.verificationStatus === "verified").length} />
           <Stat label="Pending verifications" value={pendingPractitioners.length} />
           <Stat label="Pending clinic approvals" value={pendingClinics.length} />
-          <Stat label="Open opportunities" value={store.opportunities.filter((o) => o.status === "open").length} />
+          <Stat label="Open opportunities" value={store.opportunities.filter((o) => isOpportunityPubliclyOpen(o, store.applications)).length} />
           <Stat label="Booking activity" value={store.bookings.length} />
           <Stat label="Audit events" value={store.auditLogs.length} />
         </div>

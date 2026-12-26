@@ -1,6 +1,7 @@
 import "server-only";
 import { lowestStartingPrice } from "@/lib/demo/pricing";
 import { getDemoStore } from "@/lib/demo/store";
+import { isOpportunityPubliclyOpen } from "@/lib/opportunities/lifecycle";
 import type {
   Clinic,
   ClinicResource,
@@ -89,7 +90,7 @@ export async function getOpenOpportunities(): Promise<
 > {
   const store = await getDemoStore();
   return store.opportunities
-    .filter((o) => o.status === "open")
+    .filter((o) => isOpportunityPubliclyOpen(o, store.applications))
     .map((opportunity) => ({
       opportunity,
       clinic: store.clinics.find((c) => c.id === opportunity.clinicId),

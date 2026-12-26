@@ -207,7 +207,35 @@ describe("employment, ownership, and visiting", () => {
       materialsPerAssignment: 0,
       platformFeePercent: 0,
     });
+    expect(result?.monthlyGross).toBe(75000);
+    expect(result?.monthlyTransport).toBe(5000);
+    expect(result?.monthlyOther).toBe(2500);
+    expect(result?.monthlyExpenses).toBe(7500);
     expect(result?.monthlyNet).toBe(67500);
+    expect(result?.annualNet).toBe(810000);
+  });
+
+  it("uses one employment target after extra rental time", () => {
+    const practiceInput = defaultPractitionerInput();
+    practiceInput.patientsPerDay = 6;
+    practiceInput.rentalHoursPerDay = 4;
+    practiceInput.workingDays = 20;
+    practiceInput.appointmentMinutes = 40;
+    practiceInput.revenuePerPatient = 8000;
+    practiceInput.materialCostPerPatient = 600;
+    practiceInput.hourlyRate = 3000;
+    const practice = calculatePractitioner(practiceInput)!;
+    const comparison = compareEmployment(
+      { ...defaultEmploymentInput(), monthlySalary: 700000 },
+      practice,
+      20,
+      { rentalHoursPerDay: 4, workingDays: 20, appointmentMinutes: 40, hourlyRate: 3000 },
+    );
+    expect(comparison?.requiredMonthlyPatients).toBe(128);
+    expect(comparison?.finalRequiredMonthlyPatients).toBe(130);
+    expect(comparison?.finalRentalHours).toBeCloseTo(86 + 40 / 60, 5);
+    expect(comparison?.finalRentalCost).toBe(260000);
+    expect(comparison?.matchNote).toContain("130");
   });
 
   it("warns when employment matching exceeds appointment capacity", () => {

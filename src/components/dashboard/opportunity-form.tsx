@@ -15,6 +15,10 @@ export function OpportunityForm({ clinics }: { clinics: Array<{ id: string; name
   const [start, setStart] = useState("10:00");
   const [end, setEnd] = useState("12:00");
   const [compensation, setCompensation] = useState("15000");
+  const [deadline, setDeadline] = useState("");
+  const [specialty, setSpecialty] = useState("Dentistry");
+  const [procedure, setProcedure] = useState("Root canal treatment");
+  const [experience, setExperience] = useState("4");
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -31,9 +35,10 @@ export function OpportunityForm({ clinics }: { clinics: Array<{ id: string; name
           const result = await createOpportunity({
             clinicId,
             title,
-            specialty: "Dentistry",
-            procedureCategory: "Root canal treatment",
-            experienceYearsRequired: 4,
+            specialty: specialty as "Dentistry" | "Dermatology" | "Aesthetic Medicine",
+            procedureCategory: procedure,
+            experienceYearsRequired: Number(experience) || 0,
+            applicationDeadline: deadline ? new Date(`${deadline}T18:00:00+05:00`).toISOString() : undefined,
             startAt: new Date(`${date}T${start}:00+05:00`).toISOString(),
             endAt: new Date(`${date}T${end}:00+05:00`).toISOString(),
             compensation: Number(compensation),
@@ -69,6 +74,28 @@ export function OpportunityForm({ clinics }: { clinics: Array<{ id: string; name
           <Label>End</Label>
           <Input className="mt-1.5" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
         </div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <Label>Specialty</Label>
+          <Select className="mt-1.5" value={specialty} onChange={(e) => setSpecialty(e.target.value)}>
+            <option>Dentistry</option>
+            <option>Dermatology</option>
+            <option>Aesthetic Medicine</option>
+          </Select>
+        </div>
+        <div>
+          <Label>Procedure</Label>
+          <Input className="mt-1.5" value={procedure} onChange={(e) => setProcedure(e.target.value)} />
+        </div>
+        <div>
+          <Label>Experience (years)</Label>
+          <Input className="mt-1.5" type="number" min="0" value={experience} onChange={(e) => setExperience(e.target.value)} />
+        </div>
+      </div>
+      <div>
+        <Label>Application deadline</Label>
+        <Input className="mt-1.5" type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
       </div>
       <div>
         <Label>Compensation (PKR)</Label>

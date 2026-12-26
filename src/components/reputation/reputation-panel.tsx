@@ -3,6 +3,7 @@ import { reputationFromStore } from "@/lib/reputation/dataset";
 import type { ReviewTarget } from "@/lib/reputation/types";
 import type { DemoStore } from "@/types";
 import { ReviewBrowser } from "@/components/reputation/review-browser";
+import { formatHours } from "@/lib/format";
 
 export function ReputationPanel({
   store,
@@ -140,7 +141,7 @@ export function ReputationPanel({
         />
         <Metric
           label="Average response time"
-          value={summary.responseHours === null ? "Not enough data yet" : `${summary.responseHours} hours`}
+          value={formatHours(summary.responseHours)}
           hint={`Last demonstration period. ${summary.responseSamples} human responses. Automated replies are excluded.`}
         />
         {targetType === "clinic" ? (

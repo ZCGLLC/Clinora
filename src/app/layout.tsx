@@ -24,6 +24,13 @@ export const metadata: Metadata = {
     template: `%s · ${brand.name}`,
   },
   description: brand.description,
+  robots: { index: true, follow: true },
+  openGraph: {
+    title: `${brand.name} — Healthcare marketplace for clinics and professionals`,
+    description: brand.description,
+    type: "website",
+    locale: "en_PK",
+  },
 };
 
 export default function RootLayout({

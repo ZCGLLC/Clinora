@@ -10,6 +10,7 @@ import {
   sessionWithinHours,
 } from "@/lib/demo/hours";
 import { lowestStartingPrice } from "@/lib/demo/pricing";
+import { isOpportunityPubliclyOpen } from "@/lib/opportunities/lifecycle";
 import type {
   Booking,
   Clinic,
@@ -263,6 +264,7 @@ export function filterPractitioners(
 export function filterOpportunities(input: {
   opportunities: Opportunity[];
   clinics: Clinic[];
+  applications?: import("@/types").OpportunityApplication[];
   params: SearchParams;
 }): Array<{ opportunity: Opportunity; clinic?: Clinic }> {
   const params = input.params;
@@ -279,7 +281,7 @@ export function filterOpportunities(input: {
   const oneTime = params.oneTime === "1";
 
   const rows = input.opportunities
-    .filter((opportunity) => opportunity.status === "open")
+    .filter((opportunity) => isOpportunityPubliclyOpen(opportunity, input.applications || []))
     .map((opportunity) => ({
       opportunity,
       clinic: input.clinics.find((clinic) => clinic.id === opportunity.clinicId),
