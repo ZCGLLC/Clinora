@@ -202,6 +202,8 @@ export async function exploreDemoAction(
 
 export async function resetDemoAction(): Promise<void> {
   if (!isDemoMode()) return;
+  const session = await getSession();
+  if (!session) redirect("/login");
   const { resetDemoStore } = await import("@/lib/demo/store");
   await resetDemoStore();
   await clearSession();

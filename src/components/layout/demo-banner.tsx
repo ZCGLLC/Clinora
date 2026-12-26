@@ -13,7 +13,7 @@ export async function DemoBanner() {
       <span>
         You&apos;re exploring Clinova&apos;s interactive demo. Demo only. No real money moves and no messages leave this demo. Build {BUILD_ID}.
       </span>
-      <DemoControls role={role} />
+      <DemoControls role={role} signedIn={Boolean(session)} />
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   type DealRecord,
   type LedgerEntry,
 } from "@/lib/deals/types";
+import { DEMO_LIMITS, keepNewest } from "@/lib/demo/limits";
 import type { Conversation, DemoStore, Message } from "@/types";
 
 export type EngineResult = { ok: true; id?: string } | { ok: false; error: string };
@@ -56,14 +57,21 @@ function event(
     idempotencyKey,
   };
   store.dealEvents!.push(row);
+  store.dealEvents = keepNewest(store.dealEvents, DEMO_LIMITS.dealEventsTotal);
+}
+
+function messageRoom(store: DemoStore, conversationId: string): boolean {
+  const conversationMessages = store.messages.filter((message) => message.conversationId === conversationId).length;
+  return conversationMessages < DEMO_LIMITS.messagesPerConversation && store.messages.length < DEMO_LIMITS.messagesTotal;
 }
 
 function systemMessage(store: DemoStore, conversationId: string, body: string, now: Date): void {
+  if (!messageRoom(store, conversationId)) return;
   const message: Message = {
     id: id("msg"),
     conversationId,
     senderId: "system",
-    body,
+    body: body.slice(0, DEMO_LIMITS.messageLength),
     createdAt: now.toISOString(),
     readBy: [],
     kind: "system",
@@ -83,6 +91,7 @@ function notify(store: DemoStore, userId: string, title: string, body: string, h
     read: false,
     createdAt: now.toISOString(),
   });
+  store.notifications = keepNewest(store.notifications, DEMO_LIMITS.notificationsTotal);
 }
 
 function ledger(
@@ -91,6 +100,7 @@ function ledger(
   now: Date,
 ): void {
   store.ledger!.push({ ...entry, id: id("led"), createdAt: now.toISOString() });
+  store.ledger = keepNewest(store.ledger, DEMO_LIMITS.ledgerTotal);
 }
 
 export function conversationKey(
@@ -110,11 +120,12 @@ export function ensureConversation(
     contextId: string;
     now: Date;
   },
-): Conversation {
+): Conversation | null {
   ensureCollections(store);
   const key = conversationKey(input.participantIds, input.contextType, input.contextId);
   const existing = store.conversations.find((item) => item.contextKey === key);
   if (existing) return existing;
+  if (store.conversations.length >= DEMO_LIMITS.conversationsTotal) return null;
   const conversation: Conversation = {
     id: id("conv"),
     participantIds: [...input.participantIds],
@@ -151,6 +162,8 @@ export function postTextMessage(
   }
   const body = input.body.trim();
   if (!body) return { ok: false, error: "Message cannot be empty." };
+  if (body.length > DEMO_LIMITS.messageLength) return { ok: false, error: "Message is too long." };
+  if (!messageRoom(store, conversation.id)) return { ok: false, error: "This demonstration conversation is full." };
   store.messages.push({
     id: id("msg"),
     conversationId: conversation.id,
@@ -187,11 +200,12 @@ export function attachDemoFile(
   if (!conversation || !conversation.participantIds.includes(input.senderId)) {
     return { ok: false, error: "You cannot open this conversation." };
   }
+  if (!messageRoom(store, conversation.id)) return { ok: false, error: "This demonstration conversation is full." };
   store.messages.push({
     id: id("msg"),
     conversationId: conversation.id,
     senderId: input.senderId,
-    body: `Demonstration attachment: ${input.fileName}`,
+    body: `Demonstration attachment: ${input.fileName}`.slice(0, DEMO_LIMITS.messageLength),
     createdAt: input.now.toISOString(),
     readBy: [input.senderId],
     kind: "attachment",
@@ -254,6 +268,9 @@ export function createDeal(
     return false;
   });
   if (existing) return { ok: true, id: existing.id };
+  if ((store.deals?.length || 0) >= DEMO_LIMITS.dealsTotal) {
+    return { ok: false, error: "This demonstration has reached its agreement limit." };
+  }
 
   const conversation = ensureConversation(store, {
     participantIds: [clinic.ownerUserId, practitioner.userId],
@@ -265,6 +282,7 @@ export function createDeal(
     contextId: input.bookingId || `${input.opportunityId}:${practitioner.id}`,
     now: input.now,
   });
+  if (!conversation) return { ok: false, error: "This demonstration has reached its conversation limit." };
 
   const dealId = id("deal");
   const payerUserId = input.kind === "rental" ? practitioner.userId : clinic.ownerUserId;
@@ -304,7 +322,10 @@ export function createDeal(
     terms: input.terms,
     now: input.now,
   });
-  if (!sent.ok) return sent;
+  if (!sent.ok) {
+    store.deals = store.deals!.filter((item) => item.id !== dealId);
+    return sent;
+  }
   event(store, dealId, input.senderUserId, "proposed", "Terms proposed. Posting and negotiation stay free.", input.now);
   return { ok: true, id: dealId };
 }
@@ -336,6 +357,16 @@ export function sendOffer(
   if (!quoteSettlementFromPaisa(input.basePaisa)) return { ok: false, error: "Enter a fixed price greater than zero." };
   if (!(new Date(input.endAt) > new Date(input.startAt))) return { ok: false, error: "End time must be after start time." };
   if (new Date(input.startAt).getTime() <= input.now.getTime()) return { ok: false, error: "Choose a future session." };
+  const terms = input.terms.trim();
+  if (!terms) return { ok: false, error: "Enter the demonstration terms." };
+  if (terms.length > DEMO_LIMITS.offerTerms) return { ok: false, error: "Those terms are too long." };
+  if ((store.offers?.length || 0) >= DEMO_LIMITS.offersTotal) {
+    return { ok: false, error: "This demonstration has reached its offer limit." };
+  }
+  if (store.offers!.filter((item) => item.dealId === deal.id).length >= DEMO_LIMITS.offersPerDeal) {
+    return { ok: false, error: "This agreement has reached its offer limit." };
+  }
+  if (!messageRoom(store, deal.conversationId)) return { ok: false, error: "This demonstration conversation is full." };
 
   for (const offer of store.offers!.filter((item) => item.dealId === deal.id && item.status === "active")) {
     offer.status = "superseded";
@@ -357,7 +388,7 @@ export function sendOffer(
     location: clinic ? `${clinic.area}, ${clinic.city}` : "Pakistan",
     serviceOrResource: resource?.name || opportunity?.title || "Demonstration engagement",
     extras: input.extras,
-    terms: input.terms,
+    terms,
     createdAt: input.now.toISOString(),
     expiresAt: offerExpiry(input.startAt, input.now),
   };
@@ -504,6 +535,7 @@ function alreadyProcessed(store: DemoStore, key: string): boolean {
 function markProcessed(store: DemoStore, key: string): void {
   store.processedActions ??= [];
   if (!store.processedActions.includes(key)) store.processedActions.push(key);
+  store.processedActions = keepNewest(store.processedActions, DEMO_LIMITS.processedActionsTotal);
 }
 
 export function fundDeal(
@@ -541,6 +573,7 @@ export function fundDeal(
     idempotencyKey: input.idempotencyKey,
     createdAt: input.now.toISOString(),
   });
+  store.paymentAttempts = keepNewest(store.paymentAttempts, DEMO_LIMITS.paymentAttemptsTotal);
 
   if (input.outcome === "pending") {
     deal.status = "funding_pending";
@@ -568,6 +601,7 @@ export function fundDeal(
       idempotencyKey: `${input.idempotencyKey}:reversal`,
       createdAt: input.now.toISOString(),
     });
+    store.paymentAttempts = keepNewest(store.paymentAttempts, DEMO_LIMITS.paymentAttemptsTotal);
     deal.status = "awaiting_deposit";
     event(store, deal.id, "system", "funding_reversed", schedule.ok ? "The accepted terms are no longer active." : schedule.error, input.now);
     return { ok: false, error: "Payment was reversed because the slot or terms are no longer available. Nothing was retained." };
@@ -973,6 +1007,9 @@ export function reportConversation(
   }
   safety.reported = true;
   store.complaints ??= [];
+  if (store.complaints.length >= DEMO_LIMITS.complaintsTotal) {
+    return { ok: false, error: "This demonstration has reached its report limit." };
+  }
   store.complaints.push({
     id: id("complaint"),
     subject: "Demonstration conversation report",

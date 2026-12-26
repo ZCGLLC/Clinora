@@ -37,6 +37,9 @@ export async function submitMarketplaceReview(draft: ReviewDraft & { reviewerRol
   });
   if (blocked) return { ok: false, error: blocked };
   if (!engagement) return { ok: false, error: "This engagement could not be found." };
+  if ((store.marketplaceReviews?.length || 0) >= DEMO_LIMITS.reviewsTotal) {
+    return { ok: false, error: "This demonstration has reached its review limit." };
+  }
 
   const now = new Date().toISOString();
   await updateDemoStore((current) => {
