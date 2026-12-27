@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { sealData, unsealData } from "iron-session";
+import { adminSessionMark } from "@/lib/auth/admin-password";
 import {
   appUrl,
   getSessionPassword,
@@ -17,6 +18,7 @@ export type SessionPayload = {
   activeDashboard: ActiveDashboard;
   fullName: string;
   storeId?: string;
+  adminMark?: string;
 };
 
 export async function getSession(): Promise<SessionPayload | null> {
@@ -36,6 +38,10 @@ export async function getSession(): Promise<SessionPayload | null> {
     const store = await getDemoStore();
     const user = store.users.find((item) => item.id === data.userId);
     if (!user || user.suspended || !user.emailVerified) return null;
+    if (user.roles.includes("admin")) {
+      const mark = adminSessionMark(await getSessionPassword());
+      if (!mark || data.adminMark !== mark || (data.storeId ?? "current") !== "current") return null;
+    }
     return {
       userId: user.id,
       email: user.email,
@@ -57,6 +63,9 @@ export async function setSession(user: UserAccount): Promise<void> {
     fullName: user.fullName,
     storeId: await (await import("@/lib/demo/store")).activeStoreId(),
   };
+  if (user.roles.includes("admin")) {
+    payload.adminMark = adminSessionMark(await getSessionPassword()) ?? undefined;
+  }
   const sealed = await sealData(payload, { password: await getSessionPassword() });
   const cookieStore = await cookies();
   const headerStore = await headers();
