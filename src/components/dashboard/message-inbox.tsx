@@ -331,7 +331,7 @@ export function MessageInbox({
             <div className="mt-2 flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => { setWarning([]); setBody(""); }}>Edit message</Button>
               {paymentBlocked || warning.includes(PAYMENT_REQUEST_BLOCKED) ? (
-                <Button type="button" onClick={() => { setWarning([]); setBody(""); document.getElementById("clinova-offer-amount")?.focus(); }}>Use in-platform offer</Button>
+                <Button type="button" onClick={() => { setWarning([]); setBody(""); document.getElementById("clinova-offer-amount")?.focus(); }}>Make an offer</Button>
               ) : (
                 <Button type="button" onClick={() => void submit(true)}>Send anyway</Button>
               )}
