@@ -19,7 +19,7 @@ Without `DATABASE_URL`, the app stores records in `.pglite`. Restarting `next st
 
 - Practitioner demo: sign in at `/login` as `sara.ahmed@clinova.demo` with the configured demonstration password.
 - Clinic demo: sign in at `/login` as `owner@dental7.demo` with the configured demonstration password.
-- Admin: sign in at `/login` with the configured demonstration administrator. The password is not stored in this runbook.
+- Admin: sign in at `/login` with the administrative account for this deployment. The password is not stored in this runbook.
 - `/demo/enter` opens the login form. It does not create a session.
 
 Demo reset is available only to demonstration accounts. Registered accounts are kept when a demonstration account resets the demo.

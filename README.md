@@ -2,7 +2,7 @@
 
 Clinova is a business-to-business healthcare marketplace for Pakistan, starting with dentistry and dermatology. It helps independent practitioners find clinical space and visiting assignments, and helps clinics list facilities and find qualified professionals.
 
-This project runs in **demonstration mode by default**, so you can explore the full product without configuring Supabase.
+This project runs in **demonstration mode by default**. Sign-in uses each account's password. Supabase keys are not used for authentication.
 
 ---
 
@@ -39,11 +39,10 @@ Set `CLINOVA_DEMO_PASSWORD` in `.env.local` (see `.env.example`), then sign in a
 
 | Role | Email |
 |------|-------|
-| Administrator | `admin@clinova.demo` |
 | Practitioner | `sara.ahmed@clinova.demo` |
 | Clinic owner | `owner@dental7.demo` |
 
-Use the same password you configured in `CLINOVA_DEMO_PASSWORD` for each account.
+Use the password you configured in `CLINOVA_DEMO_PASSWORD` for those sample accounts.
 
 All demonstration data is fictional and clearly labeled. Demonstration mode never accesses production data.
 
@@ -61,7 +60,7 @@ All demonstration data is fictional and clearly labeled. Demonstration mode neve
 2. Review booking requests, opportunities, and applicants.
 
 ### Administrator
-1. Sign in as `admin@clinova.demo`.
+1. Sign in with the administrative account created for this deployment.
 2. Review verification queues and approve or request more information.
 
 ### New registration
@@ -71,24 +70,15 @@ All demonstration data is fictional and clearly labeled. Demonstration mode neve
 
 ---
 
-## Configure Supabase (optional)
+## Sign-in
 
-1. Create a Supabase project.
-2. Copy `.env.example` to `.env.local`.
-3. Set `CLINOVA_DEMO_MODE=false` and your Supabase keys.
-4. Run `supabase/migrations/001_clinova_schema.sql` in the SQL editor.
-5. Create a private Storage bucket named `credentials`.
-6. Enable Email auth (and optionally Google OAuth).
-
-Never expose `SUPABASE_SERVICE_ROLE_KEY` to the browser.
+Login and registration check the password stored for each account. Setting `CLINOVA_DEMO_MODE=false` does not switch sign-in to Supabase. Supabase environment variables are unused for authentication.
 
 ---
 
 ## Create an administrative account securely
 
-In demo mode use `admin@clinova.demo`.
-
-In production, create the Auth user first, then assign the `admin` role with the service role key only. Users cannot self-assign admin privileges.
+Create the administrative account in the app database and give it the `admin` role. Users cannot self-assign admin privileges.
 
 ---
 
@@ -121,10 +111,8 @@ npm test
 
 ## Deploy checklist
 
-1. Set production env vars with `CLINOVA_DEMO_MODE=false`
-2. Apply SQL migrations
-3. Confirm credentials bucket is private
-4. Create first admin securely
-5. Run `npm run build` successfully
+1. Set `SESSION_PASSWORD` and the demonstration password only when sample accounts should sign in
+2. Create the first administrative account with its own password
+3. Run `npm run build` successfully
 
 Do not process real patient information during development.
