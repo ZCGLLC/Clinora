@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { redirect } from "next/navigation";
 import { ClinicResults } from "@/components/marketplace/clinic-results";
 import { Button } from "@/components/ui/button";

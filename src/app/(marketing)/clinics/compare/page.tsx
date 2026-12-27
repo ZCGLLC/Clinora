@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { marketplaceMetrics } from "@/lib/marketplace/metrics";
 import { reputationFromStore } from "@/lib/reputation/dataset";

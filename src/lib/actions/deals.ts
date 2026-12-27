@@ -21,7 +21,10 @@ import {
   withdrawAvailable,
 } from "@/lib/deals/engine";
 import { getDemoStore, updateDemoStore } from "@/lib/demo/store";
+import { findOperation, recordOperation } from "@/lib/network/operations";
+import { cancellationId } from "@/lib/deals/types";
 import { marketplaceNow, setDemoClock } from "@/lib/marketplace/clock";
+import { isOffPlatformPaymentRequest, PAYMENT_REQUEST_BLOCKED } from "@/lib/messages/safety";
 import { rupeesToPaisa } from "@/lib/money/settlement";
 
 export type DealActionResult = { success: boolean; error?: string; id?: string };
@@ -34,6 +37,15 @@ function refreshDeals() {
   revalidatePath("/dashboard/practitioner/bookings");
   revalidatePath("/dashboard/clinic/bookings");
   revalidatePath("/dashboard/admin/payments");
+  revalidatePath("/dashboard/clinic");
+  revalidatePath("/dashboard/practitioner");
+  revalidatePath("/dashboard/clinic/assignments");
+}
+
+function refreshDeal(dealId: string) {
+  refreshDeals();
+  revalidatePath(`/dashboard/clinic/payments/${dealId}`);
+  revalidatePath(`/dashboard/practitioner/payments/${dealId}`);
 }
 
 export async function openConversation(input: {
@@ -45,6 +57,7 @@ export async function openConversation(input: {
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in." };
   if (session.userId === input.otherUserId) return { success: false, error: "Choose the other party." };
+  if (isOffPlatformPaymentRequest(input.subject)) return { success: false, error: PAYMENT_REQUEST_BLOCKED };
   let conversationId = "";
   await updateDemoStore((store) => {
     const conversation = ensureConversation(store, {
@@ -65,12 +78,16 @@ export async function openConversation(input: {
 export async function markThreadRead(conversationId: string): Promise<DealActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Unauthorized" };
+  const current = await getDemoStore();
+  const conversation = current.conversations.find((item) => item.id === conversationId);
+  if (!conversation?.participantIds.includes(session.userId)) return { success: false, error: "Conversation not found." };
+  const unread = current.messages.some((item) => item.conversationId === conversationId && !item.readBy.includes(session.userId));
+  if (!unread) return { success: true };
   await updateDemoStore((store) => {
-    const conversation = store.conversations.find((item) => item.id === conversationId);
-    if (!conversation?.participantIds.includes(session.userId)) return;
     markConversationRead(store, conversationId, session.userId);
   });
-  refreshDeals();
+  revalidatePath("/dashboard/practitioner/messages");
+  revalidatePath("/dashboard/clinic/messages");
   return { success: true };
 }
 
@@ -141,9 +158,10 @@ export async function fundDealAction(input: {
       now: marketplaceNow(),
     });
     if (!result.ok) error = result.error;
+    else recordOperation(store, session.userId, input.idempotencyKey, result.id);
   });
-  refreshDeals();
-  return error ? { success: false, error } : { success: true };
+  refreshDeal(input.dealId);
+  return error ? { success: false, error } : { success: true, id: input.dealId };
 }
 
 export async function startDealAction(dealId: string): Promise<DealActionResult> {
@@ -154,7 +172,7 @@ export async function startDealAction(dealId: string): Promise<DealActionResult>
     const result = startDeal(store, { dealId, actorUserId: session.userId, now: marketplaceNow() });
     if (!result.ok) error = result.error;
   });
-  refreshDeals();
+  refreshDeal(dealId);
   return error ? { success: false, error } : { success: true };
 }
 
@@ -166,7 +184,7 @@ export async function requestCompletionAction(dealId: string, note: string): Pro
     const result = requestCompletion(store, { dealId, actorUserId: session.userId, note, now: marketplaceNow() });
     if (!result.ok) error = result.error;
   });
-  refreshDeals();
+  refreshDeal(dealId);
   return error ? { success: false, error } : { success: true };
 }
 
@@ -182,9 +200,10 @@ export async function releaseDealAction(dealId: string, idempotencyKey: string):
       now: marketplaceNow(),
     });
     if (!result.ok) error = result.error;
+    else recordOperation(store, session.userId, idempotencyKey, result.id);
   });
-  refreshDeals();
-  return error ? { success: false, error } : { success: true };
+  refreshDeal(dealId);
+  return error ? { success: false, error } : { success: true, id: dealId };
 }
 
 export async function cancelDealAction(
@@ -192,23 +211,47 @@ export async function cancelDealAction(
   agreeFullRefund: boolean,
   idempotencyKey: string,
   decision?: "request" | "approve" | "decline" | "withdraw",
+  requestId?: string,
 ): Promise<DealActionResult> {
   const session = await getSession();
-  if (!session) return { success: false, error: "Unauthorized" };
-  let error: string | undefined;
+  if (!session) return { success: false, error: "Your session has ended. Sign in again." };
+  if (!idempotencyKey || idempotencyKey.length > 200) return { success: false, error: "Reload the transaction and try again." };
+  const action = decision ?? (agreeFullRefund ? "approve" : "request");
+  if (action !== "request" && !requestId) {
+    return { success: false, error: "This cancellation view is out of date. Reload the transaction." };
+  }
+  let outcome: DealActionResult = { success: false, error: "The cancellation could not be saved." };
   await updateDemoStore((store) => {
+    const previous = findOperation(store, session.userId, idempotencyKey);
     const result = cancelDeal(store, {
       dealId,
       actorUserId: session.userId,
       agreeFullRefund,
       decision,
+      requestId,
       idempotencyKey,
       now: marketplaceNow(),
     });
-    if (!result.ok) error = result.error;
+    if (!result.ok) {
+      outcome = { success: false, error: result.error };
+      return;
+    }
+    const deal = store.deals!.find((item) => item.id === dealId)!;
+    const saved = deal.cancellation;
+    const expected = { request: "pending", approve: "approved", decline: "declined", withdraw: "withdrawn" }[action];
+    const confirmed =
+      (!decision && deal.status === "cancelled") ||
+      (saved !== undefined && cancellationId(deal, saved) === result.id && saved.status === expected) ||
+      (previous !== undefined && previous.id === result.id && action !== "request");
+    if (!confirmed) {
+      outcome = { success: false, error: "The cancellation was not saved. Reload the transaction and try again." };
+      return;
+    }
+    recordOperation(store, session.userId, idempotencyKey, result.id);
+    outcome = { success: true, id: result.id };
   });
-  refreshDeals();
-  return error ? { success: false, error } : { success: true };
+  refreshDeal(dealId);
+  return outcome;
 }
 
 export async function disputeDealAction(dealId: string, reason: string): Promise<DealActionResult> {
@@ -219,7 +262,7 @@ export async function disputeDealAction(dealId: string, reason: string): Promise
     const result = openDispute(store, { dealId, actorUserId: session.userId, reason, now: marketplaceNow() });
     if (!result.ok) error = result.error;
   });
-  refreshDeals();
+  refreshDeal(dealId);
   return error ? { success: false, error } : { success: true };
 }
 
@@ -263,6 +306,7 @@ export async function withdrawAction(amountRupees: number, idempotencyKey: strin
       now: marketplaceNow(),
     });
     if (!result.ok) error = result.error;
+    else recordOperation(store, session.userId, idempotencyKey);
   });
   refreshDeals();
   return error ? { success: false, error } : { success: true };

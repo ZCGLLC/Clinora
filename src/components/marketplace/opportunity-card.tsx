@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { CalendarDays, Clock3, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime, formatPKR, formatSessionRange } from "@/lib/utils";

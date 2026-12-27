@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   attachDemoFileAction,
@@ -16,6 +16,9 @@ import { isOffPlatformPaymentRequest, OFF_PLATFORM_GUIDANCE, offPlatformWarnings
 import { formatPkrFromPaisa, quoteSettlementFromPaisa } from "@/lib/money/settlement";
 import { DEAL_STATUS_LABELS, DEMO_MONEY_NOTICE, type DealOffer, type DealRecord } from "@/lib/deals/types";
 import { Button } from "@/components/ui/button";
+import { brand } from "@/lib/brand";
+import { financialSummary, type FinancialSummary } from "@/lib/money/summary";
+import { guardedWrite, newOperationKey, RequestFailure, resilientRead, sharedRead } from "@/lib/network/resilience";
 import { DealActions } from "@/components/dashboard/deal-actions";
 import type { Conversation, Message } from "@/types";
 
@@ -41,6 +44,10 @@ function CounterOfferForm({
       className="mt-4 grid gap-2 rounded-xl border border-[#E5EAE9] p-3 sm:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
+        if (isOffPlatformPaymentRequest(terms)) {
+          onError(PAYMENT_REQUEST_BLOCKED);
+          return;
+        }
         void sendOfferAction({
           dealId: deal.id,
           amountRupees: Number(amount),
@@ -49,8 +56,11 @@ function CounterOfferForm({
           terms,
         }).then((result) => {
           if (!result.success) onError(result.error || "The offer could not be sent.");
-          else router.refresh();
-        });
+          else {
+            onError("");
+            router.refresh();
+          }
+        }).catch(() => onError("We could not confirm whether the offer was sent. Reload the conversation before sending it again."));
       }}
     >
       <label className="text-sm text-[#102A36]">
@@ -118,6 +128,8 @@ export function MessageInbox({
   initialConversationId,
   paymentsBase,
   partyNames,
+  summaries,
+  version,
 }: {
   conversations: Conversation[];
   messages: Message[];
@@ -127,6 +139,8 @@ export function MessageInbox({
   initialConversationId?: string;
   paymentsBase: string;
   partyNames?: Record<string, { clinic: string; practitioner: string }>;
+  summaries?: Record<string, FinancialSummary>;
+  version?: string;
 }) {
   const router = useRouter();
   const [activeId, setActiveId] = useState(initialConversationId || conversations[0]?.id || "");
@@ -136,6 +150,12 @@ export function MessageInbox({
   const [pending, setPending] = useState(false);
   const [warning, setWarning] = useState<string[]>([]);
   const [mobileThread, setMobileThread] = useState(Boolean(initialConversationId));
+  const [connection, setConnection] = useState("");
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const sending = useRef(false);
+  const operation = useRef<{ key: string; body: string; conversationId: string } | null>(null);
+  const versionRef = useRef(version);
+  const syncRef = useRef<() => void>(() => undefined);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -147,58 +167,148 @@ export function MessageInbox({
     [messages, activeId],
   );
   const deal = deals.find((item) => item.conversationId === activeId);
+  const summary = deal ? summaries?.[deal.id] ?? financialSummary(deal) : undefined;
   const activeOffer = offers.find((item) => item.id === deal?.activeOfferId);
-  const draftKey = `clinova-draft:${activeId}`;
+  const canOffer = Boolean(deal && ["proposed", "agreed", "awaiting_deposit", "funding_pending"].includes(deal.status));
+  const draftKeyFor = useCallback((id: string) => `clinova-draft:${currentUserId}:${id}`, [currentUserId]);
+  const draftKey = draftKeyFor(activeId);
   const paymentBlocked = isOffPlatformPaymentRequest(body);
+  const blockedView = paymentBlocked || warning.includes(PAYMENT_REQUEST_BLOCKED);
   const visibleWarnings = paymentBlocked ? [PAYMENT_REQUEST_BLOCKED] : warning;
+  const unreadInThread = thread.filter((message) => !message.readBy.includes(currentUserId)).length;
+
+  useEffect(() => {
+    versionRef.current = version;
+  }, [version]);
 
   useEffect(() => {
     if (!activeId) return;
-    void markThreadRead(activeId);
-  }, [activeId]);
+    // Restore the private draft saved for this user and conversation.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setBody(localStorage.getItem(draftKeyFor(activeId)) || "");
+    setWarning([]);
+    setError("");
+  }, [activeId, draftKeyFor]);
 
   useEffect(() => {
+    if (!activeId || unreadInThread === 0) return;
+    void markThreadRead(activeId).catch(() => undefined);
+  }, [activeId, unreadInThread]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let pausedUntil = 0;
+    let latest = 0;
+    const sync = async () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine || Date.now() < pausedUntil) return;
+      const ticket = ++latest;
+      try {
+        const result = await sharedRead<{ version: string }>(currentUserId, "/api/messages-version", {
+          signal: controller.signal,
+          onWait: (ms) => setConnection(`Clinova is busy. Retrying in ${Math.ceil(ms / 1000)} seconds.`),
+        });
+        if (controller.signal.aborted || ticket !== latest) return;
+        setConnection("");
+        if (versionRef.current !== undefined && result.version !== versionRef.current) {
+          versionRef.current = result.version;
+          router.refresh();
+        }
+      } catch (failure) {
+        if (controller.signal.aborted || ticket !== latest) return;
+        const retryAfter = failure instanceof RequestFailure ? failure.retryAfterMs : null;
+        pausedUntil = Date.now() + Math.max(retryAfter ?? 0, 30000);
+        setConnection(failure instanceof RequestFailure ? failure.message : "Messages could not be refreshed. Please try again.");
+      }
+    };
+    syncRef.current = () => {
+      pausedUntil = 0;
+      void sync();
+    };
     const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("clinova-demo-messages");
-    const onStorage = () => router.refresh();
-    channel?.addEventListener("message", onStorage);
-    window.addEventListener("storage", onStorage);
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") router.refresh();
-    }, 15000);
+    const onUpdate = () => void sync();
+    const onOffline = () => setConnection("You are offline. Your draft is kept on this device.");
+    const onOnline = () => syncRef.current();
+    channel?.addEventListener("message", onUpdate);
+    document.addEventListener("visibilitychange", onUpdate);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    const timer = window.setInterval(onUpdate, 30000);
     return () => {
+      controller.abort();
       channel?.close();
-      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onUpdate);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
       window.clearInterval(timer);
     };
-  }, [router]);
+  }, [router, currentUserId]);
 
   if (conversations.length === 0) {
     return <p className="rounded-2xl border border-[#E5EAE9] bg-white p-5 text-sm text-[#64748B]">No demonstration conversations yet.</p>;
   }
 
+  async function act(action: () => Promise<{ success: boolean; error?: string }>, fallback: string) {
+    setError("");
+    try {
+      const result = await action();
+      if (!result.success) setError(result.error || fallback);
+      router.refresh();
+    } catch {
+      setError("We could not confirm this change. Reload the conversation to check it.");
+    }
+  }
+
   async function submit(force = false) {
+    if (sending.current || !activeId) return;
     if (isOffPlatformPaymentRequest(body)) {
       setWarning([PAYMENT_REQUEST_BLOCKED]);
-      setError(PAYMENT_REQUEST_BLOCKED);
+      setError("");
       return;
     }
+    if (!body.trim()) return;
     const warnings = offPlatformWarnings(body);
     if (warnings.length && !force) {
       setWarning(warnings);
       return;
     }
+    const conversationId = activeId;
+    const text = body;
+    if (!operation.current || operation.current.body !== text || operation.current.conversationId !== conversationId) {
+      operation.current = { key: newOperationKey("message"), body: text, conversationId };
+    }
+    const operationKey = operation.current.key;
+    sending.current = true;
     setPending(true);
     setError("");
-    const result = await sendMessage({ conversationId: activeId, body });
+    const outcome = await guardedWrite(
+      () => sendMessage({ conversationId, body: text, operationKey }),
+      () => resilientRead<{ saved: boolean; id?: string }>(`/api/operations?key=${encodeURIComponent(operationKey)}`),
+    );
+    sending.current = false;
     setPending(false);
-    if (!result.success) {
-      setError(result.error || "The message could not be saved. You can retry.");
+    if (outcome.kind === "not_saved") {
+      setError("The message was not sent. Your draft is saved. Check your connection and try again.");
       return;
     }
-    localStorage.removeItem(draftKey);
-    setBody("");
+    if (outcome.kind === "unknown") {
+      setError("We could not confirm whether the message was sent. Your draft is saved. Sending it again will not create a duplicate.");
+      return;
+    }
+    if (outcome.kind === "done" && !outcome.result.success) {
+      operation.current = null;
+      if (outcome.result.error === PAYMENT_REQUEST_BLOCKED) setWarning([PAYMENT_REQUEST_BLOCKED]);
+      else setError(outcome.result.error || "The message could not be saved. You can retry.");
+      return;
+    }
+    operation.current = null;
+    localStorage.removeItem(draftKeyFor(conversationId));
+    setBody((current) => (current === text ? "" : current));
     setWarning([]);
-    new BroadcastChannel("clinova-demo-messages").postMessage("updated");
+    if (typeof BroadcastChannel !== "undefined") {
+      const channel = new BroadcastChannel("clinova-demo-messages");
+      channel.postMessage("updated");
+      channel.close();
+    }
     router.refresh();
   }
 
@@ -222,7 +332,6 @@ export function MessageInbox({
               type="button"
               onClick={() => {
                 setActiveId(conversation.id);
-                setBody(localStorage.getItem(`clinova-draft:${conversation.id}`) || "");
                 setMobileThread(true);
               }}
               className={`w-full rounded-xl border px-3 py-3 text-left text-sm ${activeId === conversation.id ? "border-[#087F78] bg-[#DDF3EE] text-[#102A36]" : "border-[#E5EAE9] bg-white text-[#64748B]"}`}
@@ -253,12 +362,17 @@ export function MessageInbox({
                     : "Waiting for the payer to fund the demonstration deposit. This is not confirmed yet."}
                 </p>
               ) : null}
+              {summary?.funded ? (
+                <p className="mt-1 text-[#64748B]" data-inbox-summary>
+                  Held {formatPkrFromPaisa(summary.heldPaisa)} · Returned {formatPkrFromPaisa(summary.refundedPaisa)} · Paid to the {summary.recipientLabel} {formatPkrFromPaisa(summary.releasedPaisa)} · Clinova fees earned {formatPkrFromPaisa(summary.earnedFeesPaisa)}
+                </p>
+              ) : null}
               <a className="text-[#087F78] hover:underline" href={`${paymentsBase}/${deal.id}`}>
                 Open transaction
               </a>
             </div>
             {["awaiting_deposit", "funding_pending"].includes(deal.status) ? (
-              <DealActions deal={deal} userId={currentUserId} />
+              <DealActions key={deal.id} deal={deal} userId={currentUserId} summary={summary} />
             ) : null}
           </div>
         ) : null}
@@ -279,20 +393,31 @@ export function MessageInbox({
                     <p>{offer.serviceOrResource}</p>
                     <p>{offer.location}</p>
                     <p>{karachiTime(offer.startAt)} – {karachiTime(offer.endAt)} PKT</p>
-                    <p>Base {formatPkrFromPaisa(offer.basePaisa)}</p>
-                    <p>Payer fee {formatPkrFromPaisa(quote.payerFeePaisa)} · Deposit {formatPkrFromPaisa(quote.depositPaisa)}</p>
-                    <p>Recipient fee {formatPkrFromPaisa(quote.recipientFeePaisa)} · Payout {formatPkrFromPaisa(quote.payoutPaisa)}</p>
+                    {summary?.settled ? (
+                      <details>
+                        <summary className="cursor-pointer">Original agreed terms</summary>
+                        <p>Base {formatPkrFromPaisa(offer.basePaisa)}</p>
+                        <p>Payer fee {formatPkrFromPaisa(quote.payerFeePaisa)} · Deposit {formatPkrFromPaisa(quote.depositPaisa)}</p>
+                        <p>Recipient fee {formatPkrFromPaisa(quote.recipientFeePaisa)} · Projected payout {formatPkrFromPaisa(quote.payoutPaisa)}</p>
+                      </details>
+                    ) : (
+                      <>
+                        <p>Base {formatPkrFromPaisa(offer.basePaisa)}</p>
+                        <p>Payer fee {formatPkrFromPaisa(quote.payerFeePaisa)} · Deposit {formatPkrFromPaisa(quote.depositPaisa)}</p>
+                        <p>Recipient fee {formatPkrFromPaisa(quote.recipientFeePaisa)} · Payout {formatPkrFromPaisa(quote.payoutPaisa)}</p>
+                      </>
+                    )}
                     <p>Extras: {offer.extras.join(", ") || "No extras"}</p>
                     <p>{offer.terms}</p>
                     {offer.status === "active" && offer.id === activeOffer?.id ? (
                       <div className="flex flex-wrap gap-2 pt-2">
                         {offer.senderUserId !== currentUserId ? (
                           <>
-                            <Button size="sm" type="button" onClick={() => respondToOfferAction(offer.id, "accepted").then((result) => { if (!result.success) setError(result.error || "The offer could not be accepted."); router.refresh(); })}>Accept offer</Button>
-                            <Button size="sm" variant="outline" type="button" onClick={() => respondToOfferAction(offer.id, "declined").then((result) => { if (!result.success) setError(result.error || "The offer could not be declined."); router.refresh(); })}>Decline</Button>
+                            <Button size="sm" type="button" onClick={() => act(() => respondToOfferAction(offer.id, "accepted"), "The offer could not be accepted.")}>Accept offer</Button>
+                            <Button size="sm" variant="outline" type="button" onClick={() => act(() => respondToOfferAction(offer.id, "declined"), "The offer could not be declined.")}>Decline</Button>
                           </>
                         ) : (
-                          <Button size="sm" variant="outline" type="button" onClick={() => respondToOfferAction(offer.id, "withdrawn").then(() => router.refresh())}>Withdraw offer</Button>
+                          <Button size="sm" variant="outline" type="button" onClick={() => act(() => respondToOfferAction(offer.id, "withdrawn"), "The offer could not be withdrawn.")}>Withdraw offer</Button>
                         )}
                       </div>
                     ) : null}
@@ -304,7 +429,7 @@ export function MessageInbox({
                   <span className="mt-1 block">
                     <a className="underline" href={message.attachment.href}>{message.attachment.fileName}</a>
                     {mine ? (
-                      <button type="button" className="ml-2 underline" onClick={() => removeAttachmentAction(message.id).then(() => router.refresh())}>Remove</button>
+                      <button type="button" className="ml-2 underline" onClick={() => act(() => removeAttachmentAction(message.id), "The attachment could not be removed.")}>Remove</button>
                     ) : null}
                   </span>
                 ) : null}
@@ -316,7 +441,7 @@ export function MessageInbox({
             );
           })}
         </div>
-        {deal && ["proposed", "agreed", "awaiting_deposit", "funding_pending"].includes(deal.status) ? (
+        {deal && canOffer ? (
           <CounterOfferForm
             key={`${deal.id}:${activeOffer?.id || "none"}:${activeOffer?.version || 0}`}
             deal={deal}
@@ -325,13 +450,20 @@ export function MessageInbox({
           />
         ) : null}
         {visibleWarnings.length ? (
-          <div className="mt-4 rounded-xl border border-[#F59E0B] bg-[#FFFBEB] p-3 text-sm text-[#102A36]">
+          <div role="alert" data-message-warning className="mt-4 rounded-xl border border-[#F59E0B] bg-[#FFFBEB] p-3 text-sm text-[#102A36]">
             {visibleWarnings.map((item) => <p key={item}>{item}</p>)}
             <p className="mt-2">{OFF_PLATFORM_GUIDANCE}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button type="button" variant="outline" onClick={() => setWarning([])}>Edit message</Button>
-              {paymentBlocked || warning.includes(PAYMENT_REQUEST_BLOCKED) ? (
-                <Button type="button" onClick={() => { setWarning([]); document.getElementById("clinova-offer-amount")?.focus(); }}>Make an offer</Button>
+              <Button type="button" variant="outline" onClick={() => { setWarning([]); composer.current?.focus(); }}>Edit message</Button>
+              {blockedView ? (
+                canOffer ? (
+                  <Button type="button" onClick={() => document.getElementById("clinova-offer-amount")?.focus()}>Make an offer</Button>
+                ) : (
+                  <>
+                    {deal ? <a className="self-center text-[#087F78] underline" href={`${paymentsBase}/${deal.id}`}>Open agreement</a> : null}
+                    <a className="self-center text-[#087F78] underline" href={`mailto:${brand.contact.supportEmail}`}>Contact support</a>
+                  </>
+                )
               ) : (
                 <Button type="button" onClick={() => void submit(true)}>Send anyway</Button>
               )}
@@ -348,27 +480,35 @@ export function MessageInbox({
           <label className="sr-only" htmlFor="demo-message">Message</label>
           <textarea
             id="demo-message"
+            ref={composer}
             value={body}
             onChange={(event) => {
               setBody(event.target.value);
+              setWarning([]);
               localStorage.setItem(draftKey, event.target.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void submit();
+              }
             }}
             maxLength={2000}
             placeholder="Write a demonstration message"
             className="min-h-24 rounded-xl border border-[#E5EAE9] px-3 py-2 text-sm"
           />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={pending || !activeId || paymentBlocked}>{pending ? "Sending…" : "Send"}</Button>
+            <Button type="submit" disabled={pending || !activeId}>{pending ? "Sending…" : "Send"}</Button>
             <Button
               type="button"
               variant="outline"
               onClick={() =>
-                attachDemoFileAction({
+                act(() => attachDemoFileAction({
                   conversationId: activeId,
                   fileName: "sample-room.png",
                   mimeType: "image/png",
                   sizeBytes: 1200,
-                }).then(() => router.refresh())
+                }), "The attachment could not be added.")
               }
             >
               Attach demo image
@@ -377,12 +517,12 @@ export function MessageInbox({
               type="button"
               variant="outline"
               onClick={() =>
-                attachDemoFileAction({
+                act(() => attachDemoFileAction({
                   conversationId: activeId,
                   fileName: "sample-note.pdf",
                   mimeType: "application/pdf",
                   sizeBytes: 800,
-                }).then(() => router.refresh())
+                }), "The attachment could not be added.")
               }
             >
               Attach demo PDF
@@ -393,7 +533,7 @@ export function MessageInbox({
               onClick={() => {
                 const conversation = conversations.find((item) => item.id === activeId);
                 const other = conversation?.participantIds.find((item) => item !== currentUserId);
-                if (other) void blockConversationAction(activeId, other, true).then(() => router.refresh());
+                if (other) void act(() => blockConversationAction(activeId, other, true), "The conversation could not be blocked.");
               }}
             >
               Block
@@ -401,13 +541,19 @@ export function MessageInbox({
             <Button
               type="button"
               variant="ghost"
-              onClick={() => reportConversationAction(activeId, "Reported from the demonstration inbox.").then(() => router.refresh())}
+              onClick={() => act(() => reportConversationAction(activeId, "Reported from the demonstration inbox."), "The report could not be sent.")}
             >
               Report
             </Button>
           </div>
         </form>
-        {error ? <p className="mt-2 text-sm text-[#B45309]">{error}</p> : null}
+        {error ? <p role="alert" className="mt-2 text-sm text-[#B45309]">{error}</p> : null}
+        {connection ? (
+          <div role="status" data-connection className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#64748B]">
+            <span>{connection}</span>
+            <button type="button" className="text-[#087F78] underline" onClick={() => syncRef.current()}>Retry</button>
+          </div>
+        ) : null}
       </div>
     </div>
   );

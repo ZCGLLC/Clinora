@@ -5,7 +5,7 @@ import { clinicNav } from "@/components/dashboard/nav-items";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { MarkNotificationsRead } from "@/components/dashboard/mark-notifications-read";
 import { formatDateTime } from "@/lib/utils";
 

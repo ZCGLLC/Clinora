@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useMemo, useState, useTransition } from "react";
+import { useId, useMemo, useRef, useState, useTransition } from "react";
+import { guardedWrite, newOperationKey, resilientRead } from "@/lib/network/resilience";
 import { createBookingRequest } from "@/lib/actions/marketplace";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ export function BookingPanel({
   const [submitted, setSubmitted] = useState(false);
   const fieldId = useId();
   const [pending, startTransition] = useTransition();
+  const operation = useRef<{ intent: string; key: string } | null>(null);
   const resource = resources.find((r) => r.id === resourceId);
 
   const hours = date ? clinicHoursForDate(clinic, date) : null;
@@ -101,17 +103,34 @@ export function BookingPanel({
     }
     const startAt = new Date(`${date}T${start}:00+05:00`);
     const endAt = new Date(`${date}T${end}:00+05:00`);
+    const request = {
+      clinicId: clinic.id,
+      resourceId,
+      startAt: startAt.toISOString(),
+      endAt: endAt.toISOString(),
+      notes,
+      includeAssistant,
+      includeEquipment,
+      includeConsumables,
+    };
+    const intent = JSON.stringify(request);
+    if (operation.current?.intent !== intent) operation.current = { intent, key: newOperationKey("booking") };
+    const operationKey = operation.current.key;
     startTransition(async () => {
-      const result = await createBookingRequest({
-        clinicId: clinic.id,
-        resourceId,
-        startAt: startAt.toISOString(),
-        endAt: endAt.toISOString(),
-        notes,
-        includeAssistant,
-        includeEquipment,
-        includeConsumables,
-      });
+      const outcome = await guardedWrite(
+        () => createBookingRequest({ ...request, operationKey }),
+        () => resilientRead<{ saved: boolean; id?: string }>(`/api/operations?key=${encodeURIComponent(operationKey)}`),
+      );
+      if (outcome.kind === "not_saved") {
+        setMessage("The booking request was not saved. Check your connection and try again.");
+        return;
+      }
+      if (outcome.kind === "unknown") {
+        setMessage("We could not confirm whether the booking request was saved. Check your bookings, or submit again to confirm the same request.");
+        return;
+      }
+      operation.current = null;
+      const result = outcome.kind === "done" ? outcome.result : { success: true, error: undefined };
       if (result.success) {
         setSubmitted(true);
         setMessage("Booking request submitted. Confirmation waits for the demonstration deposit.");

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ClinovaLogo } from "@/components/brand/logo";
 import { brand } from "@/lib/brand";
 import { BUILD_ID } from "@/lib/build-id";

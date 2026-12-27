@@ -1,9 +1,10 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ReviewForm } from "@/components/reputation/review-form";
 import { ReviewNotice } from "@/components/reputation/review-notice";
 import { ReputationPanel } from "@/components/reputation/reputation-panel";
 import { ReviewManageList } from "@/components/reputation/review-manage-list";
 import { canEditReview, lowestCategory, publishedReviewsFor, summarizeReputation } from "@/lib/reputation/engine";
+import { pendingReviews } from "@/lib/dashboard/counts";
 import { reputationFromStore } from "@/lib/reputation/dataset";
 import type { ReviewTarget } from "@/lib/reputation/types";
 import type { DemoStore } from "@/types";
@@ -33,14 +34,7 @@ export function ReviewDashboard({
   ] as const;
   const summary = summarizeReputation(dataset, role, targetId);
   const lowest = lowestCategory(summary);
-  const pending = dataset.engagements.filter((engagement) => {
-    if (engagement.status !== "completed" || !engagement.completedAt) return false;
-    const mine = role === "clinic" ? engagement.clinicOwnerUserId === userId : engagement.practitionerUserId === userId;
-    if (!mine) return false;
-    const already = dataset.marketplaceReviews.some((review) => review.engagementId === engagement.id && review.reviewerUserId === userId);
-    const ends = new Date(engagement.completedAt).getTime() + 14 * 24 * 60 * 60 * 1000;
-    return !already && nowMs <= ends;
-  });
+  const pending = pendingReviews(store, role, userId, nowMs);
 
   return (
     <div className="space-y-6">
@@ -65,7 +59,7 @@ export function ReviewDashboard({
             const ends = new Date(new Date(engagement.completedAt!).getTime() + 14 * 86400000);
             const days = Math.max(0, Math.ceil((ends.getTime() - nowMs) / 86400000));
             return (
-              <div key={engagement.id} className="space-y-3">
+              <div key={engagement.id} data-item-id={engagement.id} className="space-y-3">
                 <p className="text-sm text-[#64748B]">{engagement.label} · completed {new Date(engagement.completedAt!).toLocaleDateString("en-PK")} · {days} days remaining</p>
                 <ReviewForm
                   engagementId={engagement.id}

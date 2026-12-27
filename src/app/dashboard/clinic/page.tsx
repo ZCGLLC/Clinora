@@ -3,13 +3,13 @@ import { DashboardShell } from "@/components/dashboard/shell";
 import { clinicNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
-import { formatPKR } from "@/lib/utils";
 import { publishedReviewsFor } from "@/lib/reputation/engine";
-import { clinicOverviewCounts } from "@/lib/dashboard/counts";
-import Link from "next/link";
+import { chairUtilization, depositsDue, engagementView, openPostings, pendingReviews, roleDeals } from "@/lib/dashboard/counts";
+import Link from "@/components/ui/link";
 import { reputationFromStore } from "@/lib/reputation/dataset";
-import { weeklyOfferedHours } from "@/lib/demo/hours";
 import { marketplaceNow } from "@/lib/marketplace/clock";
+import { financialSummary } from "@/lib/money/summary";
+import { formatPkrFromPaisa } from "@/lib/money/settlement";
 
 export default async function Page() {
   const session = await getSession();
@@ -21,19 +21,12 @@ export default async function Page() {
   const clinicIds = new Set(clinics.map((c) => c.id));
   const resources = store.resources.filter((r) => clinicIds.has(r.clinicId));
   const bookings = store.bookings.filter((b) => clinicIds.has(b.clinicId));
-  const completedEngagements = (store.engagements || []).filter((item) => clinicIds.has(item.clinicId) && item.status === "completed");
-  const counts = clinicOverviewCounts(store, session.userId);
   const now = marketplaceNow();
-  const windowEnd = new Date(now.getTime() + 7 * 86400000);
-  const approved = bookings.filter((b) => (b.status === "funded" || b.status === "in_progress") && new Date(b.startAt) >= now && new Date(b.startAt) < windowEnd);
-  const approvedHours = approved.reduce((sum, b) => {
-    return sum + (new Date(b.endAt).getTime() - new Date(b.startAt).getTime()) / 3600000;
-  }, 0);
-  const availableHours = clinics.reduce((sum, clinic) => sum + weeklyOfferedHours(clinic, resources.filter((resource) => resource.clinicId === clinic.id), now), 0);
-  const utilization = availableHours ? Math.round((approvedHours / availableHours) * 100) : 0;
-  const collected = bookings
-    .filter((b) => b.status === "completed")
-    .reduce((sum, b) => sum + b.totalPrice, 0);
+  const count = (view: Parameters<typeof engagementView>[3]) => engagementView(store, "clinic", session.userId, view, now).length;
+  const utilization = chairUtilization(store, session.userId, now);
+  const collected = roleDeals(store, "clinic", session.userId)
+    .filter((deal) => deal.kind === "rental")
+    .reduce((sum, deal) => sum + financialSummary(deal, store.ledger, store.dealEvents).releasedPaisa, 0);
   const resourceCounts = resources.map((resource) => ({
     name: resource.name,
     count: bookings.filter((b) => b.resourceId === resource.id && (b.status === "approved" || b.status === "funded" || b.status === "in_progress" || b.status === "completed")).length,
@@ -48,20 +41,21 @@ export default async function Page() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
-            ["Available chair hours", availableHours, "/dashboard/clinic/availability"],
-            ["Booked chair hours", Math.round(approvedHours), "/dashboard/clinic/bookings?state=funded"],
-            ["Chair utilization %", availableHours ? utilization : "No offered hours", "/dashboard/clinic/analytics"],
-            ["Pending requests", bookings.filter((b) => b.status === "requested").length, "/dashboard/clinic/bookings?state=requested"],
-            ["Open postings", counts.openPostings, "/dashboard/clinic/opportunities?status=open"],
-            ["Awaiting deposit", counts.awaitingDeposit, "/dashboard/clinic/payments?state=awaiting"],
-            ["Upcoming rentals", counts.upcomingRentals, "/dashboard/clinic/bookings?state=funded"],
-            ["Upcoming assignments", counts.upcomingAssignments, "/dashboard/clinic/assignments?view=upcoming"],
-            ["Completed rental value", formatPKR(collected), "/dashboard/clinic/analytics"],
-            ["Completed engagements", completedEngagements.length, "/dashboard/clinic/bookings?state=completed"],
-            ["Published reviews", clinics.reduce((sum, clinic) => sum + publishedReviewsFor(reputationFromStore(store), "clinic", clinic.id).length, 0), "/dashboard/clinic/reviews"],
-            ["Reviews to submit", (store.engagements || []).filter((item) => item.status === "completed" && item.clinicOwnerUserId === session.userId && !(store.marketplaceReviews || []).some((review) => review.engagementId === item.id && review.reviewerUserId === session.userId)).length, "/dashboard/clinic/reviews"],
+            ["Available chair hours", utilization.available, "/dashboard/clinic/availability"],
+            ["Booked chair hours", Math.round(utilization.booked), "/dashboard/clinic/bookings?state=booked-hours"],
+            ["Chair utilization %", utilization.percent === null ? "No offered hours" : `${utilization.percent}%`, "/dashboard/clinic/analytics"],
+            ["Pending requests", count("requested"), "/dashboard/clinic/bookings?state=requested"],
+            ["Open postings", openPostings(store, session.userId, now).length, "/dashboard/clinic/opportunities?status=open"],
+            ["Awaiting deposit", depositsDue(store, "clinic", session.userId).length, "/dashboard/clinic/payments?state=awaiting"],
+            ["Upcoming rentals", count("upcoming-rentals"), "/dashboard/clinic/bookings?state=upcoming-rentals"],
+            ["Upcoming assignments", count("upcoming-assignments"), "/dashboard/clinic/assignments?view=upcoming"],
+            ["Settled rental payouts", formatPkrFromPaisa(collected), "/dashboard/clinic/analytics"],
+            ["Completed engagements", count("completed"), "/dashboard/clinic/bookings?state=completed"],
+            ["Cancelled engagements", count("cancelled"), "/dashboard/clinic/bookings?state=cancelled"],
+            ["Published reviews", clinics[0] ? publishedReviewsFor(reputationFromStore(store), "clinic", clinics[0].id).length : 0, "/dashboard/clinic/reviews?tab=received"],
+            ["Reviews to submit", pendingReviews(store, "clinic", session.userId, now.getTime()).length, "/dashboard/clinic/reviews?tab=pending"],
           ].map(([label, value, href]) => (
-            <Link key={String(label)} href={String(href)} className="rounded-2xl border border-[#E5EAE9] bg-white p-5 hover:border-[#087F78]">
+            <Link key={String(label)} data-card={String(label)} prefetch={false} href={String(href)} className="rounded-2xl border border-[#E5EAE9] bg-white p-5 hover:border-[#087F78]">
               <p className="text-sm text-[#64748B]">{String(label)}</p>
               <p className="mt-2 text-3xl font-semibold text-[#102A36]">{value}</p>
             </Link>

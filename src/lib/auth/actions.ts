@@ -50,12 +50,19 @@ export async function loginAction(
     return { success: false, error: "Too many sign-in attempts. Please wait and try again." };
   }
 
+  const { cookies } = await import("next/headers");
+  const jar = await cookies();
+  const previousWorkspace = jar.get("clinova_demo_ws")?.value;
+  const restoreWorkspace = () => {
+    if (previousWorkspace) jar.set("clinova_demo_ws", previousWorkspace, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7 });
+  };
   await leaveDemoWorkspace();
 
   const store = await getDemoStore();
   const user = store.users.find((u) => u.email === parsed.data.email);
   if (!user || user.suspended) {
     await recordLoginFailure(parsed.data.email);
+    restoreWorkspace();
     return { success: false, error: "Invalid email or password." };
   }
 
@@ -64,11 +71,13 @@ export async function loginAction(
     : await bcrypt.compare(parsed.data.password, user.passwordHash);
   if (!valid) {
     await recordLoginFailure(parsed.data.email);
+    restoreWorkspace();
     return { success: false, error: "Invalid email or password." };
   }
   await clearLoginFailures(parsed.data.email);
 
   if (!user.emailVerified) {
+    restoreWorkspace();
     return {
       success: false,
       error: "Please verify your email before signing in. Check your inbox.",
@@ -262,7 +271,9 @@ export async function resetDemoAction(): Promise<void> {
   if (!actor?.isDemo || actor.roles.includes("admin")) {
     redirect("/dashboard");
   }
-  const { resetDemoStore } = await import("@/lib/demo/store");
+  const { activeStoreId, isDemoWorkspaceId, resetDemoStore } = await import("@/lib/demo/store");
+  // Reset is limited to the visitor's own demo workspace.
+  if (!isDemoWorkspaceId(await activeStoreId())) redirect("/dashboard");
   await resetDemoStore();
   await clearSession();
   redirect("/");

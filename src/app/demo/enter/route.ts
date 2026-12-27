@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { setSession, getSession } from "@/lib/auth/session";
+import { setSession, getSession, sessionWorkspace } from "@/lib/auth/session";
 import { isDemoMode } from "@/lib/config";
-import { activeStoreId, createDemoWorkspace, demoWorkspaceCookie, getDemoStore, isDemoWorkspaceId } from "@/lib/demo/store";
+import { activeStoreId, createDemoWorkspace, demoWorkspaceCookie, demoWorkspaceExists, getDemoStore, isDemoWorkspaceId } from "@/lib/demo/store";
 
 function sameHostRedirect(request: Request, path: string) {
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
@@ -25,25 +25,37 @@ export async function GET(request: Request) {
     return sameHostRedirect(request, "/login");
   }
 
+  const jar = await cookies();
+  const cookieOptions = {
+    httpOnly: true,
+    secure: request.headers.get("x-forwarded-proto") === "https",
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7,
+  };
+  const switching = url.searchParams.get("switch") === "1";
+  const recorded = await sessionWorkspace();
+  if (recorded && isDemoWorkspaceId(recorded)) {
+    if (await demoWorkspaceExists(recorded)) jar.set(demoWorkspaceCookie, recorded, cookieOptions);
+    else if (switching) return sameHostRedirect(request, "/login?expired=demo");
+  }
+
   const session = await getSession();
   if (session) {
     const store = await getDemoStore();
     const actor = store.users.find((user) => user.id === session.userId);
-    if (actor && actor.isDemo === false) {
-      return sameHostRedirect(request, session.activeDashboard === "clinic" ? "/dashboard/clinic" : "/dashboard/practitioner");
+    if (actor && (actor.isDemo === false || actor.roles.includes("admin"))) {
+      return sameHostRedirect(request, session.activeDashboard === "admin" ? "/dashboard/admin" : session.activeDashboard === "clinic" ? "/dashboard/clinic" : "/dashboard/practitioner");
     }
   }
 
-  const jar = await cookies();
-  if (!isDemoWorkspaceId(await activeStoreId())) {
-    const workspace = await createDemoWorkspace();
-    jar.set(demoWorkspaceCookie, workspace, {
-      httpOnly: true,
-      secure: request.headers.get("x-forwarded-proto") === "https",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
-    });
+  const current = await activeStoreId();
+  // A demo account signed in with a password stays in the workspace that holds its history.
+  const keepsSignedInWorkspace = session !== null && current === "current";
+  if (!keepsSignedInWorkspace) {
+    if (switching && (!session || !isDemoWorkspaceId(current))) return sameHostRedirect(request, "/login?expired=demo");
+    const workspace = isDemoWorkspaceId(current) ? current : await createDemoWorkspace();
+    jar.set(demoWorkspaceCookie, workspace, cookieOptions);
     if ((await activeStoreId()) !== workspace) return sameHostRedirect(request, "/login");
   }
 

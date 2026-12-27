@@ -12,7 +12,7 @@ import type {
   VerificationStatus,
   WeeklyAvailability,
 } from "@/types";
-import { isOffPlatformPaymentRequest, PAYMENT_REQUEST_BLOCKED } from "@/lib/messages/safety";
+import { anyOffPlatformPaymentRequest, PAYMENT_REQUEST_BLOCKED } from "@/lib/messages/safety";
 import { extractEvidence } from "@/lib/verification/extract";
 
 export type OnboardingResult = { success: boolean; error?: string; message?: string };
@@ -73,6 +73,11 @@ export async function savePractitionerOnboarding(
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in." };
 
+  if (anyOffPlatformPaymentRequest(payload.displayName, payload.bio, payload.education, payload.institution, payload.profession, payload.subspecialties,
+    ...(payload.procedures ?? []).flatMap((item) => [item.name, item.notes]),
+    ...(payload.employmentHistory ?? []).flatMap((item) => [item.organization, item.position, item.responsibilities, item.references]))) {
+    return { success: false, error: PAYMENT_REQUEST_BLOCKED };
+  }
   const existing = (await getDemoStore()).practitioners.find((p) => p.userId === session.userId);
   if (existing?.isDemo && existing.verificationStatus === "verified") {
     return {
@@ -286,7 +291,7 @@ export async function saveClinicOnboarding(input: {
 }): Promise<OnboardingResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in." };
-  if (input.description && isOffPlatformPaymentRequest(input.description)) {
+  if (anyOffPlatformPaymentRequest(input.clinicName, input.description, input.cancellationPolicy, input.address, input.resourceName, input.resourceType, input.amenities)) {
     return { success: false, error: PAYMENT_REQUEST_BLOCKED };
   }
 

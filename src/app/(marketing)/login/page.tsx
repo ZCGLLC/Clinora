@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ExploreDemoButtons } from "@/components/auth/explore-demo-buttons";
 import { AuthForm } from "@/components/auth/auth-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +10,7 @@ export const metadata = { title: "Log In" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ email?: string }>;
+  searchParams: Promise<{ email?: string; expired?: string }>;
 }) {
   const demo = isDemoMode();
   const params = await searchParams;
@@ -25,6 +25,15 @@ export default async function LoginPage({
           <CardDescription>Sign in to your Clinova account.</CardDescription>
         </CardHeader>
         <CardContent>
+          {params.expired === "demo" ? (
+            <p role="status" className="mb-4 rounded-xl bg-[#FFFBEB] p-3 text-sm text-[#102A36]">
+              Your demo session has expired. Demo workspaces are kept for 7 days. Start a new demo below or sign in to your Clinova account.
+            </p>
+          ) : params.expired === "session" ? (
+            <p role="status" className="mb-4 rounded-xl bg-[#FFFBEB] p-3 text-sm text-[#102A36]">
+              Your session has ended. Sign in again to continue where you left off.
+            </p>
+          ) : null}
           <AuthForm
             action={loginAction}
             submitLabel="Log in"

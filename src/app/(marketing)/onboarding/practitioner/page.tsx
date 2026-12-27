@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { PractitionerWizard } from "@/components/onboarding/practitioner-wizard";
 import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/auth/session";
