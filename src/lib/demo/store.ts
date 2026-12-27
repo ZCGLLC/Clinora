@@ -70,15 +70,18 @@ export function isDemoWorkspaceId(value: string): boolean {
   return /^demo-[a-z0-9-]{8,80}$/.test(value);
 }
 
-async function activeStoreId(): Promise<string> {
+export async function activeStoreId(): Promise<string> {
+  let value = "";
   try {
     const { cookies } = await import("next/headers");
-    const value = (await cookies()).get(demoWorkspaceCookie)?.value || "";
-    if (isDemoWorkspaceId(value)) return value;
+    value = (await cookies()).get(demoWorkspaceCookie)?.value || "";
   } catch {
     // Cookies are unavailable outside a request, including unit tests.
   }
-  return "current";
+  if (!isDemoWorkspaceId(value)) return "current";
+  // Only workspaces created by createDemoWorkspace are used.
+  const rows = await sql<{ id: string }>("select id from demo_store where id = $1", [value]);
+  return rows.length > 0 ? value : "current";
 }
 
 async function readStore(storeId: string): Promise<DemoStore | null> {
@@ -112,6 +115,15 @@ async function ensureStore(): Promise<DemoStore> {
 
 export async function createDemoWorkspace(): Promise<string> {
   const storeId = `demo-${crypto.randomUUID()}`;
+  await sql(
+    "delete from demo_store where id like 'demo-%' and updated_at < now() - interval '7 days'",
+  );
+  await sql(
+    `delete from demo_store where id in (
+       select id from demo_store where id like 'demo-%' order by updated_at desc offset $1
+     )`,
+    [DEMO_LIMITS.demoWorkspaces - 1],
+  );
   await writeStore(createDemoSeed(), storeId);
   return storeId;
 }
@@ -135,18 +147,20 @@ export async function updateDemoStore(
   mutator: (store: DemoStore) => void | Promise<void>,
 ): Promise<DemoStore> {
   let updated: DemoStore | null = null;
-  writeQueue = writeQueue.then(async () => {
-    const store = await ensureStore();
+  const storeId = await activeStoreId();
+  const run = writeQueue.then(async () => {
+    const store = (await readStore(storeId)) ?? createDemoSeed();
     await mutator(store);
     store.notifications = keepNewest(store.notifications, DEMO_LIMITS.notificationsTotal);
     store.dealEvents = keepNewest(store.dealEvents, DEMO_LIMITS.dealEventsTotal);
     store.ledger = keepNewest(store.ledger, DEMO_LIMITS.ledgerTotal);
     store.paymentAttempts = keepNewest(store.paymentAttempts, DEMO_LIMITS.paymentAttemptsTotal);
     store.processedActions = keepNewest(store.processedActions, DEMO_LIMITS.processedActionsTotal);
-    await writeStore(store, await activeStoreId());
+    await writeStore(store, storeId);
     updated = store;
   });
-  await writeQueue;
+  writeQueue = run.catch(() => undefined);
+  await run;
   return updated ?? ensureStore();
 }
 
@@ -183,6 +197,7 @@ function preserveRegisteredAccounts(previous: DemoStore | null, seeded: DemoStor
   seeded.engagements = [...(seeded.engagements ?? []), ...(previous.engagements ?? []).filter((item) => clinicIds.has(item.clinicId) || practitionerIds.has(item.practitionerId))];
   seeded.marketplaceReviews = [...(seeded.marketplaceReviews ?? []), ...(previous.marketplaceReviews ?? []).filter((item) => userIds.has(item.reviewerUserId))];
   seeded.localMail = previous.localMail ?? [];
+  seeded.privateFiles = (previous.privateFiles ?? []).filter((file) => userIds.has(file.ownerUserId));
   seeded.emailVerificationTokens = (previous.emailVerificationTokens ?? []).filter((token) => registered.some((user) => user.email === token.email));
   seeded.passwordResetTokens = previous.passwordResetTokens.filter((token) => registered.some((user) => user.email === token.email));
   return seeded;

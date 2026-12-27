@@ -1,5 +1,9 @@
 export const DEMO_LIMITS = {
   registeredUsers: 30,
+  demoWorkspaces: 40,
+  evidencePerUser: 6,
+  evidenceTotalChars: 12_000_000,
+  blockedDates: 120,
   messagesPerConversation: 200,
   messagesTotal: 2000,
   messageLength: 2000,

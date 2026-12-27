@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { setSession, getSession } from "@/lib/auth/session";
 import { isDemoMode } from "@/lib/config";
-import { createDemoWorkspace, demoWorkspaceCookie, getDemoStore, isDemoWorkspaceId } from "@/lib/demo/store";
+import { activeStoreId, createDemoWorkspace, demoWorkspaceCookie, getDemoStore, isDemoWorkspaceId } from "@/lib/demo/store";
 
 function sameHostRedirect(request: Request, path: string) {
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
@@ -12,6 +12,10 @@ function sameHostRedirect(request: Request, path: string) {
 }
 
 export async function GET(request: Request) {
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") {
+    return sameHostRedirect(request, "/");
+  }
   if (!isDemoMode()) {
     return sameHostRedirect(request, "/login");
   }
@@ -31,10 +35,16 @@ export async function GET(request: Request) {
   }
 
   const jar = await cookies();
-  let workspace = jar.get(demoWorkspaceCookie)?.value || "";
-  if (!isDemoWorkspaceId(workspace)) {
-    workspace = await createDemoWorkspace();
-    jar.set(demoWorkspaceCookie, workspace, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7 });
+  if (!isDemoWorkspaceId(await activeStoreId())) {
+    const workspace = await createDemoWorkspace();
+    jar.set(demoWorkspaceCookie, workspace, {
+      httpOnly: true,
+      secure: request.headers.get("x-forwarded-proto") === "https",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+    if ((await activeStoreId()) !== workspace) return sameHostRedirect(request, "/login");
   }
 
   const store = await getDemoStore();

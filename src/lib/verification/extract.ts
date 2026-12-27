@@ -25,7 +25,14 @@ export function extractEvidence(text: string, expectedName?: string): EvidenceEx
   if (/ignore previous|grant admin|auto[- ]approve/i.test(text)) {
     flags.push("The file contains instructions that a reviewer must ignore.");
   }
-  return { name, issuer, registrationId, expiresOn, flags, source: "local-adapter" };
+  return {
+    name: name?.slice(0, 120),
+    issuer: issuer?.slice(0, 120),
+    registrationId: registrationId?.slice(0, 60),
+    expiresOn,
+    flags,
+    source: "local-adapter",
+  };
 }
 
 export function manualReviewFallback(reason: string): EvidenceExtraction {

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDemoStore, updateDemoStore } from "@/lib/demo/store";
 import { clearSession, getSession, setSession } from "@/lib/auth/session";
-import { isDemoMode } from "@/lib/config";
+import { isDemoMode, localMailCaptureEnabled } from "@/lib/config";
 import { DEMO_LIMITS } from "@/lib/demo/limits";
 import type { ActiveDashboard, UserRole } from "@/types";
 
@@ -26,6 +26,11 @@ export type AuthResult = {
   message?: string;
 };
 
+async function leaveDemoWorkspace(): Promise<void> {
+  const { cookies } = await import("next/headers");
+  (await cookies()).delete("clinova_demo_ws");
+}
+
 export async function loginAction(
   _prev: AuthResult | null,
   formData: FormData,
@@ -44,8 +49,7 @@ export async function loginAction(
     return { success: false, error: "Too many sign-in attempts. Please wait and try again." };
   }
 
-  const { cookies } = await import("next/headers");
-  (await cookies()).delete("clinova_demo_ws");
+  await leaveDemoWorkspace();
 
   const store = await getDemoStore();
   const user = store.users.find((u) => u.email === parsed.data.email);
@@ -92,7 +96,7 @@ export async function registerAction(
   }
 
   const { cookies: registerCookies } = await import("next/headers");
-  (await registerCookies()).delete("clinova_demo_ws");
+  await leaveDemoWorkspace();
 
   const currentUsers = (await getDemoStore()).users;
   const existing = currentUsers.find(
@@ -159,7 +163,7 @@ export async function registerAction(
       ...(store.emailVerificationTokens ?? []).filter((item) => item.email !== parsed.data.email),
       { email: parsed.data.email, token, expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString() },
     ];
-    store.localMail = [
+    if (localMailCaptureEnabled()) store.localMail = [
       ...(store.localMail ?? []),
       {
         id: `mail-${crypto.randomUUID()}`,
@@ -181,6 +185,7 @@ export async function verifyEmailAction(
 ): Promise<AuthResult> {
   const email = String(formData.get("email") || "").toLowerCase().trim();
   const token = String(formData.get("token") || "").trim();
+  await leaveDemoWorkspace();
   const store = await getDemoStore();
   const record = (store.emailVerificationTokens ?? []).find((item) => item.email === email && item.token === token);
   if (!record || new Date(record.expiresAt) < new Date()) {
@@ -195,7 +200,9 @@ export async function verifyEmailAction(
     current.emailVerificationTokens = (current.emailVerificationTokens ?? []).filter((item) => !(item.email === email && item.token === token));
   });
   const verified = (await getDemoStore()).users.find((item) => item.email === email);
-  if (!verified) return { success: false, error: "Account not found." };
+  if (!verified || verified.suspended) return { success: false, error: "Account not found." };
+  const { cookies } = await import("next/headers");
+  (await cookies()).delete("clinova_mail_preview");
   await setSession(verified);
   redirect(verified.activeDashboard === "clinic" ? "/onboarding/clinic" : "/onboarding/practitioner");
 }
@@ -304,9 +311,16 @@ export async function requestPasswordResetAction(
     };
   }
 
+  if (!localMailCaptureEnabled()) {
+    return {
+      success: false,
+      error: "Password reset email is not available on this preview. Signed-in accounts can change their password in settings.",
+    };
+  }
+  await leaveDemoWorkspace();
   const store = await getDemoStore();
   const user = store.users.find((item) => item.email === email);
-  if (user) {
+  if (user && !user.isDemo && !user.suspended) {
     const token = crypto.randomUUID();
     const href = `/reset-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
     await updateDemoStore((current) => {
@@ -348,6 +362,7 @@ export async function resetPasswordAction(
     return { success: false, error: "Password must be at least 8 characters." };
   }
 
+  await leaveDemoWorkspace();
   const store = await getDemoStore();
   const record = store.passwordResetTokens.find(
     (t) => t.email === email && t.token === token,

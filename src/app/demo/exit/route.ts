@@ -11,6 +11,10 @@ function sameHostRedirect(request: Request, path: string) {
 }
 
 export async function GET(request: Request) {
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") {
+    return sameHostRedirect(request, "/");
+  }
   await clearSession();
   (await cookies()).delete(demoWorkspaceCookie);
   return sameHostRedirect(request, "/");

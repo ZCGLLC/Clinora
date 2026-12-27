@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { localMailCaptureEnabled } from "@/lib/config";
 import { getDemoStore } from "@/lib/demo/store";
 
 export const metadata = { title: "Local mail" };
@@ -10,7 +11,7 @@ function isLocalHost(host: string): boolean {
 
 export default async function LocalMailPage() {
   const host = (await headers()).get("host") || "";
-  if (!isLocalHost(host)) {
+  if (!localMailCaptureEnabled() || !isLocalHost(host)) {
     return <main className="container-page py-16 text-sm text-[#64748B]">Local mail capture is available only on the local test server.</main>;
   }
   const store = await getDemoStore();

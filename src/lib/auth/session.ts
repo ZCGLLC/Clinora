@@ -16,6 +16,7 @@ export type SessionPayload = {
   roles: UserRole[];
   activeDashboard: ActiveDashboard;
   fullName: string;
+  storeId?: string;
 };
 
 export async function getSession(): Promise<SessionPayload | null> {
@@ -29,7 +30,9 @@ export async function getSession(): Promise<SessionPayload | null> {
       password: await getSessionPassword(),
     });
     if (!data?.userId) return null;
-    const { getDemoStore } = await import("@/lib/demo/store");
+    const { activeStoreId, getDemoStore } = await import("@/lib/demo/store");
+    // Demo personas share ids across workspaces, so a session only works in the store that issued it.
+    if ((data.storeId ?? "current") !== (await activeStoreId())) return null;
     const store = await getDemoStore();
     const user = store.users.find((item) => item.id === data.userId);
     if (!user || user.suspended || !user.emailVerified) return null;
@@ -52,6 +55,7 @@ export async function setSession(user: UserAccount): Promise<void> {
     roles: user.roles,
     activeDashboard: user.activeDashboard,
     fullName: user.fullName,
+    storeId: await (await import("@/lib/demo/store")).activeStoreId(),
   };
   const sealed = await sealData(payload, { password: await getSessionPassword() });
   const cookieStore = await cookies();
