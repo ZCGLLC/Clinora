@@ -1,6 +1,6 @@
 # Clinova stabilization: six remaining issues
 
-**Ready for another private demo?** Yes, on this local build. All six issues pass local tests. Nothing was pushed or deployed, so the public site at https://clinova-app.apps.grok.bot still runs the earlier build `clinova-nogit-202612270747`.
+**Ready for another private demo?** Yes, on this local build. All six issues pass local tests. After local verification, this branch was submitted for publishing to https://clinova-app.apps.grok.bot at the owner's request. The previous public build was `clinova-nogit-202612270747`.
 
 The local source started from commit `d56211f`, the same commit that produced that public build. Earlier QA history remains in `docs/clinova-qa.md`.
 
@@ -23,7 +23,7 @@ Evidence paths are relative to `/opt/cursor/artifacts/clinova-6/`.
 |---|---|
 | Local demo (isolated demo visitors) | PASS. Role switching, draft clearing, second tab, visitor isolation, and expiry message were checked in Chromium. |
 | Authenticated test (separate signed-in clinic, practitioner, and unrelated accounts) | PASS. Both booking journeys, cancellations, messaging, refunds, and persistence across a server restart were checked. |
-| Hosted verification | NOT RUN. The public site was left unchanged. |
+| Hosted verification | NOT RUN. These results come from local runs only. |
 
 ## Commands run
 
@@ -82,4 +82,4 @@ npm run test:browser
 
 ## Next action
 
-The repository owner can review this local branch and decide whether to push and publish it.
+Repeat the founder walkthrough on the published site once the update is live.

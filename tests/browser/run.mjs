@@ -1,6 +1,7 @@
 // Browser checks against a production build with a disposable database.
 // Usage: npm run build && npm run test:browser
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +10,7 @@ import { chromium } from "playwright";
 
 const PORT = Number(process.env.CLINOVA_BROWSER_PORT || 3066);
 const BASE = `http://localhost:${PORT}`;
-const PASSWORD = "browser-fixture-password";
+const PASSWORD = randomUUID();
 const NOW = "2027-01-03T04:00:00.000Z";
 const DAYS = ["2027-01-05", "2027-01-06", "2027-01-12", "2027-01-13", "2027-01-19", "2027-01-20", "2027-01-26", "2027-01-27"];
 const OUT = process.env.CLINOVA_EVIDENCE_DIR || mkdtempSync(path.join(tmpdir(), "clinova-evidence-"));
@@ -17,7 +18,7 @@ mkdirSync(OUT, { recursive: true });
 
 const dbDir = mkdtempSync(path.join(tmpdir(), "clinova-browser-db-"));
 const { stranger } = JSON.parse(execFileSync("npx", ["tsx", "tests/browser/seed.ts", dbDir, PASSWORD], { encoding: "utf8" }).trim().split("\n").at(-1));
-const env = { ...process.env, CLINOVA_PGLITE_DIR: dbDir, CLINOVA_TEST_NOW: NOW, SESSION_PASSWORD: "browser-session-secret-browser-session-secret", ADMIN_PASSWORD: "browser-admin-password", DATABASE_URL: "" };
+const env = { ...process.env, CLINOVA_PGLITE_DIR: dbDir, CLINOVA_TEST_NOW: NOW, SESSION_PASSWORD: randomUUID() + randomUUID(), ADMIN_PASSWORD: randomUUID(), DATABASE_URL: "" };
 
 let server;
 async function startServer() {

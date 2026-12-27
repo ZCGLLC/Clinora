@@ -7,6 +7,8 @@ export async function GET(request: Request) {
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
   const proto = request.headers.get("x-forwarded-proto") || new URL(request.url).protocol.replace(":", "");
   const base = host ? `${proto}://${host}` : request.url;
+  const site = request.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin" && site !== "none") return NextResponse.redirect(new URL("/", base));
   const recorded = await sessionWorkspace();
   if (!recorded || !(await demoWorkspaceExists(recorded))) {
     return NextResponse.redirect(new URL("/login?expired=demo", base));

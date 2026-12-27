@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -18,8 +19,8 @@ let seed: DemoStore | null = null;
 export function useDisposableDatabase() {
   dir = mkdtempSync(path.join(tmpdir(), "clinova-test-"));
   process.env.CLINOVA_PGLITE_DIR = dir;
-  process.env.SESSION_PASSWORD = "test-session-secret-test-session-secret";
-  process.env.ADMIN_PASSWORD = "test-admin-password-only";
+  process.env.SESSION_PASSWORD = randomUUID() + randomUUID();
+  process.env.ADMIN_PASSWORD = randomUUID();
   delete process.env.DATABASE_URL;
   // Freeze the test clock on a Sunday morning in Karachi.
   process.env.CLINOVA_TEST_NOW = "2027-01-03T04:00:00.000Z";
@@ -38,7 +39,7 @@ export async function restartDatabase() {
   cache.dbLocal = undefined;
 }
 
-export const TEST_PASSWORD = "fixture-password-1";
+export const TEST_PASSWORD = randomUUID();
 
 export function fixtureStore(): DemoStore {
   if (!seed) {
