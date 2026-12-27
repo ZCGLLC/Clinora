@@ -150,6 +150,7 @@ export function MessageInbox({
   const activeOffer = offers.find((item) => item.id === deal?.activeOfferId);
   const draftKey = `clinova-draft:${activeId}`;
   const paymentBlocked = isOffPlatformPaymentRequest(body);
+  const visibleWarnings = paymentBlocked ? [PAYMENT_REQUEST_BLOCKED] : warning;
 
   useEffect(() => {
     if (!activeId) return;
@@ -321,14 +322,14 @@ export function MessageInbox({
             onError={setError}
           />
         ) : null}
-        {warning.length ? (
+        {visibleWarnings.length ? (
           <div className="mt-4 rounded-xl border border-[#F59E0B] bg-[#FFFBEB] p-3 text-sm text-[#102A36]">
-            {warning.map((item) => <p key={item}>{item}</p>)}
+            {visibleWarnings.map((item) => <p key={item}>{item}</p>)}
             <p className="mt-2">{OFF_PLATFORM_GUIDANCE}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button type="button" variant="outline" onClick={() => setWarning([])}>Edit message</Button>
+              <Button type="button" variant="outline" onClick={() => { setWarning([]); setBody(""); }}>Edit message</Button>
               {paymentBlocked || warning.includes(PAYMENT_REQUEST_BLOCKED) ? (
-                <Button type="button" onClick={() => { setWarning([]); document.getElementById("clinova-offer-amount")?.focus(); }}>Use in-platform offer</Button>
+                <Button type="button" onClick={() => { setWarning([]); setBody(""); document.getElementById("clinova-offer-amount")?.focus(); }}>Use in-platform offer</Button>
               ) : (
                 <Button type="button" onClick={() => void submit(true)}>Send anyway</Button>
               )}
