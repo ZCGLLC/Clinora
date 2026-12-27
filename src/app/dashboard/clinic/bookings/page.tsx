@@ -11,15 +11,16 @@ import { formatDateTime, formatPKR } from "@/lib/utils";
 import { DEAL_STATUS_LABELS, type DealRecord } from "@/lib/deals/types";
 import { formatPkrFromPaisa } from "@/lib/money/settlement";
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
   if (!session.roles.includes("clinic_owner") && !session.roles.includes("admin")) redirect("/dashboard");
   const store = await getDemoStore();
+  const state = (await searchParams).state || "";
 
   const clinics = store.clinics.filter((c) => c.ownerUserId === session.userId);
   const clinicIds = new Set(clinics.map((c) => c.id));
-  const bookings = store.bookings.filter((b) => clinicIds.has(b.clinicId));
+  const bookings = store.bookings.filter((b) => clinicIds.has(b.clinicId) && (!state || b.status === state || (state === "funded" && (b.status === "funded" || b.status === "in_progress"))));
   const assignmentDeals = (store.deals || []).filter((deal) => deal.kind === "assignment" && clinicIds.has(deal.clinicId));
 
   return (
@@ -28,6 +29,7 @@ export default async function Page() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Bookings</h1>
           <p className="mt-1 text-sm text-[#64748B]">Requests stay unconfirmed until the demonstration deposit succeeds. Requested amounts are not collected revenue.</p>
+          {state ? <p className="mt-2 text-sm text-[#102A36]">Showing {state} bookings. <Link href="/dashboard/clinic/bookings" className="text-[#087F78] hover:underline">Clear filter</Link></p> : null}
         </div>
         {assignmentDeals.length > 0 ? (
           <section className="space-y-3">
@@ -53,7 +55,8 @@ export default async function Page() {
           ([
             ["Pending Booking Requests", bookings.filter((booking) => booking.status === "requested")],
             ["Awaiting Deposit", bookings.filter((booking) => booking.status === "awaiting_deposit")],
-            ["Confirmed Bookings", bookings.filter((booking) => booking.status === "approved" || booking.status === "funded" || booking.status === "in_progress")],
+            ["Confirmed Bookings", bookings.filter((booking) => booking.status === "funded" || booking.status === "in_progress")],
+            ["Legacy approvals awaiting payment evidence", bookings.filter((booking) => booking.status === "approved")],
             ["Completed Bookings", bookings.filter((booking) => booking.status === "completed")],
           ] as const).map(([title, group]) => (
             <section key={title} className="space-y-3">

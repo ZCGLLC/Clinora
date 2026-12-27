@@ -10,6 +10,7 @@ import {
 import { HomepageEarnings } from "@/components/earnings/homepage-earnings";
 import { FaqSection } from "@/components/marketing/faq-section";
 import { HeroSearch } from "@/components/marketing/hero-search";
+import { ExploreDemoButtons } from "@/components/auth/explore-demo-buttons";
 import { HowItWorksSection } from "@/components/marketing/how-it-works";
 import { ClinicCard } from "@/components/marketplace/clinic-card";
 import { OpportunityCard } from "@/components/marketplace/opportunity-card";
@@ -81,8 +82,9 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <div className="lg:pt-10">
+          <div className="space-y-4 lg:pt-10">
             <HeroSearch />
+            <ExploreDemoButtons />
           </div>
         </div>
       </section>

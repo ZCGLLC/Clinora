@@ -5,6 +5,7 @@ import { clinicNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { formatPKR } from "@/lib/utils";
+import { ResourceEditForm } from "@/components/dashboard/resource-edit-form";
 
 export default async function Page() {
   const session = await getSession();
@@ -25,7 +26,8 @@ export default async function Page() {
           {resources.map((resource) => (
             <div key={resource.id} className="rounded-2xl border border-[#E5EAE9] bg-white p-4">
               <p className="font-medium text-[#102A36]">{resource.name}</p>
-              <p className="text-sm text-[#64748B]">{formatPKR(resource.hourlyPrice)}/hr · {resource.resourceType}</p>
+              <p className="text-sm text-[#64748B]">{formatPKR(resource.hourlyPrice)}/hr · {resource.resourceType} · {resource.archived ? "Archived" : resource.available ? "Available" : "Paused"}</p>
+              <ResourceEditForm resourceId={resource.id} hourlyPrice={resource.hourlyPrice} available={resource.available} />
             </div>
           ))}
         </div>

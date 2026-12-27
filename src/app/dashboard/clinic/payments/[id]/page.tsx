@@ -6,6 +6,7 @@ import { clinicNav } from "@/components/dashboard/nav-items";
 import { DEAL_STATUS_LABELS } from "@/lib/deals/types";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
+import { formatDateTime, formatEventLabel } from "@/lib/utils";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -26,7 +27,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <Link className="ml-4 text-sm text-[#087F78] hover:underline" href={`/dashboard/clinic/payments/${deal.id}/receipt`}>Download demo receipt</Link>
         <ol className="space-y-2 text-sm text-[#64748B]">
           {events.map((event) => (
-            <li key={event.id}>{event.createdAt} · {event.action} · {event.reason}</li>
+            <li key={event.id}>{formatDateTime(event.createdAt)} · {formatEventLabel(event.action)} · {event.reason}</li>
           ))}
         </ol>
       </div>

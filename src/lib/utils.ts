@@ -47,13 +47,43 @@ export function formatSessionRange(start: string | Date, end: string | Date): st
 }
 
 export function formatDateTime(value: string | Date): string {
-  return formatDate(value, {
+  const date = typeof value === "string" ? new Date(value) : value;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: brand.timezone,
     day: "numeric",
     month: "short",
     year: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  });
+    hour12: true,
+  }).formatToParts(date);
+  const read = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value || "";
+  const dayPeriod = read("dayPeriod").toLowerCase();
+  return `${read("day")} ${read("month")} ${read("year")}, ${read("hour")}:${read("minute")} ${dayPeriod} PKT`;
+}
+
+const EVENT_LABELS: Record<string, string> = {
+  funding_failed: "Payment failed",
+  cancellation_requested: "Cancellation requested",
+  cancellation_withdrawn: "Cancellation request withdrawn",
+  cancellation_declined: "Cancellation declined",
+  funded: "Deposit received",
+  cancelled: "Cancelled",
+  released: "Payout released",
+  refunded: "Refund completed",
+  proposed: "Terms proposed",
+  offer_sent: "Offer sent",
+  offer_withdrawn: "Offer withdrawn",
+  offer_declined: "Offer declined",
+  agreed: "Terms agreed",
+  started: "Session started",
+  completion_requested: "Completion requested",
+  expired: "Expired",
+  funding_pending: "Payment processing",
+};
+
+export function formatEventLabel(action: string): string {
+  return EVENT_LABELS[action] || action.replaceAll("_", " ").replace(/^\w/, (letter) => letter.toUpperCase());
 }
 
 export function slugify(value: string): string {

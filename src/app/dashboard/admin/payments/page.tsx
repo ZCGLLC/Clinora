@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { formatPkrFromPaisa } from "@/lib/money/settlement";
 import { DEMO_MONEY_NOTICE } from "@/lib/deals/types";
+import { formatDateTime, formatEventLabel } from "@/lib/utils";
 
 export default async function Page() {
   const session = await getSession();
@@ -35,7 +36,7 @@ export default async function Page() {
         </section>
         <ul className="space-y-2 text-sm text-[#64748B]">
           {(store.dealEvents || []).slice(-12).map((event) => (
-            <li key={event.id}>{event.createdAt} · {event.action} · {event.reason}</li>
+            <li key={event.id}>{formatDateTime(event.createdAt)} · {formatEventLabel(event.action)} · {event.reason}</li>
           ))}
         </ul>
       </div>

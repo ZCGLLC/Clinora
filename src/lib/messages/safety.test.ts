@@ -22,6 +22,8 @@ describe("off-platform warnings", () => {
   });
 
   it("blocks cash and Roman Urdu settlement requests and allows Clinova payment wording", () => {
+    expect(isOffPlatformPaymentRequest("Can I pay you cash at the clinic to avoid the platform fee?")).toBe(true);
+    expect(isOffPlatformPaymentRequest("Fee bachane ke liye direct cash de dein?")).toBe(true);
     expect(isOffPlatformPaymentRequest("Can I pay you directly in cash instead of through Clinova?")).toBe(true);
     expect(isOffPlatformPaymentRequest("Can we pay outside Clinova via WhatsApp? Contact demo@example.invalid")).toBe(true);
     expect(isOffPlatformPaymentRequest("Clinova ke bahar cash de doon?")).toBe(true);

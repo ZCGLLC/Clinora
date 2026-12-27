@@ -8,6 +8,8 @@ import { publishedReviewsFor } from "@/lib/reputation/engine";
 import { clinicOverviewCounts } from "@/lib/dashboard/counts";
 import Link from "next/link";
 import { reputationFromStore } from "@/lib/reputation/dataset";
+import { weeklyOfferedHours } from "@/lib/demo/hours";
+import { marketplaceNow } from "@/lib/marketplace/clock";
 
 export default async function Page() {
   const session = await getSession();
@@ -21,11 +23,13 @@ export default async function Page() {
   const bookings = store.bookings.filter((b) => clinicIds.has(b.clinicId));
   const completedEngagements = (store.engagements || []).filter((item) => clinicIds.has(item.clinicId) && item.status === "completed");
   const counts = clinicOverviewCounts(store, session.userId);
-  const approved = bookings.filter((b) => b.status === "approved" || b.status === "funded" || b.status === "in_progress" || b.status === "completed");
+  const now = marketplaceNow();
+  const windowEnd = new Date(now.getTime() + 7 * 86400000);
+  const approved = bookings.filter((b) => (b.status === "funded" || b.status === "in_progress") && new Date(b.startAt) >= now && new Date(b.startAt) < windowEnd);
   const approvedHours = approved.reduce((sum, b) => {
     return sum + (new Date(b.endAt).getTime() - new Date(b.startAt).getTime()) / 3600000;
   }, 0);
-  const availableHours = resources.length * 40;
+  const availableHours = clinics.reduce((sum, clinic) => sum + weeklyOfferedHours(clinic, resources.filter((resource) => resource.clinicId === clinic.id), now), 0);
   const utilization = availableHours ? Math.round((approvedHours / availableHours) * 100) : 0;
   const collected = bookings
     .filter((b) => b.status === "completed")
@@ -45,15 +49,15 @@ export default async function Page() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[
             ["Available chair hours", availableHours, "/dashboard/clinic/availability"],
-            ["Booked chair hours", Math.round(approvedHours), "/dashboard/clinic/bookings"],
-            ["Chair utilization %", utilization, "/dashboard/clinic/analytics"],
-            ["Pending requests", bookings.filter((b) => b.status === "requested").length, "/dashboard/clinic/bookings"],
-            ["Open postings", counts.openPostings, "/dashboard/clinic/opportunities"],
-            ["Awaiting deposit", counts.awaitingDeposit, "/dashboard/clinic/payments"],
-            ["Upcoming rentals", counts.upcomingRentals, "/dashboard/clinic/bookings"],
-            ["Upcoming assignments", counts.upcomingAssignments, "/dashboard/clinic/assignments"],
+            ["Booked chair hours", Math.round(approvedHours), "/dashboard/clinic/bookings?state=funded"],
+            ["Chair utilization %", availableHours ? utilization : "No offered hours", "/dashboard/clinic/analytics"],
+            ["Pending requests", bookings.filter((b) => b.status === "requested").length, "/dashboard/clinic/bookings?state=requested"],
+            ["Open postings", counts.openPostings, "/dashboard/clinic/opportunities?status=open"],
+            ["Awaiting deposit", counts.awaitingDeposit, "/dashboard/clinic/payments?state=awaiting"],
+            ["Upcoming rentals", counts.upcomingRentals, "/dashboard/clinic/bookings?state=funded"],
+            ["Upcoming assignments", counts.upcomingAssignments, "/dashboard/clinic/assignments?view=upcoming"],
             ["Completed rental value", formatPKR(collected), "/dashboard/clinic/analytics"],
-            ["Completed engagements", completedEngagements.length, "/dashboard/clinic/bookings"],
+            ["Completed engagements", completedEngagements.length, "/dashboard/clinic/bookings?state=completed"],
             ["Published reviews", clinics.reduce((sum, clinic) => sum + publishedReviewsFor(reputationFromStore(store), "clinic", clinic.id).length, 0), "/dashboard/clinic/reviews"],
             ["Reviews to submit", (store.engagements || []).filter((item) => item.status === "completed" && item.clinicOwnerUserId === session.userId && !(store.marketplaceReviews || []).some((review) => review.engagementId === item.id && review.reviewerUserId === session.userId)).length, "/dashboard/clinic/reviews"],
           ].map(([label, value, href]) => (

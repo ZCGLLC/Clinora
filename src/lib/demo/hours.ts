@@ -30,16 +30,55 @@ export function timeInKarachi(iso: string | Date): string {
   }).format(date);
 }
 
+export function parseHourRanges(value: string | undefined): { start: string; end: string }[] {
+  if (!value || /^closed$/i.test(value.trim())) return [];
+  const ranges: { start: string; end: string }[] = [];
+  for (const part of value.replace(/–/g, "-").split(",")) {
+    const match = part.trim().match(/^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/);
+    if (!match) return [];
+    const start = padTime(match[1]);
+    const end = padTime(match[2]);
+    if (minutes(end) <= minutes(start)) return [];
+    ranges.push({ start, end });
+  }
+  return ranges;
+}
+
 export function parseHours(value: string | undefined): { start: string; end: string } | null {
-  if (!value || /closed/i.test(value)) return null;
-  const match = value.replace(/–/g, "-").match(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/);
-  if (!match) return null;
-  return { start: padTime(match[1]), end: padTime(match[2]) };
+  const ranges = parseHourRanges(value);
+  if (ranges.length === 0) return null;
+  return { start: ranges[0].start, end: ranges[ranges.length - 1].end };
+}
+
+export function clinicRangesForDate(clinic: Clinic, date: string): { start: string; end: string }[] {
+  if (clinic.closures?.includes(date)) return [];
+  const weekday = weekdayInKarachi(`${date}T12:00:00+05:00`);
+  return parseHourRanges(clinic.operatingHours[weekday]);
 }
 
 export function clinicHoursForDate(clinic: Clinic, date: string): { start: string; end: string } | null {
-  const weekday = weekdayInKarachi(`${date}T12:00:00+05:00`);
-  return parseHours(clinic.operatingHours[weekday]);
+  const ranges = clinicRangesForDate(clinic, date);
+  if (ranges.length === 0) return null;
+  return { start: ranges[0].start, end: ranges[ranges.length - 1].end };
+}
+
+export function weeklyOfferedHours(
+  clinic: Clinic,
+  resources: Array<{ available: boolean; blockedDates?: string[]; archived?: boolean }>,
+  from = new Date(),
+): number {
+  let hours = 0;
+  for (let offset = 0; offset < 7; offset += 1) {
+    const candidate = new Date(from.getTime() + offset * 86400000);
+    const key = dateKeyInKarachi(candidate);
+    const open = clinicRangesForDate(clinic, key).reduce((sum, range) => sum + (minutes(range.end) - minutes(range.start)) / 60, 0);
+    for (const resource of resources) {
+      if (!resource.available || resource.archived) continue;
+      if (resource.blockedDates?.includes(key)) continue;
+      hours += open;
+    }
+  }
+  return hours;
 }
 
 export function isClinicOpenOnDate(clinic: Clinic, date: string): boolean {
@@ -70,16 +109,17 @@ export function sessionWithinClinicHours(
   if (date !== endDate) {
     return { ok: false, reason: "Sessions must start and end on the same day." };
   }
-  const hours = clinicHoursForDate(clinic, date);
-  if (!hours) {
+  const ranges = clinicRangesForDate(clinic, date);
+  if (ranges.length === 0) {
     return { ok: false, reason: "The clinic is closed on the selected date." };
   }
   const start = timeInKarachi(startAt);
   const end = timeInKarachi(endAt);
-  if (!sessionWithinHours(hours, start, end)) {
+  if (!ranges.some((hours) => sessionWithinHours(hours, start, end))) {
+    const label = ranges.map((hours) => `${hours.start}–${hours.end}`).join(", ");
     return {
       ok: false,
-      reason: `Select a time within operating hours (${hours.start}–${hours.end}).`,
+      reason: `Select a time within operating hours (${label}).`,
     };
   }
   return { ok: true };

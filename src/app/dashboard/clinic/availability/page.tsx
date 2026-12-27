@@ -3,6 +3,8 @@ import { DashboardShell } from "@/components/dashboard/shell";
 import { clinicNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
+import { ClinicHoursForm } from "@/components/dashboard/clinic-hours-form";
+import { AvailabilityExceptionForm } from "@/components/dashboard/availability-exception-form";
 
 export default async function Page() {
   const session = await getSession();
@@ -33,6 +35,8 @@ export default async function Page() {
                   </div>
                 ))}
               </dl>
+              <ClinicHoursForm clinicId={clinic.id} hours={clinic.operatingHours} />
+              <AvailabilityExceptionForm clinicId={clinic.id} closures={clinic.closures || []} resources={resources.map((resource) => ({ id: resource.id, name: resource.name, blockedDates: resource.blockedDates }))} />
               <ul className="mt-4 space-y-2 text-sm text-[#64748B]">
                 {resources.map((resource) => {
                   const booked = store.bookings.filter((booking) => booking.resourceId === resource.id && ["requested", "awaiting_deposit", "approved", "funded", "in_progress"].includes(booking.status));

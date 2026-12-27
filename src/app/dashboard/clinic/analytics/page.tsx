@@ -14,6 +14,12 @@ export default async function Page() {
   const clinicIds = new Set(clinics.map((c) => c.id));
   const bookings = store.bookings.filter((b) => clinicIds.has(b.clinicId));
   const completed = bookings.filter((b) => b.status === "completed");
+  const settledPayout = (store.deals || [])
+    .filter((deal) => clinicIds.has(deal.clinicId) && deal.settlement && deal.recipientUserId === session.userId)
+    .reduce((sum, deal) => sum + (deal.settlement?.payoutPaisa || 0), 0) / 100;
+  const settledFees = (store.deals || [])
+    .filter((deal) => clinicIds.has(deal.clinicId) && deal.settlement)
+    .reduce((sum, deal) => sum + (deal.settlement?.platformFeePaisa || 0), 0) / 100;
   const requested = bookings.filter((b) => b.status === "requested");
 
   return (
@@ -26,7 +32,8 @@ export default async function Page() {
         <div className="grid gap-4 md:grid-cols-3">
           <Stat label="Booking records" value={String(bookings.length)} />
           <Stat label="Completed sessions" value={String(completed.length)} />
-          <Stat label="Completed rental value" value={formatPKR(completed.reduce((sum, b) => sum + b.totalPrice, 0))} />
+          <Stat label="Settled payout" value={formatPKR(settledPayout)} />
+          <Stat label="Clinova fees earned" value={formatPKR(settledFees)} />
         </div>
         <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
           <h2 className="font-semibold text-[#102A36]">Request Pipeline</h2>

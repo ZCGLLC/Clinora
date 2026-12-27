@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { formatClinicLocation, formatPKR } from "@/lib/utils";
 import { lowestStartingPrice } from "@/lib/demo/pricing";
+import { ListingPublishButton } from "@/components/dashboard/listing-publish-button";
 
 export default async function Page() {
   const session = await getSession();
@@ -33,6 +34,7 @@ export default async function Page() {
                 <Link href={`/clinics/${clinic.slug}`} className="mt-2 inline-block text-sm text-[#087F78] hover:underline">
                   View public listing
                 </Link>
+                <ListingPublishButton clinicId={clinic.id} published={clinic.published} />
               </div>
             );
           })}

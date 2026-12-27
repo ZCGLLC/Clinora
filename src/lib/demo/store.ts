@@ -37,6 +37,7 @@ function migrateStore(store: DemoStore): boolean {
   store.withdrawals ??= [];
   store.conversationSafety ??= [];
   store.processedActions ??= [];
+  store.privateFiles ??= [];
   const sara = store.practitioners.find((item) => item.id === "prac-1");
   if (sara && sara.availability.tuesday.length === 1 && sara.availability.tuesday[0]?.end === "13:00") {
     sara.availability.tuesday = [{ start: "09:00", end: "17:00" }];
@@ -63,10 +64,27 @@ function migrateStore(store: DemoStore): boolean {
   return changed;
 }
 
-async function readStore(): Promise<DemoStore | null> {
+export const demoWorkspaceCookie = "clinova_demo_ws";
+
+export function isDemoWorkspaceId(value: string): boolean {
+  return /^demo-[a-z0-9-]{8,80}$/.test(value);
+}
+
+async function activeStoreId(): Promise<string> {
+  try {
+    const { cookies } = await import("next/headers");
+    const value = (await cookies()).get(demoWorkspaceCookie)?.value || "";
+    if (isDemoWorkspaceId(value)) return value;
+  } catch {
+    // Cookies are unavailable outside a request, including unit tests.
+  }
+  return "current";
+}
+
+async function readStore(storeId: string): Promise<DemoStore | null> {
   const rows = await sql<{ payload: DemoStore | string }>(
     "select payload from demo_store where id = $1",
-    ["current"],
+    [storeId],
   );
   const payload = rows[0]?.payload;
   if (!payload) return null;
@@ -74,21 +92,28 @@ async function readStore(): Promise<DemoStore | null> {
   return isCurrentSchema(parsed) ? parsed : null;
 }
 
-async function writeStore(store: DemoStore): Promise<void> {
+async function writeStore(store: DemoStore, storeId: string): Promise<void> {
   await sql(
     `insert into demo_store (id, payload, updated_at)
      values ($1, $2::jsonb, now())
      on conflict (id) do update set payload = excluded.payload, updated_at = now()`,
-    ["current", JSON.stringify(store)],
+    [storeId, JSON.stringify(store)],
   );
 }
 
 async function ensureStore(): Promise<DemoStore> {
-  const current = await readStore();
+  const storeId = await activeStoreId();
+  const current = await readStore(storeId);
   if (current) return current;
   const seeded = createDemoSeed();
-  await writeStore(seeded);
+  await writeStore(seeded, storeId);
   return seeded;
+}
+
+export async function createDemoWorkspace(): Promise<string> {
+  const storeId = `demo-${crypto.randomUUID()}`;
+  await writeStore(createDemoSeed(), storeId);
+  return storeId;
 }
 
 export async function getDemoStore(): Promise<DemoStore> {
@@ -118,7 +143,7 @@ export async function updateDemoStore(
     store.ledger = keepNewest(store.ledger, DEMO_LIMITS.ledgerTotal);
     store.paymentAttempts = keepNewest(store.paymentAttempts, DEMO_LIMITS.paymentAttemptsTotal);
     store.processedActions = keepNewest(store.processedActions, DEMO_LIMITS.processedActionsTotal);
-    await writeStore(store);
+    await writeStore(store, await activeStoreId());
     updated = store;
   });
   await writeQueue;
@@ -164,9 +189,10 @@ function preserveRegisteredAccounts(previous: DemoStore | null, seeded: DemoStor
 }
 
 export async function resetDemoStore(): Promise<DemoStore> {
-  const previous = await readStore();
-  const seeded = preserveRegisteredAccounts(previous, createDemoSeed());
-  await writeStore(seeded);
+  const storeId = await activeStoreId();
+  const previous = await readStore(storeId);
+  const seeded = storeId === "current" ? preserveRegisteredAccounts(previous, createDemoSeed()) : createDemoSeed();
+  await writeStore(seeded, storeId);
   return seeded;
 }
 

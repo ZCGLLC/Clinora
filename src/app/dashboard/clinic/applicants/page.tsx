@@ -58,11 +58,15 @@ export default async function Page() {
                       />
                     </div>
                   ) : null}
-                  <ApplicantActions
-                    applicationId={application.id}
-                    opportunityId={application.opportunityId}
-                    practitionerId={application.practitionerId}
-                  />
+                  {opp && (opp.status === "filled" || opp.status === "closed" || (deal && ["funded", "in_progress", "completion_requested", "completed", "released"].includes(deal.status))) ? (
+                    <p className="mt-3 text-sm text-[#64748B]">This opening is filled. Use the booking, messages, or payment record.</p>
+                  ) : (
+                    <ApplicantActions
+                      applicationId={application.id}
+                      opportunityId={application.opportunityId}
+                      practitionerId={application.practitionerId}
+                    />
+                  )}
                 </div>
               );
             })}

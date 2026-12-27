@@ -26,6 +26,38 @@ describe("financial PDF", () => {
     expect(text).toContain("Visiting assignment income");
     expect(text).toContain("%%EOF");
     expect(text.includes("\u00a0")).toBe(false);
+    expect((text.match(/\/Type \/Page /g) || []).length).toBeLessThanOrEqual(3);
+  });
+
+  it("keeps the standard clinic export within three pages", async () => {
+    const clinic = calculateClinic(defaultClinicInput())!;
+    const blob = buildFinancialPdf({
+      title: "Financial Report",
+      role: "Clinic owner",
+      mode: "Clinic rental revenue",
+      generatedAt: "27 Dec 2026, 11:08 am PKT",
+      sections: [
+        { heading: "Assumptions", lines: ["Occupancy: 50%", "Hours per day: 4", "Days per month: 25", "Hourly rental: Rs 3,000", "Rental spaces: 3", "Clinova recipient fee: 5% of rental revenue"] },
+        { heading: "Monthly And Annual Projections", lines: ["Gross monthly revenue: Rs 450,000", "Net monthly contribution: Rs 427,500", "Annual gross revenue: Rs 5,400,000", "Annual net contribution: Rs 5,130,000"] },
+        { heading: "Expense Breakdown", lines: ["Commission: Rs 22,500", "Operating expenses: Rs 0", "Total expenses: Rs 22,500", "Remaining earnings: Rs 427,500"] },
+        { heading: "Break-Even Analysis", lines: ["Break-even occupancy: 0%", "No additional operating expenses are entered."] },
+        { heading: "Scenario Comparison", lines: ["Conservative: Rs 213,750", "Moderate: Rs 427,500", "High Utilization: Rs 726,750"] },
+        { heading: "Capacity Warnings", lines: ["Clinic projections use the entered hours and occupancy."] },
+        { heading: "Financial Insights", lines: ["Three spaces at 50% occupancy produce the baseline gross."] },
+      ],
+      charts: [
+        { title: "Occupancy Vs Revenue", rows: [{ label: "Occupancy percent", value: 50 }, { label: "Gross monthly revenue", value: clinic.grossMonthlyRevenue }] },
+        { title: "Gross Vs Net Revenue", rows: [{ label: "Gross monthly revenue", value: clinic.grossMonthlyRevenue }, { label: "Net monthly contribution", value: clinic.netMonthlyContribution }] },
+        { title: "Monthly And Annual Projections", rows: [{ label: "Monthly gross", value: clinic.grossMonthlyRevenue }, { label: "Annual gross", value: clinic.annualGrossRevenue }] },
+        { title: "Expense Breakdown", rows: [{ label: "Commission", value: clinic.commission }, { label: "Operating expenses", value: 0 }] },
+        { title: "Break-Even Occupancy", rows: [{ label: "Current occupancy percent", value: 50 }, { label: "Break-even occupancy percent", value: 0 }] },
+        { title: "Revenue By Rental Space", rows: [{ label: "Dental Chair", value: clinic.grossMonthlyRevenue }] },
+      ],
+      disclaimer: "Demonstration figures only.",
+    });
+    const text = await blob.text();
+    expect((text.match(/\/Type \/Page /g) || []).length).toBeLessThanOrEqual(3);
+    expect(text).toContain("Rs 450,000");
   });
 
   it("exports the clinic, visiting, and rental-fee baselines as readable text", async () => {

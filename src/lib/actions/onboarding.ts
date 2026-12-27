@@ -11,6 +11,8 @@ import type {
   VerificationStatus,
   WeeklyAvailability,
 } from "@/types";
+import { isOffPlatformPaymentRequest, PAYMENT_REQUEST_BLOCKED } from "@/lib/messages/safety";
+import { extractEvidence } from "@/lib/verification/extract";
 
 export type OnboardingResult = { success: boolean; error?: string; message?: string };
 
@@ -283,6 +285,9 @@ export async function saveClinicOnboarding(input: {
 }): Promise<OnboardingResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in." };
+  if (input.description && isOffPlatformPaymentRequest(input.description)) {
+    return { success: false, error: PAYMENT_REQUEST_BLOCKED };
+  }
 
   const now = new Date().toISOString();
   await updateDemoStore((store) => {
@@ -442,5 +447,113 @@ export async function addCredentialDocument(input: {
 
   revalidatePath("/onboarding/practitioner");
   revalidatePath("/dashboard/practitioner/verification");
+  return { success: true };
+}
+
+const EVIDENCE_TYPES = new Set(["application/pdf", "image/png", "image/jpeg", "text/plain"]);
+
+export async function uploadPrivateEvidence(formData: FormData): Promise<OnboardingResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Please sign in." };
+  const entityType = formData.get("entityType") === "clinic" ? "clinic" : "practitioner";
+  const type = String(formData.get("type") || "registration") as "identity" | "registration" | "degree" | "certification" | "employment_letter" | "other";
+  const store = await getDemoStore();
+  const practitioner = store.practitioners.find((item) => item.userId === session.userId);
+  const clinic = store.clinics.find((item) => item.ownerUserId === session.userId);
+  if (entityType === "practitioner" && !practitioner) return { success: false, error: "Create your practitioner profile first." };
+  if (entityType === "clinic" && !clinic) return { success: false, error: "Create your clinic profile first." };
+
+  const uploaded = formData.get("file");
+  let fileName = "synthetic-registration.txt";
+  let mimeType = "text/plain";
+  let text = `Name: ${entityType === "clinic" ? clinic?.name : practitioner?.legalName}\nIssuer: Demonstration council\nRegistration: DEMO-1001\n2027-12-31\nSynthetic evidence only.`;
+  let bytes = Buffer.from(text, "utf8");
+  if (uploaded instanceof File && uploaded.size > 0) {
+    if (!EVIDENCE_TYPES.has(uploaded.type)) return { success: false, error: "Use a PDF, PNG, JPEG, or plain text file." };
+    if (uploaded.size > 1_000_000) return { success: false, error: "Keep evidence files under 1 MB." };
+    fileName = uploaded.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
+    mimeType = uploaded.type;
+    bytes = Buffer.from(await uploaded.arrayBuffer());
+    text = mimeType === "text/plain" || mimeType === "application/pdf" ? bytes.toString("utf8") : "";
+  }
+  const expectedName = entityType === "clinic" ? clinic?.name : practitioner?.legalName;
+  const extracted = text ? extractEvidence(text, expectedName) : { flags: ["Image evidence needs a reviewer to read the original file."], source: "manual" as const };
+  const fileId = `file-${crypto.randomUUID()}`;
+  const now = new Date().toISOString();
+  await updateDemoStore((current) => {
+    current.privateFiles = current.privateFiles || [];
+    current.privateFiles.push({
+      id: fileId,
+      ownerUserId: session.userId,
+      entityType,
+      entityId: entityType === "clinic" ? clinic!.id : practitioner!.id,
+      fileName,
+      mimeType,
+      contentBase64: bytes.toString("base64"),
+      extracted,
+      createdAt: now,
+    });
+    if (entityType === "practitioner") {
+      const profile = current.practitioners.find((item) => item.id === practitioner!.id);
+      profile?.credentials.push({
+        id: `cred-${crypto.randomUUID()}`,
+        type,
+        fileName,
+        storagePath: fileId,
+        uploadedAt: now,
+        status: "pending_review",
+        reviewNotes: extracted.flags.join(" "),
+      });
+    } else if (clinic) {
+      const row = current.clinics.find((item) => item.id === clinic.id);
+      if (row && row.verificationStatus === "draft") row.verificationStatus = "pending_review";
+    }
+  });
+  revalidatePath("/dashboard/practitioner/verification");
+  revalidatePath("/dashboard/clinic/verification");
+  return { success: true, message: extracted.flags.length ? extracted.flags.join(" ") : "Evidence saved for review. It is not approved yet." };
+}
+
+export async function submitVerification(entityType: "practitioner" | "clinic"): Promise<OnboardingResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Please sign in." };
+  const store = await getDemoStore();
+  if (entityType === "practitioner") {
+    const profile = store.practitioners.find((item) => item.userId === session.userId);
+    if (!profile) return { success: false, error: "Create your practitioner profile first." };
+    if (profile.credentials.length === 0) return { success: false, error: "Upload identity or registration evidence before submitting." };
+  } else {
+    const clinic = store.clinics.find((item) => item.ownerUserId === session.userId);
+    if (!clinic) return { success: false, error: "Create your clinic profile first." };
+    const files = (store.privateFiles || []).filter((item) => item.entityId === clinic.id);
+    if (files.length === 0) return { success: false, error: "Upload clinic registration evidence before submitting." };
+  }
+  await updateDemoStore((current) => {
+    if (entityType === "practitioner") {
+      const profile = current.practitioners.find((item) => item.userId === session.userId);
+      if (profile && profile.verificationStatus !== "verified") profile.verificationStatus = "pending_review";
+    } else {
+      const clinic = current.clinics.find((item) => item.ownerUserId === session.userId);
+      if (clinic && clinic.verificationStatus !== "verified") clinic.verificationStatus = "pending_review";
+    }
+  });
+  revalidatePath("/dashboard/practitioner/verification");
+  revalidatePath("/dashboard/clinic/verification");
+  revalidatePath("/dashboard/admin/credentials");
+  return { success: true, message: "Submitted for review. Approval is a separate reviewer decision." };
+}
+
+export async function removePrivateEvidence(fileId: string): Promise<OnboardingResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Please sign in." };
+  await updateDemoStore((store) => {
+    const file = (store.privateFiles || []).find((item) => item.id === fileId);
+    if (!file || file.ownerUserId !== session.userId) return;
+    store.privateFiles = (store.privateFiles || []).filter((item) => item.id !== fileId);
+    const profile = store.practitioners.find((item) => item.userId === session.userId);
+    if (profile) profile.credentials = profile.credentials.filter((item) => item.storagePath !== fileId);
+  });
+  revalidatePath("/dashboard/practitioner/verification");
+  revalidatePath("/dashboard/clinic/verification");
   return { success: true };
 }

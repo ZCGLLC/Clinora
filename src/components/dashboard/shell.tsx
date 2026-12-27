@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import type { NavItem } from "@/components/dashboard/nav-items";
 import { DashboardSwitcher } from "@/components/dashboard/dashboard-switcher";
+import { DraftCacheClear } from "@/components/layout/draft-cache-clear";
 
 export function DashboardShell({
   session,
@@ -18,6 +19,7 @@ export function DashboardShell({
 }) {
   return (
     <div className="flex min-h-screen bg-[#FAFBFA]">
+      <DraftCacheClear userId={session.userId} />
       <DashboardSidebar
         title={title}
         items={items.map((item) => ({ href: item.href, label: item.label }))}

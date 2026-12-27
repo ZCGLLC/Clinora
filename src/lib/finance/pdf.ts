@@ -54,7 +54,7 @@ export function buildFinancialPdf(report: FinancialReport): Blob {
   const pages: string[][] = [[]];
   const push = (line: string) => {
     const page = pages[pages.length - 1];
-    if (page.length >= 46) pages.push([]);
+    if (page.length >= 58) pages.push([]);
     pages[pages.length - 1].push(line);
   };
 
@@ -75,8 +75,11 @@ export function buildFinancialPdf(report: FinancialReport): Blob {
   }
   for (const wrapped of wrap(report.disclaimer)) push(wrapped);
 
-  const chartPages = (report.charts ?? []).filter((chart) => chart.rows.length > 0);
+  const charts = (report.charts ?? []).filter((chart) => chart.rows.length > 0);
+  const chartGroups: ReportChart[][] = [];
+  for (let index = 0; index < charts.length; index += 3) chartGroups.push(charts.slice(index, index + 3));
   const textPageCount = pages.length;
+  const chartPages = chartGroups;
   const objects: string[] = [];
   const add = (body: string) => {
     objects.push(body);
@@ -90,42 +93,36 @@ export function buildFinancialPdf(report: FinancialReport): Blob {
 
   pages.forEach((lines, index) => {
     const contentId = pageIds[index] + 1;
-    const commands = ["BT", "/F1 11 Tf", "50 780 Td", "14 TL"];
+    const commands = ["BT", "/F1 10 Tf", "50 770 Td", "12 TL"];
     lines.forEach((line, lineIndex) => {
-      const font = lineIndex < 2 && index === 0 ? "/F1 16 Tf" : "/F1 11 Tf";
+      const font = lineIndex < 2 && index === 0 ? "/F1 14 Tf" : "/F1 10 Tf";
       commands.push(font);
       commands.push(`(${pdfSafe(line)}) Tj`);
       commands.push("T*");
     });
     commands.push("ET");
+    commands.push("BT", "/F1 9 Tf", `50 36 Td`, `(Page ${index + 1} of ${totalPages}) Tj`, "ET");
     const stream = commands.join("\n");
     add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontId} 0 R >> >> >>`);
     add(`<< /Length ${byteLength(stream)} >>\nstream\n${stream}\nendstream`);
   });
 
-  chartPages.forEach((chart, chartIndex) => {
+  chartPages.forEach((group, chartIndex) => {
     const pageIndex = textPageCount + chartIndex;
     const contentId = pageIds[pageIndex] + 1;
-    const max = Math.max(1, ...chart.rows.map((row) => Math.abs(row.value)));
-    const commands = [
-      "BT",
-      "/F1 16 Tf",
-      "50 750 Td",
-      "(CLINOVA) Tj",
-      "0 -22 Td",
-      "/F1 13 Tf",
-      `(${pdfSafe(chart.title)}) Tj`,
-      "0 -16 Td",
-      "/F1 10 Tf",
-      `(${chart.rows.every((row) => /percent/i.test(row.label)) ? "Projected occupancy figures. Not historical activity." : "Projected figures. Currency values are in PKR. Not historical activity."}) Tj`,
-      "ET",
-    ];
-    chart.rows.slice(0, 12).forEach((row, index) => {
-      const y = 680 - index * 42;
-      const width = Math.max(4, (Math.abs(row.value) / max) * 280);
-      commands.push("BT", "/F1 10 Tf", `50 ${y + 14} Td`, `(${pdfSafe(`${row.label}: ${chartValue(row.label, row.value)}`)}) Tj`, "ET");
-      commands.push("0.03 0.50 0.47 RG", "0.03 0.50 0.47 rg", `50 ${y} ${width.toFixed(1)} 10 re`, "f");
+    const commands = ["BT", "/F1 16 Tf", "50 750 Td", "(CLINOVA) Tj", "ET"];
+    group.forEach((chart, groupIndex) => {
+      const top = 720 - groupIndex * 220;
+      const max = Math.max(1, ...chart.rows.map((row) => Math.abs(row.value)));
+      commands.push("BT", "/F1 13 Tf", `50 ${top} Td`, `(${pdfSafe(chart.title)}) Tj`, "0 -14 Td", "/F1 9 Tf", `(${chart.rows.every((row) => /percent/i.test(row.label)) ? "Projected occupancy figures. Not historical activity." : "Projected figures. Currency values are in PKR. Not historical activity."}) Tj`, "ET");
+      chart.rows.slice(0, 4).forEach((row, index) => {
+        const y = top - 36 - index * 28;
+        const width = Math.max(4, (Math.abs(row.value) / max) * 280);
+        commands.push("BT", "/F1 9 Tf", `50 ${y + 12} Td`, `(${pdfSafe(`${row.label}: ${chartValue(row.label, row.value)}`)}) Tj`, "ET");
+        commands.push("0.03 0.50 0.47 rg", `50 ${y} ${width.toFixed(1)} 8 re`, "f");
+      });
     });
+    commands.push("BT", "/F1 9 Tf", "50 36 Td", `(Page ${pageIndex + 1} of ${totalPages}) Tj`, "ET");
     const stream = commands.join("\n");
     add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontId} 0 R >> >> >>`);
     add(`<< /Length ${byteLength(stream)} >>\nstream\n${stream}\nendstream`);

@@ -734,8 +734,11 @@ export function requestCompletion(
   if (!deal || deal.recipientUserId !== input.actorUserId) {
     return { ok: false, error: "Only the recipient can request completion." };
   }
-  if (deal.status !== "in_progress" && deal.status !== "funded") {
-    return { ok: false, error: "Completion can be requested only after the engagement is funded." };
+  if (deal.cancellation?.status === "pending") {
+    return { ok: false, error: "A cancellation request is waiting for the other party." };
+  }
+  if (deal.status !== "in_progress") {
+    return { ok: false, error: "Start the session before requesting completion." };
   }
   if (/\b(patient name|patient id|cnic|diagnosis|treatment photo)\b/i.test(input.note)) {
     return { ok: false, error: "Keep the completion note free of patient details." };
@@ -908,6 +911,8 @@ export function cancelDeal(
     deal.updatedAt = input.now.toISOString();
     event(store, deal.id, input.actorUserId, "cancellation_requested", "Full refund requested. The other party must approve before money moves.", input.now, input.idempotencyKey);
     systemMessage(store, deal.conversationId, "A full cancellation was requested. The deposit stays held until the other party approves or declines.", input.now);
+    const otherParty = deal.clinicOwnerUserId === input.actorUserId ? deal.practitionerUserId : deal.clinicOwnerUserId;
+    notify(store, otherParty, "Cancellation requested", "The other party asked to cancel. The deposit stays held until you approve, decline, or they withdraw.", deal.kind === "rental" ? `/dashboard/clinic/payments/${deal.id}` : `/dashboard/practitioner/payments/${deal.id}`, input.now);
     markProcessed(store, input.idempotencyKey);
     return { ok: true, id: deal.id };
   }
@@ -917,6 +922,9 @@ export function cancelDeal(
     deal.cancellation = { ...pending, status: "withdrawn" };
     deal.updatedAt = input.now.toISOString();
     event(store, deal.id, input.actorUserId, "cancellation_withdrawn", "Cancellation request withdrawn. The funded engagement continues.", input.now, input.idempotencyKey);
+    systemMessage(store, deal.conversationId, "Cancellation request withdrawn. The booking remains confirmed.", input.now);
+    const recipient = deal.clinicOwnerUserId === input.actorUserId ? deal.practitionerUserId : deal.clinicOwnerUserId;
+    notify(store, recipient, "Cancellation request withdrawn", "Cancellation request withdrawn. The booking remains confirmed.", deal.kind === "rental" && recipient === deal.clinicOwnerUserId ? `/dashboard/clinic/payments/${deal.id}` : recipient === deal.clinicOwnerUserId ? `/dashboard/clinic/payments/${deal.id}` : `/dashboard/practitioner/payments/${deal.id}`, input.now);
     markProcessed(store, input.idempotencyKey);
     return { ok: true, id: deal.id };
   }

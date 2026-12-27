@@ -37,7 +37,8 @@ function asksForOffPlatformSettlement(text: string): boolean {
   const cash = /\b(?:cash|nakad|naqd)\b/.test(normalized);
   const outside = /\b(?:outside|bahar|directly|direct|instead)\b/.test(normalized) || /\bke bahar\b/.test(normalized);
   const payVerb = /\b(?:pay|paid|payment|de doon|de do|de dein|bhejo|bhej|send)\b/.test(normalized);
-  if (cash && payVerb && (outside || /\bclinova\b/.test(normalized) || /\binstead\b/.test(normalized))) return true;
+  if (cash && payVerb && (outside || /\bclinova\b/.test(normalized) || /\binstead\b/.test(normalized) || /\bfee\b/.test(normalized) || /\bavoid\b/.test(normalized))) return true;
+  if (/\bfee bachane\b/.test(normalized) && cash) return true;
   if (/\bclinova ke bahar\b/.test(normalized) && (cash || payVerb)) return true;
   if (/\b(?:pay|payment).{0,24}\b(?:whatsapp|cash)\b/.test(normalized) && outside) return true;
   if (/\bpay you directly\b/.test(normalized) || /\bpay me in cash\b/.test(normalized)) return true;
