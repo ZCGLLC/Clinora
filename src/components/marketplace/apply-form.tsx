@@ -36,7 +36,7 @@ export function ApplyForm({ opportunityId, existing }: { opportunityId: string; 
                 opportunityId,
                 coverMessage,
                 proposedCompensation: proposedCompensation ? Number(proposedCompensation) : undefined,
-              });
+              }).catch(() => ({ success: false, error: "We could not confirm whether the application was sent. Reload the page to check." }));
               setMessage(result.success ? "Application submitted." : result.error || "Failed");
             })
           }

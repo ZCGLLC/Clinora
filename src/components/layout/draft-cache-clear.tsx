@@ -10,6 +10,11 @@ export function clearDrafts() {
   }
 }
 
+// A full page load drops the previous account's cached views.
+function leaveStaleView() {
+  window.location.replace(new URL("/dashboard", window.location.origin).href);
+}
+
 export function DraftCacheClear({ userId }: { userId: string }) {
   useEffect(() => {
     const previous = localStorage.getItem(ROLE_KEY);
@@ -17,10 +22,10 @@ export function DraftCacheClear({ userId }: { userId: string }) {
     localStorage.setItem(ROLE_KEY, userId);
     // Another tab switched accounts, so this view belongs to the previous role.
     const onStorage = (event: StorageEvent) => {
-      if (event.key === ROLE_KEY && event.newValue && event.newValue !== userId) window.location.reload();
+      if (event.key === ROLE_KEY && event.newValue && event.newValue !== userId) leaveStaleView();
     };
     const onShow = (event: PageTransitionEvent) => {
-      if (event.persisted && localStorage.getItem(ROLE_KEY) !== userId) window.location.reload();
+      if (event.persisted && localStorage.getItem(ROLE_KEY) !== userId) leaveStaleView();
     };
     window.addEventListener("storage", onStorage);
     window.addEventListener("pageshow", onShow);
@@ -36,10 +41,7 @@ export function LogoutForm({ action, children }: { action: () => Promise<void>; 
   return (
     <form
       action={action}
-      onSubmit={() => {
-        clearDrafts();
-        localStorage.setItem(ROLE_KEY, "signed-out");
-      }}
+      onSubmit={clearDrafts}
     >
       {children}
     </form>

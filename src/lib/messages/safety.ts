@@ -33,6 +33,7 @@ export function normalizeMessage(text: string): string {
     .replace(/'/g, "")
     .replace(/[^\p{L}\p{N}@\s]/gu, " ")
     .replace(/\s+/g, " ")
+    .replace(/(?:^| )((?:\p{L} ){2,}\p{L})(?= |$)/gu, (run) => ` ${run.replace(/ /g, "")}`)
     .trim();
 }
 
@@ -49,7 +50,7 @@ const PAY = words([
 ]);
 const OUTSIDE = words([
   "outside", "off platform", "offplatform", "off app", "off the app", "off site", "offline", "directly", "direct", "personally",
-  "privately", "between us", "among ourselves", "under the table", "in person", "on arrival", "when i arrive", "on the spot",
+  "privately", "between us", "among ourselves", "under the table", "in person", "on arrival", "when i arrive", "on the side", "on the spot",
   "at the clinic", "at reception", "instead of", "bypass", "bypassing", "skip clinova", "without clinova", "without the app",
   "without the platform", "not through clinova", "not via clinova", "rather than clinova", "rather than through clinova",
   "bahar", "baahar", "bahr", "seedha", "seedhe", "seedhi", "sidha", "sidhe", "aapas mein", "apas mein", "haath mein", "hath mein",
@@ -132,6 +133,7 @@ function clauseRequestsOffPlatform(clause: string): boolean {
   if (cash && (outside || avoid)) return true;
   if (cash && /(?:^| )(?:pay|paying|settle|settling|settlement|payment|transfer)(?: |$)/.test(clause) && !ON_PLATFORM.test(clause)) return true;
   if (cash && /(?:^| )(?:de doon|de dun|dedun|dedo|de do|de dein|de den|dedein|de dijiye|de dena|de denge|de dunga|de dungi|دے دیں|دے دو|دے دوں)(?= |$)/.test(clause)) return true;
+  if (pay && /(?:^| )(?:money|payment|pay|settle)(?: \S+){0,3} (?:in person|privately|between us|on the side|offline)(?= |$)/.test(clause)) return true;
   if (pay && avoid && (outside || /(?:^| )(?:we|lets|let us|us|can|could|shall|should|kar|karein|karo|کریں)(?= |$)/.test(clause))) return true;
   if (pay && /(?:^| )(?:directly|direct|براہ راست|ڈائریکٹ|seedha|seedhe)(?= |$)/.test(clause) && !ON_PLATFORM.test(clause)) {
     return /(?:^| )(?:pay|payment|settle|transfer|paise|paisay|raqam|adaigi|ادائیگی|پیسے|رقم|ادا)(?= |$)/.test(clause);

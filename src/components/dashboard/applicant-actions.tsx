@@ -19,9 +19,13 @@ export function ApplicantActions({
   const [error, setError] = useState("");
   function run(action: Promise<{ success: boolean; error?: string }>) {
     startTransition(async () => {
-      const result = await action;
-      setError(result.success ? "" : result.error || "The action could not be completed.");
-      router.refresh();
+      try {
+        const result = await action;
+        setError(result.success ? "" : result.error || "The action could not be completed.");
+        router.refresh();
+      } catch {
+        setError("We could not confirm this change. Reload the page to check the application.");
+      }
     });
   }
   return (

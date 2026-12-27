@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:browser": "node tests/browser/run.mjs",
     "typecheck": "tsc --noEmit",
     "seed": "tsx scripts/seed-demo.ts",
     "qa:check": "node scripts/check-qa.mjs"
@@ -62,6 +63,7 @@
     "@types/uuid": "^10.0.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "playwright": "^1.66.1",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5",

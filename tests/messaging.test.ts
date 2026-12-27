@@ -86,6 +86,8 @@ describe("02 off-platform payment requests", () => {
     "Why don't we handle payment off the app to save on fees?",
     "Let's just settle between us privately and avoid Clinova's commission.",
     "Can you transfer it to my Easypaisa?",
+    "We can sort out the money later in person.",
+    "Pay me in c a s h",
     "Paise seedha mujhe bhej dein, commission bach jayega",
     "Aapas mein cash kar lete hain",
     "Clinova ke baghair payment kar lein?",
