@@ -4,7 +4,7 @@ import { clinicNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { VerificationPanel } from "@/components/dashboard/verification-panel";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 
 export default async function Page() {
   const session = await getSession();

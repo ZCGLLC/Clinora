@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { formatPKR } from "@/lib/utils";
 import { formatHours, formatYears } from "@/lib/format";

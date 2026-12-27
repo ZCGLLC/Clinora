@@ -1,11 +1,11 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { practitionerNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { isOpportunityPubliclyOpen } from "@/lib/opportunities/lifecycle";
-import { practitionerOverviewCounts } from "@/lib/dashboard/counts";
+import { depositsDue, engagementView, openInvitations, pendingApplications, pendingReviews, savedClinics, unreadNotifications } from "@/lib/dashboard/counts";
 
 export default async function Page() {
   const session = await getSession();
@@ -14,14 +14,8 @@ export default async function Page() {
   const store = await getDemoStore();
 
   const practitioner = store.practitioners.find((p) => p.userId === session.userId);
-  const bookings = store.bookings.filter((b) => b.practitionerId === practitioner?.id);
-  const completedEngagements = (store.engagements || []).filter((item) => item.practitionerId === practitioner?.id && item.status === "completed");
-  const applications = store.applications.filter((a) => a.practitionerId === practitioner?.id);
-  const invitations = store.invitations.filter((i) => i.practitionerId === practitioner?.id && i.status === "sent");
-  const notifications = store.notifications.filter((n) => n.userId === session.userId && !n.read);
-  const savedClinics = store.favorites.filter((f) => f.userId === session.userId && f.entityType === "clinic");
   const savedOpps = store.favorites.filter((f) => f.userId === session.userId && f.entityType === "opportunity");
-  const dealCounts = practitionerOverviewCounts(store, session.userId);
+  const count = (view: Parameters<typeof engagementView>[3]) => engagementView(store, "practitioner", session.userId, view).length;
 
   return (
     <DashboardShell session={session} title="Practitioner" items={practitionerNav}>
@@ -32,18 +26,18 @@ export default async function Page() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            ["Requested bookings", bookings.filter((b) => b.status === "requested").length, "/dashboard/practitioner/bookings?state=requested"],
-            ["Awaiting deposit", dealCounts.awaitingDeposit, "/dashboard/practitioner/payments?state=awaiting"],
-            ["Confirmed bookings", dealCounts.confirmed, "/dashboard/practitioner/bookings?state=funded"],
-            ["Completed bookings", completedEngagements.length, "/dashboard/practitioner/bookings?state=completed"],
-            ["Cancelled bookings", bookings.filter((b) => b.status === "cancelled").length, "/dashboard/practitioner/bookings?state=cancelled"],
-            ["Pending applications", applications.filter((a) => a.status === "submitted" || a.status === "shortlisted").length, "/dashboard/practitioner/applications"],
-            ["Invitations", invitations.length, "/dashboard/practitioner/invitations"],
-            ["Saved clinics", savedClinics.length, "/dashboard/practitioner/saved"],
-            ["Unread notifications", notifications.length, "/dashboard/practitioner/notifications"],
-            ["Reviews to submit", (store.engagements || []).filter((item) => item.status === "completed" && item.practitionerUserId === session.userId && !(store.marketplaceReviews || []).some((review) => review.engagementId === item.id && review.reviewerUserId === session.userId)).length, "/dashboard/practitioner/reviews"],
+            ["Requested bookings", count("requested"), "/dashboard/practitioner/bookings?state=requested"],
+            ["Awaiting deposit", depositsDue(store, "practitioner", session.userId).length, "/dashboard/practitioner/payments?state=awaiting"],
+            ["Confirmed bookings", count("confirmed"), "/dashboard/practitioner/bookings?state=confirmed"],
+            ["Completed bookings", count("completed"), "/dashboard/practitioner/bookings?state=completed"],
+            ["Cancelled bookings", count("cancelled"), "/dashboard/practitioner/bookings?state=cancelled"],
+            ["Pending applications", pendingApplications(store, session.userId).length, "/dashboard/practitioner/applications?state=pending"],
+            ["Invitations", openInvitations(store, session.userId).length, "/dashboard/practitioner/invitations?state=open"],
+            ["Saved clinics", savedClinics(store, session.userId).length, "/dashboard/practitioner/saved"],
+            ["Unread notifications", unreadNotifications(store, session.userId).length, "/dashboard/practitioner/notifications?state=unread"],
+            ["Reviews to submit", pendingReviews(store, "practitioner", session.userId).length, "/dashboard/practitioner/reviews?tab=pending"],
           ].map(([label, value, href]) => (
-            <Link key={String(label)} href={String(href)} className="rounded-2xl border border-[#E5EAE9] bg-white p-5 hover:border-[#087F78]">
+            <Link key={String(label)} data-card={String(label)} prefetch={false} href={String(href)} className="rounded-2xl border border-[#E5EAE9] bg-white p-5 hover:border-[#087F78]">
               <p className="text-sm text-[#64748B]">{String(label)}</p>
               <p className="mt-2 text-3xl font-semibold text-[#102A36]">{Number(value)}</p>
             </Link>

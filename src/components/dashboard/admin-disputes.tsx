@@ -13,6 +13,13 @@ export function AdminDisputes({ deals }: { deals: DealRecord[] }) {
   const [clock, setClock] = useState("");
   const [message, setMessage] = useState("");
   const open = deals.filter((deal) => deal.status === "disputed");
+  const resolve = (dealId: string, resolution: "release" | "refund" | "partial") =>
+    resolveDisputeAction({ dealId, resolution, note, ...(resolution === "partial" ? { earnedRupees: Number(earned) } : {}) })
+      .then((result) => {
+        setMessage(result.success ? "Dispute resolved." : result.error || "The dispute could not be resolved.");
+        router.refresh();
+      })
+      .catch(() => setMessage("We could not confirm the resolution. Reload the page to check the dispute."));
   return (
     <div className="space-y-4">
       <form
@@ -42,9 +49,9 @@ export function AdminDisputes({ deals }: { deals: DealRecord[] }) {
             <input className="mt-1 h-11 w-full rounded-xl border border-[#E5EAE9] px-3" value={earned} onChange={(event) => setEarned(event.target.value)} />
           </label>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button type="button" onClick={() => resolveDisputeAction({ dealId: deal.id, resolution: "release", note }).then(() => router.refresh())}>Release</Button>
-            <Button type="button" variant="outline" onClick={() => resolveDisputeAction({ dealId: deal.id, resolution: "refund", note }).then(() => router.refresh())}>Full refund</Button>
-            <Button type="button" variant="secondary" onClick={() => resolveDisputeAction({ dealId: deal.id, resolution: "partial", earnedRupees: Number(earned), note }).then(() => router.refresh())}>Partial settlement</Button>
+            <Button type="button" onClick={() => resolve(deal.id, "release")}>Release</Button>
+            <Button type="button" variant="outline" onClick={() => resolve(deal.id, "refund")}>Full refund</Button>
+            <Button type="button" variant="secondary" onClick={() => resolve(deal.id, "partial")}>Partial settlement</Button>
           </div>
         </div>
       ))}

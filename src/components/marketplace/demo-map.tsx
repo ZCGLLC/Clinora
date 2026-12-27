@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import type { Clinic } from "@/types";
 
 function boundsFor(clinics: Clinic[]) {

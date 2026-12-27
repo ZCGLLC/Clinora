@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { ClinicWizard } from "@/components/onboarding/clinic-wizard";
 import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/auth/session";

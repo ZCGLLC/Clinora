@@ -15,15 +15,28 @@ import type { DemoStore } from "@/types";
  */
 let writeQueue: Promise<void> = Promise.resolve();
 
-function isCurrentSchema(store: DemoStore): boolean {
-  return (
-    (store.schemaVersion === DEMO_SCHEMA_VERSION || store.schemaVersion === 11) &&
-    store.clinics.length >= 15 &&
-    store.practitioners.length >= 30 &&
-    store.opportunities.length >= 20 &&
-    (store.engagements?.length || 0) >= 1 &&
-    (store.marketplaceReviews?.length || 0) >= 1
-  );
+/** Reads a saved store. An unreadable store is never replaced with a fresh seed. */
+function parseStore(payload: DemoStore | string): DemoStore {
+  const parsed = typeof payload === "string" ? (JSON.parse(payload) as DemoStore) : payload;
+  if (!parsed || !Array.isArray(parsed.users) || !Array.isArray(parsed.clinics) || !Array.isArray(parsed.practitioners)) {
+    throw new Error("The saved Clinova records could not be read.");
+  }
+  parsed.resources ??= [];
+  parsed.bookings ??= [];
+  parsed.opportunities ??= [];
+  parsed.applications ??= [];
+  parsed.invitations ??= [];
+  parsed.conversations ??= [];
+  parsed.messages ??= [];
+  parsed.favorites ??= [];
+  parsed.notifications ??= [];
+  parsed.auditLogs ??= [];
+  parsed.reviews ??= [];
+  parsed.verificationDecisions ??= [];
+  parsed.passwordResetTokens ??= [];
+  parsed.engagements ??= [];
+  parsed.marketplaceReviews ??= [];
+  return parsed;
 }
 
 function migrateStore(store: DemoStore): boolean {
@@ -39,16 +52,16 @@ function migrateStore(store: DemoStore): boolean {
   store.processedActions ??= [];
   store.privateFiles ??= [];
   const sara = store.practitioners.find((item) => item.id === "prac-1");
-  if (sara && sara.availability.tuesday.length === 1 && sara.availability.tuesday[0]?.end === "13:00") {
+  if (changed && sara && sara.availability.tuesday.length === 1 && sara.availability.tuesday[0]?.end === "13:00") {
     sara.availability.tuesday = [{ start: "09:00", end: "17:00" }];
     changed = true;
   }
   const walkthrough = store.opportunities.find((item) => item.id === "opp-1");
-  if (walkthrough && walkthrough.experienceYearsRequired === 4) {
+  if (changed && walkthrough && walkthrough.experienceYearsRequired === 4) {
     walkthrough.experienceYearsRequired = 3;
     changed = true;
   }
-  if (!store.opportunities.some((item) => item.id === "opp-ineligible")) {
+  if (changed && !store.opportunities.some((item) => item.id === "opp-ineligible")) {
     const source = store.opportunities.find((item) => item.id === "opp-1");
     if (source) {
       store.opportunities.push({
@@ -70,6 +83,12 @@ export function isDemoWorkspaceId(value: string): boolean {
   return /^demo-[a-z0-9-]{8,80}$/.test(value);
 }
 
+export async function demoWorkspaceExists(value: string | undefined): Promise<boolean> {
+  if (!value || !isDemoWorkspaceId(value)) return false;
+  const rows = await sql<{ id: string }>("select id from demo_store where id = $1", [value]);
+  return rows.length > 0;
+}
+
 export async function activeStoreId(): Promise<string> {
   let value = "";
   try {
@@ -78,10 +97,8 @@ export async function activeStoreId(): Promise<string> {
   } catch {
     // Cookies are unavailable outside a request, including unit tests.
   }
-  if (!isDemoWorkspaceId(value)) return "current";
   // Only workspaces created by createDemoWorkspace are used.
-  const rows = await sql<{ id: string }>("select id from demo_store where id = $1", [value]);
-  return rows.length > 0 ? value : "current";
+  return (await demoWorkspaceExists(value)) ? value : "current";
 }
 
 async function readStore(storeId: string): Promise<DemoStore | null> {
@@ -90,9 +107,7 @@ async function readStore(storeId: string): Promise<DemoStore | null> {
     [storeId],
   );
   const payload = rows[0]?.payload;
-  if (!payload) return null;
-  const parsed = typeof payload === "string" ? (JSON.parse(payload) as DemoStore) : payload;
-  return isCurrentSchema(parsed) ? parsed : null;
+  return payload ? parseStore(payload) : null;
 }
 
 async function writeStore(store: DemoStore, storeId: string): Promise<void> {
@@ -109,8 +124,11 @@ async function ensureStore(): Promise<DemoStore> {
   const current = await readStore(storeId);
   if (current) return current;
   const seeded = createDemoSeed();
-  await writeStore(seeded, storeId);
-  return seeded;
+  await sql(
+    "insert into demo_store (id, payload, updated_at) values ($1, $2::jsonb, now()) on conflict (id) do nothing",
+    [storeId, JSON.stringify(seeded)],
+  );
+  return (await readStore(storeId)) ?? seeded;
 }
 
 export async function createDemoWorkspace(): Promise<string> {
@@ -149,14 +167,31 @@ export async function updateDemoStore(
   let updated: DemoStore | null = null;
   const storeId = await activeStoreId();
   const run = writeQueue.then(async () => {
-    const store = (await readStore(storeId)) ?? createDemoSeed();
+    const rows = await sql<{ payload: DemoStore | string; version: string }>(
+      "select payload, updated_at::text as version from demo_store where id = $1",
+      [storeId],
+    );
+    const row = rows[0];
+    const store = row ? parseStore(row.payload) : createDemoSeed();
+    setDemoClock(store.demoNowIso);
     await mutator(store);
     store.notifications = keepNewest(store.notifications, DEMO_LIMITS.notificationsTotal);
     store.dealEvents = keepNewest(store.dealEvents, DEMO_LIMITS.dealEventsTotal);
     store.ledger = keepNewest(store.ledger, DEMO_LIMITS.ledgerTotal);
     store.paymentAttempts = keepNewest(store.paymentAttempts, DEMO_LIMITS.paymentAttemptsTotal);
     store.processedActions = keepNewest(store.processedActions, DEMO_LIMITS.processedActionsTotal);
-    await writeStore(store, storeId);
+    // Save only over the version that was read, so another server cannot be overwritten.
+    const saved = row
+      ? await sql(
+          `update demo_store set payload = $2::jsonb, updated_at = greatest(clock_timestamp(), updated_at + interval '1 microsecond')
+           where id = $1 and updated_at = $3::timestamptz returning id`,
+          [storeId, JSON.stringify(store), row.version],
+        )
+      : await sql(
+          "insert into demo_store (id, payload, updated_at) values ($1, $2::jsonb, now()) on conflict (id) do nothing returning id",
+          [storeId, JSON.stringify(store)],
+        );
+    if (saved.length === 0) throw new Error("The record changed while saving. Reload and try again.");
     updated = store;
   });
   writeQueue = run.catch(() => undefined);
@@ -196,6 +231,8 @@ function preserveRegisteredAccounts(previous: DemoStore | null, seeded: DemoStor
   seeded.withdrawals = [...(seeded.withdrawals ?? []), ...(previous.withdrawals ?? []).filter((item) => userIds.has(item.userId))];
   seeded.engagements = [...(seeded.engagements ?? []), ...(previous.engagements ?? []).filter((item) => clinicIds.has(item.clinicId) || practitionerIds.has(item.practitionerId))];
   seeded.marketplaceReviews = [...(seeded.marketplaceReviews ?? []), ...(previous.marketplaceReviews ?? []).filter((item) => userIds.has(item.reviewerUserId))];
+  const reviewIds = new Set((seeded.marketplaceReviews ?? []).map((review) => review.id));
+  seeded.reviewResponses = [...(seeded.reviewResponses ?? []), ...(previous.reviewResponses ?? []).filter((item) => userIds.has(item.authorUserId) && reviewIds.has(item.reviewId))];
   seeded.localMail = previous.localMail ?? [];
   seeded.privateFiles = (previous.privateFiles ?? []).filter((file) => userIds.has(file.ownerUserId));
   seeded.emailVerificationTokens = (previous.emailVerificationTokens ?? []).filter((token) => registered.some((user) => user.email === token.email));

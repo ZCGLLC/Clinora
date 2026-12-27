@@ -54,6 +54,19 @@ export async function getSession(): Promise<SessionPayload | null> {
   }
 }
 
+/** The workspace recorded in this browser's signed session, even when that workspace is gone. */
+export async function sessionWorkspace(): Promise<string | null> {
+  const cookieStore = await cookies();
+  const value = cookieStore.get(sessionCookieName)?.value || cookieStore.get(legacySessionCookieName)?.value;
+  if (!value) return null;
+  try {
+    const data = await unsealData<SessionPayload>(value, { password: await getSessionPassword() });
+    return data?.userId ? data.storeId ?? "current" : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function setSession(user: UserAccount): Promise<void> {
   const payload: SessionPayload = {
     userId: user.id,

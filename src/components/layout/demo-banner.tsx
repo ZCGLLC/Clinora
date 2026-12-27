@@ -1,7 +1,7 @@
 import { isDemoMode } from "@/lib/config";
 import { DemoControls } from "@/components/layout/demo-controls";
 import { getSession } from "@/lib/auth/session";
-import { getDemoStore } from "@/lib/demo/store";
+import { activeStoreId, getDemoStore } from "@/lib/demo/store";
 import { BUILD_ID } from "@/lib/build-id";
 
 export async function DemoBanner() {
@@ -19,7 +19,7 @@ export async function DemoBanner() {
           : "Signed-in Clinova account. Payments in this preview are simulated. Demo only. No real money moves and no messages leave this demo."}{" "}
         Build {BUILD_ID}.
       </span>
-      <DemoControls role={role} signedIn={demoAccount && !session?.roles.includes("admin")} />
+      <DemoControls role={role} signedIn={demoAccount && (await activeStoreId()) !== "current"} />
     </div>
   );
 }

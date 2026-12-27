@@ -38,6 +38,21 @@ export interface DealOffer {
   expiresAt: string;
 }
 
+export interface CancellationRequest {
+  id?: string;
+  operationKey?: string;
+  requestedBy: string;
+  requestedAt: string;
+  previousStatus: DealStatus;
+  status: "pending" | "declined" | "withdrawn" | "approved";
+  resolvedAt?: string;
+  resolvedBy?: string;
+}
+
+export function cancellationId(deal: DealRecord, request: CancellationRequest): string {
+  return request.id || `cancel-${deal.id}-${request.requestedAt}`;
+}
+
 export interface DealRecord {
   id: string;
   kind: DealKind;
@@ -64,12 +79,8 @@ export interface DealRecord {
   completionNote?: string;
   settled: boolean;
   cancellationPolicy: string;
-  cancellation?: {
-    requestedBy: string;
-    requestedAt: string;
-    previousStatus: DealStatus;
-    status: "pending" | "declined" | "withdrawn" | "approved";
-  };
+  cancellation?: CancellationRequest;
+  cancellationHistory?: CancellationRequest[];
   settlement?: {
     earnedBasePaisa: number;
     refundPaisa: number;

@@ -14,7 +14,8 @@ import { applicationEligibility } from "@/lib/opportunities/eligibility";
 import { cancelDeal, createDeal, ensureConversation, postTextMessage, respondToOffer } from "@/lib/deals/engine";
 import { quoteSettlement } from "@/lib/money/settlement";
 import { practitionerAvailableForSession } from "@/lib/demo/hours";
-import { isOffPlatformPaymentRequest, PAYMENT_REQUEST_BLOCKED } from "@/lib/messages/safety";
+import { findOperation, recordOperation } from "@/lib/network/operations";
+import { anyOffPlatformPaymentRequest, isOffPlatformPaymentRequest, PAYMENT_REQUEST_BLOCKED } from "@/lib/messages/safety";
 
 export type ActionResult = { success: boolean; error?: string; id?: string };
 
@@ -27,6 +28,7 @@ export async function createBookingRequest(input: {
   includeAssistant?: boolean;
   includeEquipment?: boolean;
   includeConsumables?: boolean;
+  operationKey?: string;
 }): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in to request a booking." };
@@ -54,6 +56,9 @@ export async function createBookingRequest(input: {
   }
 
   const store = await getDemoStore();
+  const operationKey = typeof input.operationKey === "string" && input.operationKey.length <= 200 ? input.operationKey : undefined;
+  const earlier = operationKey ? findOperation(store, session.userId, operationKey) : undefined;
+  if (earlier) return { success: true, id: earlier.id };
   const practitioner = store.practitioners.find((p) => p.userId === session.userId);
   if (!practitioner) {
     return { success: false, error: "Complete practitioner onboarding first." };
@@ -149,7 +154,23 @@ export async function createBookingRequest(input: {
   }
 
   let bookingError: string | undefined;
+  let savedId = id;
   await updateDemoStore((s) => {
+    const repeated = operationKey ? findOperation(s, session.userId, operationKey) : undefined;
+    if (repeated?.id) {
+      savedId = repeated.id;
+      return;
+    }
+    const overlapping = s.bookings.some(
+      (b) =>
+        (b.resourceId === input.resourceId || b.practitionerId === practitioner.id) &&
+        ["approved", "requested", "awaiting_deposit", "funded", "in_progress"].includes(b.status) &&
+        bookingsOverlap(b.startAt, b.endAt, input.startAt, input.endAt),
+    );
+    if (overlapping) {
+      bookingError = "This resource already has a requested or confirmed booking for the selected time.";
+      return;
+    }
     s.bookings.push({
       id,
       clinicId: input.clinicId,
@@ -189,6 +210,7 @@ export async function createBookingRequest(input: {
       s.bookings = s.bookings.filter((item) => item.id !== id);
       return;
     }
+    recordOperation(s, session.userId, operationKey, id);
     if (created.ok && clinicForHours.bookingMode === "instant" && created.id) {
       const deal = s.deals?.find((item) => item.id === created.id);
       const offer = s.offers?.find((item) => item.id === deal?.activeOfferId);
@@ -217,7 +239,7 @@ export async function createBookingRequest(input: {
   if (bookingError) return { success: false, error: bookingError };
   revalidatePath("/dashboard/clinic/bookings");
   revalidatePath("/dashboard/practitioner/bookings");
-  return { success: true, id };
+  return { success: true, id: savedId };
 }
 
 export async function respondToBooking(
@@ -280,17 +302,28 @@ export async function respondToBooking(
       if (!accepted.ok) actionError = accepted.error;
       return;
     }
-    row.status = decision;
-    row.updatedAt = new Date().toISOString();
     const deal = s.deals?.find((item) => item.bookingId === bookingId);
-    if (deal && !deal.settled && ["proposed", "awaiting_deposit", "funding_pending"].includes(deal.status)) {
-      cancelDeal(s, {
+    if (deal) {
+      if (deal.settled || !["proposed", "agreed", "awaiting_deposit", "funding_pending"].includes(deal.status)) {
+        actionError = "This booking has moved on. Open its transaction to request a cancellation.";
+        return;
+      }
+      const cancelled = cancelDeal(s, {
         dealId: deal.id,
         actorUserId: session.userId,
         idempotencyKey: `booking-cancel:${bookingId}`,
         now: marketplaceNow(),
       });
+      if (!cancelled.ok) {
+        actionError = cancelled.error;
+        return;
+      }
+    } else if (["completed", "funded", "in_progress"].includes(row.status)) {
+      actionError = "This booking can no longer be changed here.";
+      return;
     }
+    row.status = decision;
+    row.updatedAt = marketplaceNow().toISOString();
   });
   if (actionError) return { success: false, error: actionError };
 
@@ -555,7 +588,7 @@ export async function createOpportunity(input: {
 }): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in." };
-  if (isOffPlatformPaymentRequest(`${input.title} ${input.description}`)) {
+  if (anyOffPlatformPaymentRequest(input.title, input.description, input.procedureCategory, input.specialistQualification, input.registrationRequirement, input.requiredProcedure)) {
     return { success: false, error: PAYMENT_REQUEST_BLOCKED };
   }
   const store = await getDemoStore();
@@ -793,7 +826,7 @@ export async function createClinicResource(input: {
   if (!Number.isFinite(input.hourlyPrice) || input.hourlyPrice <= 0 || input.hourlyPrice > 1_000_000) {
     return { success: false, error: "Enter an hourly price greater than zero." };
   }
-  if (isOffPlatformPaymentRequest(input.description)) {
+  if (anyOffPlatformPaymentRequest(input.name, input.resourceType, input.description, input.equipment, input.supportingStaff, input.availableHours)) {
     return { success: false, error: PAYMENT_REQUEST_BLOCKED };
   }
   if (store.resources.length >= DEMO_LIMITS.resourcesTotal) {
@@ -826,10 +859,11 @@ export async function createClinicResource(input: {
 export async function sendMessage(input: {
   conversationId: string;
   body: string;
+  operationKey?: string;
 }): Promise<ActionResult> {
   const session = await getSession();
-  if (!session) return { success: false, error: "Unauthorized" };
-  const body = input.body.trim();
+  if (!session) return { success: false, error: "Your session has ended. Sign in again." };
+  const body = String(input.body ?? "").trim();
   if (!body) return { success: false, error: "Message cannot be empty." };
   if (body.length > DEMO_LIMITS.messageLength) return { success: false, error: "Message is too long." };
 
@@ -839,13 +873,24 @@ export async function sendMessage(input: {
     return { success: false, error: "Forbidden" };
   }
 
+  if (isOffPlatformPaymentRequest(body)) return { success: false, error: PAYMENT_REQUEST_BLOCKED };
+  const operationKey = typeof input.operationKey === "string" && input.operationKey.length <= 200 ? input.operationKey : undefined;
+  const earlier = operationKey ? findOperation(store, session.userId, operationKey) : undefined;
+  if (earlier) return { success: true, id: earlier.id };
+
   const conversationMessages = store.messages.filter((message) => message.conversationId === input.conversationId).length;
   if (conversationMessages >= DEMO_LIMITS.messagesPerConversation || store.messages.length >= DEMO_LIMITS.messagesTotal) {
     return { success: false, error: "This demonstration conversation is full." };
   }
 
   let sendError: string | undefined;
+  let messageId: string | undefined;
   await updateDemoStore((s) => {
+    const repeated = operationKey ? findOperation(s, session.userId, operationKey) : undefined;
+    if (repeated) {
+      messageId = repeated.id;
+      return;
+    }
     const sent = postTextMessage(s, {
       conversationId: input.conversationId,
       senderId: session.userId,
@@ -853,12 +898,16 @@ export async function sendMessage(input: {
       now: marketplaceNow(),
     });
     if (!sent.ok) sendError = sent.error;
+    else {
+      messageId = sent.id;
+      recordOperation(s, session.userId, operationKey, sent.id);
+    }
   });
   if (sendError) return { success: false, error: sendError };
 
   revalidatePath("/dashboard/practitioner/messages");
   revalidatePath("/dashboard/clinic/messages");
-  return { success: true };
+  return { success: true, id: messageId };
 }
 
 export async function saveClinicHours(clinicId: string, hours: Record<string, string>): Promise<ActionResult> {
@@ -1037,6 +1086,8 @@ export async function closeOpportunity(opportunityId: string): Promise<ActionRes
 export async function markNotificationsRead(): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Sign in to update notifications." };
+  const current = await getDemoStore();
+  if (!current.notifications.some((item) => item.userId === session.userId && !item.read)) return { success: true };
   await updateDemoStore((store) => {
     for (const item of store.notifications) {
       if (item.userId === session.userId) item.read = true;

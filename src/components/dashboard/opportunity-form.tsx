@@ -48,7 +48,7 @@ export function OpportunityForm({ clinics }: { clinics: Array<{ id: string; name
             specialistQualification: "MDS Endodontics or equivalent specialist training preferred",
             registrationRequirement: credential,
             requiredProcedure: procedure,
-          });
+          }).catch(() => ({ success: false, error: "We could not confirm whether the opportunity was posted. Reload the page to check." }));
           setMessage(result.success ? "Opportunity posted." : result.error || "Could not post opportunity.");
         });
       }}

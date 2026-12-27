@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { RevenueCalculator } from "@/components/marketing/revenue-calculator";
 import { Button } from "@/components/ui/button";
 

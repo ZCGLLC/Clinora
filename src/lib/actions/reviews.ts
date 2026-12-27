@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth/session";
+import { anyOffPlatformPaymentRequest, PAYMENT_REQUEST_BLOCKED } from "@/lib/messages/safety";
 import { DEMO_LIMITS } from "@/lib/demo/limits";
 import { getDemoStore, updateDemoStore } from "@/lib/demo/store";
 import {
@@ -29,6 +30,7 @@ export async function submitMarketplaceReview(draft: ReviewDraft & { reviewerRol
   const keys = (reviewerRole === "clinic" ? PRACTITIONER_CATEGORIES : CLINIC_CATEGORIES).map((item) => item.key);
   const invalid = validateDraft(draft, keys);
   if (invalid) return { ok: false, error: invalid };
+  if (anyOffPlatformPaymentRequest(draft.comment, draft.improvement, draft.tags)) return { ok: false, error: PAYMENT_REQUEST_BLOCKED };
   const blocked = eligibilityError({
     engagement,
     reviewerUserId: session.userId,
@@ -88,6 +90,7 @@ export async function editMarketplaceReview(reviewId: string, draft: ReviewDraft
   const keys = (review.reviewerRole === "clinic" ? PRACTITIONER_CATEGORIES : CLINIC_CATEGORIES).map((item) => item.key);
   const invalid = validateDraft({ ...draft, engagementId: review.engagementId }, keys);
   if (invalid) return { ok: false, error: invalid };
+  if (anyOffPlatformPaymentRequest(draft.comment, draft.improvement, draft.tags)) return { ok: false, error: PAYMENT_REQUEST_BLOCKED };
   await updateDemoStore((current) => {
     const target = current.marketplaceReviews?.find((item) => item.id === reviewId);
     if (!target) return;
@@ -109,6 +112,7 @@ export async function respondToReview(reviewId: string, body: string) {
   if (!session) return { ok: false, error: "Sign in to respond." };
   const text = body.trim();
   if (!text) return { ok: false, error: "Write a professional response." };
+  if (anyOffPlatformPaymentRequest(text)) return { ok: false, error: PAYMENT_REQUEST_BLOCKED };
   if (text.length > RESPONSE_TEXT_LIMIT) return { ok: false, error: "Responses must be 500 characters or fewer." };
   const store = await getDemoStore();
   const review = store.marketplaceReviews?.find((item) => item.id === reviewId);

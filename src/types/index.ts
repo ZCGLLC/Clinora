@@ -478,6 +478,7 @@ export interface DemoStore {
   withdrawals?: import("@/lib/deals/types").WithdrawalRecord[];
   conversationSafety?: import("@/lib/deals/types").ConversationSafety[];
   processedActions?: string[];
+  operations?: { key: string; userId: string; id?: string; createdAt: string }[];
   demoNowIso?: string;
 }
 

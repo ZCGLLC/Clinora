@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/ui/link";
 import { Heart, MapPin, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { clinicHoursForDate, dateKeyInKarachi, isClinicOpenOnDate } from "@/lib/demo/hours";

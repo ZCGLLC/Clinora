@@ -4,6 +4,8 @@ import { MessageInbox } from "@/components/dashboard/message-inbox";
 import { practitionerNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
+import { summariesFor } from "@/lib/money/summary";
+import { messagesVersion } from "@/lib/messages/version";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ conversation?: string }> }) {
   const session = await getSession();
@@ -30,6 +32,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           <p className="mt-1 text-sm text-[#64748B]">Private demonstration threads. No patient information is included. Demo only. No real money moves and no messages leave this demo.</p>
         </div>
         <MessageInbox
+          key={session.userId}
+          summaries={summariesFor(store, deals)}
+          version={messagesVersion(store, session.userId)}
           conversations={conversations}
           messages={store.messages.filter((item) => ids.has(item.conversationId))}
           currentUserId={session.userId}
