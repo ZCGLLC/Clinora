@@ -125,8 +125,47 @@ export async function updateDemoStore(
   return updated ?? ensureStore();
 }
 
+function preserveRegisteredAccounts(previous: DemoStore | null, seeded: DemoStore): DemoStore {
+  if (!previous) return seeded;
+  const registered = previous.users.filter((user) => user.isDemo === false);
+  if (registered.length === 0) return seeded;
+  const userIds = new Set(registered.map((user) => user.id));
+  const clinicIds = new Set(previous.clinics.filter((clinic) => userIds.has(clinic.ownerUserId)).map((clinic) => clinic.id));
+  const practitionerIds = new Set(previous.practitioners.filter((item) => userIds.has(item.userId)).map((item) => item.id));
+  const keepDeal = (deal: NonNullable<DemoStore["deals"]>[number]) =>
+    userIds.has(deal.clinicOwnerUserId) || userIds.has(deal.practitionerUserId);
+  const dealIds = new Set((previous.deals ?? []).filter(keepDeal).map((deal) => deal.id));
+  seeded.users.push(...registered);
+  seeded.clinics.push(...previous.clinics.filter((clinic) => clinicIds.has(clinic.id)));
+  seeded.practitioners.push(...previous.practitioners.filter((item) => practitionerIds.has(item.id)));
+  seeded.resources.push(...previous.resources.filter((item) => clinicIds.has(item.clinicId)));
+  seeded.bookings.push(...previous.bookings.filter((item) => clinicIds.has(item.clinicId) || practitionerIds.has(item.practitionerId)));
+  seeded.opportunities.push(...previous.opportunities.filter((item) => clinicIds.has(item.clinicId)));
+  seeded.applications.push(...previous.applications.filter((item) => practitionerIds.has(item.practitionerId) || clinicIds.has(previous.opportunities.find((opp) => opp.id === item.opportunityId)?.clinicId || "")));
+  seeded.invitations.push(...previous.invitations.filter((item) => practitionerIds.has(item.practitionerId)));
+  seeded.conversations.push(...previous.conversations.filter((item) => item.participantIds.some((id) => userIds.has(id))));
+  const conversationIds = new Set(seeded.conversations.map((item) => item.id));
+  seeded.messages.push(...previous.messages.filter((item) => conversationIds.has(item.conversationId) && previous.conversations.some((conversation) => conversation.id === item.conversationId && conversation.participantIds.some((id) => userIds.has(id)))));
+  seeded.favorites.push(...previous.favorites.filter((item) => userIds.has(item.userId)));
+  seeded.notifications.push(...previous.notifications.filter((item) => userIds.has(item.userId)));
+  seeded.auditLogs.push(...previous.auditLogs.filter((item) => userIds.has(item.actorUserId)));
+  seeded.deals = [...(seeded.deals ?? []), ...(previous.deals ?? []).filter(keepDeal)];
+  seeded.offers = [...(seeded.offers ?? []), ...(previous.offers ?? []).filter((offer) => dealIds.has(offer.dealId))];
+  seeded.dealEvents = [...(seeded.dealEvents ?? []), ...(previous.dealEvents ?? []).filter((event) => dealIds.has(event.dealId))];
+  seeded.ledger = [...(seeded.ledger ?? []), ...(previous.ledger ?? []).filter((entry) => entry.dealId ? dealIds.has(entry.dealId) : Boolean(entry.userId && userIds.has(entry.userId)))];
+  seeded.paymentAttempts = [...(seeded.paymentAttempts ?? []), ...(previous.paymentAttempts ?? []).filter((item) => dealIds.has(item.dealId))];
+  seeded.withdrawals = [...(seeded.withdrawals ?? []), ...(previous.withdrawals ?? []).filter((item) => userIds.has(item.userId))];
+  seeded.engagements = [...(seeded.engagements ?? []), ...(previous.engagements ?? []).filter((item) => clinicIds.has(item.clinicId) || practitionerIds.has(item.practitionerId))];
+  seeded.marketplaceReviews = [...(seeded.marketplaceReviews ?? []), ...(previous.marketplaceReviews ?? []).filter((item) => userIds.has(item.reviewerUserId))];
+  seeded.localMail = previous.localMail ?? [];
+  seeded.emailVerificationTokens = (previous.emailVerificationTokens ?? []).filter((token) => registered.some((user) => user.email === token.email));
+  seeded.passwordResetTokens = previous.passwordResetTokens.filter((token) => registered.some((user) => user.email === token.email));
+  return seeded;
+}
+
 export async function resetDemoStore(): Promise<DemoStore> {
-  const seeded = createDemoSeed();
+  const previous = await readStore();
+  const seeded = preserveRegisteredAccounts(previous, createDemoSeed());
   await writeStore(seeded);
   return seeded;
 }

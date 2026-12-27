@@ -22,8 +22,11 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     quote ? `Payer fee: ${formatPkrFromPaisa(quote.payerFeePaisa)}` : "",
     quote ? `Deposit: ${formatPkrFromPaisa(quote.depositPaisa)}` : "",
     quote ? `Recipient fee: ${formatPkrFromPaisa(quote.recipientFeePaisa)}` : "",
-    quote ? `Net payout: ${formatPkrFromPaisa(quote.payoutPaisa)}` : "",
-    quote ? `Clinova fees: ${formatPkrFromPaisa(quote.platformFeePaisa)}` : "",
+    deal.status === "refunded" && quote ? `Refunded: ${formatPkrFromPaisa(deal.settlement?.refundPaisa ?? quote.depositPaisa)}` : "",
+    deal.status === "refunded" ? "Net payout: Rs 0" : quote ? `Net payout: ${formatPkrFromPaisa(quote.payoutPaisa)}` : "",
+    deal.status === "refunded" ? "Clinova fees: Rs 0" : quote ? `Clinova fees: ${formatPkrFromPaisa(quote.platformFeePaisa)}` : "",
+    deal.status === "refunded" && quote ? `Original projected payout: ${formatPkrFromPaisa(quote.payoutPaisa)}` : "",
+    deal.status === "refunded" && quote ? `Original Clinova fees: ${formatPkrFromPaisa(quote.platformFeePaisa)}` : "",
     `Fee policy: ${quote?.feePolicyVersion || "none"}`,
   ].filter(Boolean).join("\n");
   return new Response(body, {

@@ -273,6 +273,7 @@ export function createDeal(
   }
   const quote = quoteSettlementFromPaisa(input.basePaisa);
   if (!quote) return { ok: false, error: "Enter a fixed price greater than zero." };
+  if (isOffPlatformPaymentRequest(input.terms)) return { ok: false, error: PAYMENT_REQUEST_BLOCKED };
 
   const existing = store.deals!.find((deal) => {
     if (input.bookingId && deal.bookingId === input.bookingId) return true;
@@ -374,6 +375,7 @@ export function sendOffer(
   const terms = input.terms.trim();
   if (!terms) return { ok: false, error: "Enter the demonstration terms." };
   if (terms.length > DEMO_LIMITS.offerTerms) return { ok: false, error: "Those terms are too long." };
+  if (isOffPlatformPaymentRequest(terms)) return { ok: false, error: PAYMENT_REQUEST_BLOCKED };
   if ((store.offers?.length || 0) >= DEMO_LIMITS.offersTotal) {
     return { ok: false, error: "This demonstration has reached its offer limit." };
   }
@@ -708,6 +710,7 @@ export function fundDeal(
 export function startDeal(store: DemoStore, input: { dealId: string; actorUserId: string; now: Date }): EngineResult {
   const deal = store.deals?.find((item) => item.id === input.dealId);
   if (!deal || !partyOnDeal(deal, input.actorUserId)) return { ok: false, error: "Engagement not found." };
+  if (deal.cancellation?.status === "pending") return { ok: false, error: "A cancellation request is waiting for the other party." };
   if (deal.status !== "funded") return { ok: false, error: "Work can start only after the demonstration deposit is confirmed." };
   if (input.now.getTime() < new Date(deal.sessionStartAt).getTime()) {
     return { ok: false, error: "The session has not started yet." };
@@ -777,6 +780,7 @@ export function releaseDeal(
   const deal = store.deals!.find((item) => item.id === input.dealId);
   if (!deal || !deal.quote) return { ok: false, error: "Engagement not found." };
   if (deal.status === "disputed") return { ok: false, error: "A dispute freezes release." };
+  if (deal.cancellation?.status === "pending") return { ok: false, error: "A cancellation request is waiting for the other party." };
   if (deal.status !== "completion_requested") return { ok: false, error: "Release is available after completion is requested." };
   const admin = store.users.find((item) => item.id === input.actorUserId)?.roles.includes("admin");
   if (!input.automatic && deal.payerUserId !== input.actorUserId && !admin) {
@@ -815,14 +819,62 @@ export function releaseDeal(
   return { ok: true, id: deal.id };
 }
 
+function refundFundedDeal(
+  store: DemoStore,
+  deal: NonNullable<DemoStore["deals"]>[number],
+  actorUserId: string,
+  reason: string,
+  idempotencyKey: string,
+  now: Date,
+): EngineResult {
+  if (!deal.quote) return { ok: false, error: "This engagement has no deposit to refund." };
+  deal.status = "refunded";
+  deal.settled = true;
+  deal.updatedAt = now.toISOString();
+  deal.settlement = {
+    earnedBasePaisa: 0,
+    refundPaisa: deal.quote.depositPaisa,
+    payoutPaisa: 0,
+    platformFeePaisa: 0,
+  };
+  if (deal.cancellation) deal.cancellation.status = "approved";
+  ledger(store, { dealId: deal.id, userId: deal.payerUserId, bucket: "held", amountPaisa: -deal.quote.depositPaisa, label: "Held deposit refunded" }, now);
+  ledger(store, { dealId: deal.id, userId: deal.payerUserId, bucket: "refunded", amountPaisa: deal.quote.depositPaisa, label: "Full demonstration refund" }, now);
+  ledger(store, { dealId: deal.id, userId: deal.recipientUserId, bucket: "refunded", amountPaisa: deal.quote.depositPaisa, label: "Full demonstration refund recorded for the recipient" }, now);
+  if (deal.bookingId) {
+    const booking = store.bookings.find((item) => item.id === deal.bookingId);
+    if (booking) booking.status = "cancelled";
+  }
+  if (deal.opportunityId) {
+    const opportunity = store.opportunities.find((item) => item.id === deal.opportunityId);
+    if (opportunity && (opportunity.status === "filled" || opportunity.status === "reserved")) {
+      opportunity.status = "open";
+      opportunity.updatedAt = now.toISOString();
+    }
+  }
+  event(store, deal.id, actorUserId, "refunded", reason, now, idempotencyKey);
+  systemMessage(store, deal.conversationId, "The demonstration deposit was refunded in full. The recipient payout is Rs 0 and Clinova earns no fee.", now);
+  markProcessed(store, idempotencyKey);
+  return { ok: true, id: deal.id };
+}
+
 export function cancelDeal(
   store: DemoStore,
-  input: { dealId: string; actorUserId: string; idempotencyKey: string; now: Date; agreeFullRefund?: boolean },
+  input: {
+    dealId: string;
+    actorUserId: string;
+    idempotencyKey: string;
+    now: Date;
+    agreeFullRefund?: boolean;
+    decision?: "request" | "approve" | "decline" | "withdraw";
+    authorizedSettlement?: boolean;
+  },
 ): EngineResult {
   ensureCollections(store);
   if (alreadyProcessed(store, input.idempotencyKey)) return { ok: true, id: input.dealId };
   const deal = store.deals!.find((item) => item.id === input.dealId);
-  if (!deal || !partyOnDeal(deal, input.actorUserId)) return { ok: false, error: "Engagement not found." };
+  if (!deal) return { ok: false, error: "Engagement not found." };
+  if (!input.authorizedSettlement && !partyOnDeal(deal, input.actorUserId)) return { ok: false, error: "Engagement not found." };
   if (deal.settled) return { ok: false, error: "This engagement is already settled." };
   if (["proposed", "agreed", "awaiting_deposit", "funding_pending"].includes(deal.status)) {
     deal.status = "cancelled";
@@ -837,32 +889,57 @@ export function cancelDeal(
     markProcessed(store, input.idempotencyKey);
     return { ok: true, id: deal.id };
   }
+  if (input.authorizedSettlement) {
+    return refundFundedDeal(store, deal, input.actorUserId, "Administrator authorized a full demonstration refund.", input.idempotencyKey, input.now);
+  }
   if (!["funded", "in_progress", "completion_requested"].includes(deal.status) || !deal.quote) {
     return { ok: false, error: "This engagement cannot be cancelled from its current state." };
   }
-  if (!input.agreeFullRefund) {
-    return { ok: false, error: "Confirm the cancellation amounts before refunding the demonstration deposit." };
+  const decision = input.decision ?? (input.agreeFullRefund ? "approve" : "request");
+  const pending = deal.cancellation?.status === "pending" ? deal.cancellation : null;
+  if (decision === "request") {
+    if (pending) return { ok: false, error: "A cancellation request is already waiting for the other party." };
+    deal.cancellation = {
+      requestedBy: input.actorUserId,
+      requestedAt: input.now.toISOString(),
+      previousStatus: deal.status,
+      status: "pending",
+    };
+    deal.updatedAt = input.now.toISOString();
+    event(store, deal.id, input.actorUserId, "cancellation_requested", "Full refund requested. The other party must approve before money moves.", input.now, input.idempotencyKey);
+    systemMessage(store, deal.conversationId, "A full cancellation was requested. The deposit stays held until the other party approves or declines.", input.now);
+    markProcessed(store, input.idempotencyKey);
+    return { ok: true, id: deal.id };
   }
-  deal.status = "refunded";
-  deal.settled = true;
-  deal.updatedAt = input.now.toISOString();
-  ledger(store, { dealId: deal.id, userId: deal.payerUserId, bucket: "held", amountPaisa: -deal.quote.depositPaisa, label: "Held deposit refunded" }, input.now);
-  ledger(store, { dealId: deal.id, userId: deal.payerUserId, bucket: "refunded", amountPaisa: deal.quote.depositPaisa, label: "Full demonstration refund" }, input.now);
-  if (deal.bookingId) {
-    const booking = store.bookings.find((item) => item.id === deal.bookingId);
-    if (booking) booking.status = "cancelled";
+  if (!pending) return { ok: false, error: "No cancellation request is waiting for a decision." };
+  if (decision === "withdraw") {
+    if (pending.requestedBy !== input.actorUserId) return { ok: false, error: "Only the person who requested cancellation can withdraw it." };
+    deal.cancellation = { ...pending, status: "withdrawn" };
+    deal.updatedAt = input.now.toISOString();
+    event(store, deal.id, input.actorUserId, "cancellation_withdrawn", "Cancellation request withdrawn. The funded engagement continues.", input.now, input.idempotencyKey);
+    markProcessed(store, input.idempotencyKey);
+    return { ok: true, id: deal.id };
   }
-  if (deal.opportunityId) {
-    const opportunity = store.opportunities.find((item) => item.id === deal.opportunityId);
-    if (opportunity && opportunity.status === "filled") {
-      opportunity.status = "open";
-      opportunity.updatedAt = input.now.toISOString();
-    }
+  if (pending.requestedBy === input.actorUserId) {
+    return { ok: false, error: "The person who requested cancellation cannot approve or decline it." };
   }
-  event(store, deal.id, input.actorUserId, "refunded", "Mutually agreed full cancellation returned the deposit, including fees.", input.now, input.idempotencyKey);
-  systemMessage(store, deal.conversationId, "The demonstration deposit was refunded in full. No Clinova fee was earned.", input.now);
-  markProcessed(store, input.idempotencyKey);
-  return { ok: true, id: deal.id };
+  if (decision === "decline") {
+    deal.status = pending.previousStatus;
+    deal.cancellation = { ...pending, status: "declined" };
+    deal.updatedAt = input.now.toISOString();
+    event(store, deal.id, input.actorUserId, "cancellation_declined", "Cancellation declined. The deposit remains held.", input.now, input.idempotencyKey);
+    systemMessage(store, deal.conversationId, "The cancellation request was declined. The demonstration deposit stays held.", input.now);
+    markProcessed(store, input.idempotencyKey);
+    return { ok: true, id: deal.id };
+  }
+  return refundFundedDeal(
+    store,
+    deal,
+    input.actorUserId,
+    "The other party approved a full cancellation. The deposit, including fees, was returned.",
+    input.idempotencyKey,
+    input.now,
+  );
 }
 
 export function openDispute(
@@ -934,10 +1011,10 @@ export function resolveDispute(
     deal.settled = false;
     const cancelled = cancelDeal(store, {
       dealId: deal.id,
-      actorUserId: deal.payerUserId,
+      actorUserId: input.actorUserId,
       idempotencyKey: input.idempotencyKey,
       now: input.now,
-      agreeFullRefund: true,
+      authorizedSettlement: true,
     });
     if (cancelled.ok) event(store, deal.id, input.actorUserId, "dispute_refunded", input.note.trim(), input.now);
     return cancelled;
@@ -947,6 +1024,12 @@ export function resolveDispute(
   deal.status = "partially_settled";
   deal.settled = true;
   deal.updatedAt = input.now.toISOString();
+  deal.settlement = {
+    earnedBasePaisa: partial.earnedBasePaisa,
+    refundPaisa: partial.refundPaisa,
+    payoutPaisa: partial.payoutPaisa,
+    platformFeePaisa: partial.platformFeePaisa,
+  };
   ledger(store, { dealId: deal.id, userId: deal.payerUserId, bucket: "held", amountPaisa: -deal.quote.depositPaisa, label: "Held deposit settled" }, input.now);
   ledger(store, { dealId: deal.id, userId: deal.payerUserId, bucket: "refunded", amountPaisa: partial.refundPaisa, label: "Partial demonstration refund" }, input.now);
   ledger(store, { dealId: deal.id, userId: deal.recipientUserId, bucket: "available", amountPaisa: partial.payoutPaisa, label: "Partial available payout" }, input.now);

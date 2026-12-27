@@ -21,7 +21,7 @@ export default async function RegisterPage({
         <CardHeader>
           <CardTitle>{title}</CardTitle>
           <CardDescription>
-            Create your Clinova account. On this preview, new accounts are ready to use immediately.
+            Create your Clinova account. Verify the local capture link before signing in. The interactive demo stays separate.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -5,7 +5,7 @@ import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { formatPKR } from "@/lib/utils";
 import { publishedReviewsFor } from "@/lib/reputation/engine";
-import { isOpportunityPubliclyOpen } from "@/lib/opportunities/lifecycle";
+import { clinicOverviewCounts } from "@/lib/dashboard/counts";
 import Link from "next/link";
 import { reputationFromStore } from "@/lib/reputation/dataset";
 
@@ -20,7 +20,7 @@ export default async function Page() {
   const resources = store.resources.filter((r) => clinicIds.has(r.clinicId));
   const bookings = store.bookings.filter((b) => clinicIds.has(b.clinicId));
   const completedEngagements = (store.engagements || []).filter((item) => clinicIds.has(item.clinicId) && item.status === "completed");
-  const opportunities = store.opportunities.filter((o) => clinicIds.has(o.clinicId) && isOpportunityPubliclyOpen(o, store.applications));
+  const counts = clinicOverviewCounts(store, session.userId);
   const approved = bookings.filter((b) => b.status === "approved" || b.status === "funded" || b.status === "in_progress" || b.status === "completed");
   const approvedHours = approved.reduce((sum, b) => {
     return sum + (new Date(b.endAt).getTime() - new Date(b.startAt).getTime()) / 3600000;
@@ -48,8 +48,10 @@ export default async function Page() {
             ["Booked chair hours", Math.round(approvedHours), "/dashboard/clinic/bookings"],
             ["Chair utilization %", utilization, "/dashboard/clinic/analytics"],
             ["Pending requests", bookings.filter((b) => b.status === "requested").length, "/dashboard/clinic/bookings"],
-            ["Awaiting deposit", bookings.filter((b) => b.status === "awaiting_deposit").length, "/dashboard/clinic/bookings"],
-            ["Upcoming assignments", opportunities.length, "/dashboard/clinic/opportunities"],
+            ["Open postings", counts.openPostings, "/dashboard/clinic/opportunities"],
+            ["Awaiting deposit", counts.awaitingDeposit, "/dashboard/clinic/payments"],
+            ["Upcoming rentals", counts.upcomingRentals, "/dashboard/clinic/bookings"],
+            ["Upcoming assignments", counts.upcomingAssignments, "/dashboard/clinic/assignments"],
             ["Completed rental value", formatPKR(collected), "/dashboard/clinic/analytics"],
             ["Completed engagements", completedEngagements.length, "/dashboard/clinic/bookings"],
             ["Published reviews", clinics.reduce((sum, clinic) => sum + publishedReviewsFor(reputationFromStore(store), "clinic", clinic.id).length, 0), "/dashboard/clinic/reviews"],

@@ -14,6 +14,7 @@ import { applicationEligibility } from "@/lib/opportunities/eligibility";
 import { cancelDeal, createDeal, ensureConversation, postTextMessage, respondToOffer } from "@/lib/deals/engine";
 import { quoteSettlement } from "@/lib/money/settlement";
 import { practitionerAvailableForSession } from "@/lib/demo/hours";
+import { isOffPlatformPaymentRequest, PAYMENT_REQUEST_BLOCKED } from "@/lib/messages/safety";
 
 export type ActionResult = { success: boolean; error?: string; id?: string };
 
@@ -329,6 +330,9 @@ export async function applyToOpportunity(input: {
 }): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in to apply." };
+  if (isOffPlatformPaymentRequest(input.coverMessage)) {
+    return { success: false, error: PAYMENT_REQUEST_BLOCKED };
+  }
 
   const store = await getDemoStore();
   const practitioner = store.practitioners.find((p) => p.userId === session.userId);
@@ -482,6 +486,9 @@ export async function createOpportunity(input: {
 }): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in." };
+  if (isOffPlatformPaymentRequest(`${input.title} ${input.description}`)) {
+    return { success: false, error: PAYMENT_REQUEST_BLOCKED };
+  }
   const store = await getDemoStore();
   const clinic = store.clinics.find((c) => c.id === input.clinicId);
   if (!clinic || clinic.ownerUserId !== session.userId) {
@@ -559,6 +566,9 @@ export async function invitePractitioner(input: {
   const clinic = store.clinics.find((c) => c.id === opportunity?.clinicId);
   if (!opportunity || !clinic || clinic.ownerUserId !== session.userId) {
     return { success: false, error: "Only the clinic owner can send invitations." };
+  }
+  if (isOffPlatformPaymentRequest(input.message)) {
+    return { success: false, error: PAYMENT_REQUEST_BLOCKED };
   }
   if (store.invitations.length >= DEMO_LIMITS.invitationsTotal) {
     return { success: false, error: "This demonstration has reached its invitation limit." };

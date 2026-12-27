@@ -187,7 +187,12 @@ export async function releaseDealAction(dealId: string, idempotencyKey: string):
   return error ? { success: false, error } : { success: true };
 }
 
-export async function cancelDealAction(dealId: string, agreeFullRefund: boolean, idempotencyKey: string): Promise<DealActionResult> {
+export async function cancelDealAction(
+  dealId: string,
+  agreeFullRefund: boolean,
+  idempotencyKey: string,
+  decision?: "request" | "approve" | "decline" | "withdraw",
+): Promise<DealActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Unauthorized" };
   let error: string | undefined;
@@ -196,6 +201,7 @@ export async function cancelDealAction(dealId: string, agreeFullRefund: boolean,
       dealId,
       actorUserId: session.userId,
       agreeFullRefund,
+      decision,
       idempotencyKey,
       now: marketplaceNow(),
     });

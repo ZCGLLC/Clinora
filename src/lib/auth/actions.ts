@@ -112,9 +112,9 @@ export async function registerAction(
   if (existing) {
     return { success: false, error: "An account with this email already exists." };
   }
-  const registeredUsers = currentUsers.filter((user) => !/^(user-admin|user-prac-\d+|user-clinic-\d+)$/.test(user.id)).length;
+  const registeredUsers = currentUsers.filter((user) => user.isDemo === false).length;
   if (registeredUsers >= DEMO_LIMITS.registeredUsers) {
-    return { success: false, error: "This demonstration has reached its account limit. Reset the demo to create another account." };
+    return { success: false, error: "This preview has reached its registered account limit." };
   }
 
   const passwordHash = await bcrypt.hash(parsed.data.password, 10);
@@ -131,12 +131,12 @@ export async function registerAction(
       passwordHash,
       fullName: parsed.data.fullName,
       phone: parsed.data.phone,
-      emailVerified: true, // Demo mode auto-verifies for founder exploration
+      emailVerified: false,
       roles,
       activeDashboard,
       createdAt: now,
       updatedAt: now,
-      isDemo: true,
+      isDemo: false,
     });
 
     store.notifications.push({
@@ -163,15 +163,54 @@ export async function registerAction(
     });
   });
 
-  const store = await getDemoStore();
-  const user = store.users.find((u) => u.id === id)!;
-  await setSession(user);
+  const token = crypto.randomUUID();
+  const href = `/verify-email?email=${encodeURIComponent(parsed.data.email)}&token=${encodeURIComponent(token)}`;
+  await updateDemoStore((store) => {
+    store.emailVerificationTokens = [
+      ...(store.emailVerificationTokens ?? []).filter((item) => item.email !== parsed.data.email),
+      { email: parsed.data.email, token, expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString() },
+    ];
+    store.localMail = [
+      ...(store.localMail ?? []),
+      {
+        id: `mail-${crypto.randomUUID()}`,
+        email: parsed.data.email,
+        subject: "Verify your Clinova email",
+        body: "Open the verification link to activate this account. No email leaves this local preview.",
+        href,
+        createdAt: now,
+      },
+    ].slice(-40);
+  });
 
-  redirect(
-    parsed.data.role === "clinic_owner"
-      ? "/onboarding/clinic"
-      : "/onboarding/practitioner",
-  );
+  const { cookies } = await import("next/headers");
+  (await cookies()).set("clinova_mail_preview", href, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 30 });
+  redirect(`/verify-email?email=${encodeURIComponent(parsed.data.email)}`);
+}
+
+export async function verifyEmailAction(
+  _prev: AuthResult | null,
+  formData: FormData,
+): Promise<AuthResult> {
+  const email = String(formData.get("email") || "").toLowerCase().trim();
+  const token = String(formData.get("token") || "").trim();
+  const store = await getDemoStore();
+  const record = (store.emailVerificationTokens ?? []).find((item) => item.email === email && item.token === token);
+  if (!record || new Date(record.expiresAt) < new Date()) {
+    return { success: false, error: "Verification link is invalid or expired." };
+  }
+  await updateDemoStore((current) => {
+    const user = current.users.find((item) => item.email === email);
+    if (user) {
+      user.emailVerified = true;
+      user.updatedAt = new Date().toISOString();
+    }
+    current.emailVerificationTokens = (current.emailVerificationTokens ?? []).filter((item) => !(item.email === email && item.token === token));
+  });
+  const verified = (await getDemoStore()).users.find((item) => item.email === email);
+  if (!verified) return { success: false, error: "Account not found." };
+  await setSession(verified);
+  redirect(verified.activeDashboard === "clinic" ? "/onboarding/clinic" : "/onboarding/practitioner");
 }
 
 export async function logoutAction(): Promise<void> {
@@ -204,6 +243,11 @@ export async function resetDemoAction(): Promise<void> {
   if (!isDemoMode()) return;
   const session = await getSession();
   if (!session) redirect("/login");
+  const store = await getDemoStore();
+  const actor = store.users.find((user) => user.id === session.userId);
+  if (!actor?.isDemo) {
+    redirect("/dashboard");
+  }
   const { resetDemoStore } = await import("@/lib/demo/store");
   await resetDemoStore();
   await clearSession();
@@ -257,19 +301,35 @@ export async function requestPasswordResetAction(
     };
   }
 
-  // Always respond generically. Never return a reset token to the caller.
-  // Demonstration mode does not send email; use a configured demo password or register a new account.
-  await updateDemoStore((store) => {
-    // Clear any prior tokens for this email without issuing a usable client-facing link.
-    store.passwordResetTokens = store.passwordResetTokens
-      .filter((token) => token.email !== email)
-      .slice(-40);
-  });
+  const store = await getDemoStore();
+  const user = store.users.find((item) => item.email === email);
+  if (user) {
+    const token = crypto.randomUUID();
+    const href = `/reset-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
+    await updateDemoStore((current) => {
+      current.passwordResetTokens = [
+        ...current.passwordResetTokens.filter((item) => item.email !== email),
+        { email, token, expiresAt: new Date(Date.now() + 1000 * 60 * 30).toISOString() },
+      ].slice(-40);
+      current.localMail = [
+        ...(current.localMail ?? []),
+        {
+          id: `mail-${crypto.randomUUID()}`,
+          email,
+          subject: "Reset your Clinova password",
+          body: "Open the reset link to choose a new password. No email leaves this local preview.",
+          href,
+          createdAt: new Date().toISOString(),
+        },
+      ].slice(-40);
+    });
+    const { cookies } = await import("next/headers");
+    (await cookies()).set("clinova_mail_preview", href, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 30 });
+  }
 
   return {
     success: true,
-    message:
-      "If an account exists for that email, password reset instructions would be sent when email delivery is configured. In demonstration mode, sign in with your configured demonstration password or create a new account.",
+    message: "If an account exists for that email, a reset link was placed in the local email capture. No message leaves this preview.",
   };
 }
 

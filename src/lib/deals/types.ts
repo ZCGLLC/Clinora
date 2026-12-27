@@ -64,6 +64,18 @@ export interface DealRecord {
   completionNote?: string;
   settled: boolean;
   cancellationPolicy: string;
+  cancellation?: {
+    requestedBy: string;
+    requestedAt: string;
+    previousStatus: DealStatus;
+    status: "pending" | "declined" | "withdrawn" | "approved";
+  };
+  settlement?: {
+    earnedBasePaisa: number;
+    refundPaisa: number;
+    payoutPaisa: number;
+    platformFeePaisa: number;
+  };
   createdAt: string;
   updatedAt: string;
 }
