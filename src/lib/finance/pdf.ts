@@ -1,4 +1,4 @@
-import { formatMoney } from "@/lib/finance/numbers";
+import { formatMoney, formatPercent } from "@/lib/finance/numbers";
 
 export type ReportSection = {
   heading: string;
@@ -117,13 +117,13 @@ export function buildFinancialPdf(report: FinancialReport): Blob {
       `(${pdfSafe(chart.title)}) Tj`,
       "0 -16 Td",
       "/F1 10 Tf",
-      "(Projected figures in PKR. Not historical activity.) Tj",
+      "(Projected figures. Currency values are in PKR. Not historical activity.) Tj",
       "ET",
     ];
     chart.rows.slice(0, 12).forEach((row, index) => {
       const y = 680 - index * 42;
       const width = Math.max(4, (Math.abs(row.value) / max) * 280);
-      commands.push("BT", "/F1 10 Tf", `50 ${y + 14} Td`, `(${pdfSafe(`${row.label}: ${moneyLine("", row.value).replace(/^: /, "")}`)}) Tj`, "ET");
+      commands.push("BT", "/F1 10 Tf", `50 ${y + 14} Td`, `(${pdfSafe(`${row.label}: ${chartValue(row.label, row.value)}`)}) Tj`, "ET");
       commands.push("0.03 0.50 0.47 RG", "0.03 0.50 0.47 rg", `50 ${y} ${width.toFixed(1)} 10 re`, "f");
     });
     const stream = commands.join("\n");
@@ -157,6 +157,11 @@ export function downloadBlob(blob: Blob, filename: string) {
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function chartValue(label: string, value: number): string {
+  if (/percent/i.test(label)) return formatPercent(value).replace(/\u00a0/g, " ");
+  return moneyLine("", value);
 }
 
 export function moneyLine(label: string, value: number | null | undefined): string {

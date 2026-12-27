@@ -73,10 +73,12 @@ describe("financial PDF", () => {
           ],
         },
       ],
+      charts: [{ title: "Occupancy Vs Revenue", rows: [{ label: "Occupancy percent", value: 50 }, { label: "Gross monthly revenue", value: clinic.grossMonthlyRevenue }] }],
       disclaimer: "Demonstration figures only.",
     });
     const text = await blob.text();
     expect(text).toContain("Occupancy: 50%");
+    expect(text).toContain("Occupancy percent: 50%");
     expect(text).toContain("Rental spaces: 3");
     expect(text).toContain("Rs 3,000");
     expect(text).toContain("Rs 450,000");
@@ -91,5 +93,6 @@ describe("financial PDF", () => {
     expect(text).toContain("Rs 240,000");
     expect(text).toContain("Rs 12,000");
     expect(text).not.toContain("Rs 50");
+    expect(text).not.toContain("Occupancy percent: Rs");
   });
 });
