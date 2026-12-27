@@ -55,7 +55,7 @@ export function DealActions({ deal, userId }: { deal: DealRecord; userId: string
         {payer && deal.status === "completion_requested" ? (
           <Button type="button" onClick={() => run(releaseDealAction(deal.id, `release:${deal.id}`))}>Approve release</Button>
         ) : null}
-        {!deal.settled ? (
+        {!deal.settled && deal.cancellation?.status !== "pending" ? (
           <Button
             type="button"
             variant="outline"
@@ -64,8 +64,23 @@ export function DealActions({ deal, userId }: { deal: DealRecord; userId: string
               else void run(cancelDealAction(deal.id, false, `cancel:${deal.id}`));
             }}
           >
-            {funded ? "Cancel and refund deposit" : "Withdraw before funding"}
+            {funded ? "Request cancellation" : "Withdraw before funding"}
           </Button>
+        ) : null}
+        {deal.cancellation?.status === "pending" && deal.cancellation.requestedBy === userId ? (
+          <Button type="button" variant="outline" onClick={() => run(cancelDealAction(deal.id, false, `cancel-withdraw:${deal.id}:${deal.cancellation?.requestedAt}`, "withdraw"))}>
+            Withdraw cancellation request
+          </Button>
+        ) : null}
+        {deal.cancellation?.status === "pending" && deal.cancellation.requestedBy !== userId ? (
+          <>
+            <Button type="button" onClick={() => run(cancelDealAction(deal.id, true, `cancel-approve:${deal.id}:${deal.cancellation?.requestedAt}`, "approve"))}>
+              Approve full refund
+            </Button>
+            <Button type="button" variant="outline" onClick={() => run(cancelDealAction(deal.id, false, `cancel-decline:${deal.id}:${deal.cancellation?.requestedAt}`, "decline"))}>
+              Decline cancellation
+            </Button>
+          </>
         ) : null}
         {["funded", "in_progress", "completion_requested", "disputed"].includes(deal.status) ? (
           <Button type="button" variant="ghost" onClick={() => run(disputeDealAction(deal.id, "Demonstration dispute opened from the transaction."))}>Open dispute</Button>
@@ -74,12 +89,18 @@ export function DealActions({ deal, userId }: { deal: DealRecord; userId: string
       {["awaiting_deposit", "funding_pending"].includes(deal.status) ? (
         <p className="text-sm text-[#64748B]">Funding deadline: {deal.fundingDeadlineAt}. The hold is released if the deposit is not completed by then.</p>
       ) : null}
+      {deal.cancellation?.status === "pending" ? (
+        <p className="text-sm text-[#64748B]">Cancellation is pending. The deposit stays held, and the requester cannot approve it.</p>
+      ) : null}
+      {deal.status === "refunded" && deal.quote ? (
+        <p className="text-sm text-[#102A36]">Refunded {formatPkrFromPaisa(deal.settlement?.refundPaisa ?? deal.quote.depositPaisa)}. Paid to the recipient: Rs 0. Clinova fees earned: Rs 0. Original projected payout {formatPkrFromPaisa(deal.quote.payoutPaisa)} is historical only.</p>
+      ) : null}
       {deal.autoReleaseAt ? <p className="text-sm text-[#64748B]">Demo auto-release deadline: {deal.autoReleaseAt}</p> : null}
       {refundConfirm && deal.quote ? (
         <div className="rounded-xl bg-[#FAFBFA] p-3 text-sm">
-          <p>A mutually agreed full cancellation returns the entire deposit of {formatPkrFromPaisa(deal.quote.depositPaisa)}. The recipient payout is Rs 0 and Clinova earns no fee.</p>
+          <p>Requesting a full cancellation keeps the deposit of {formatPkrFromPaisa(deal.quote.depositPaisa)} held until the other party approves. If approved, the recipient payout is Rs 0 and Clinova earns no fee.</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button type="button" onClick={() => run(cancelDealAction(deal.id, true, `cancel:${deal.id}`))}>Confirm full refund</Button>
+            <Button type="button" onClick={() => run(cancelDealAction(deal.id, false, `cancel-request:${deal.id}`, "request"))}>Send cancellation request</Button>
             <Button type="button" variant="ghost" onClick={() => setRefundConfirm(false)}>Keep this engagement</Button>
           </div>
         </div>

@@ -23,13 +23,21 @@ export function PaymentsPanel({
   const held = mine
     .filter((deal) => ["funded", "in_progress", "completion_requested", "disputed"].includes(deal.status))
     .reduce((total, deal) => total + (deal.quote?.depositPaisa || 0), 0);
+  const refunded = mine.reduce((total, deal) => {
+    if (deal.status === "refunded") return total + (deal.settlement?.refundPaisa ?? deal.quote?.depositPaisa ?? 0);
+    if (deal.status === "partially_settled") return total + (deal.settlement?.refundPaisa ?? 0);
+    return total;
+  }, 0);
+  const disputed = mine
+    .filter((deal) => deal.status === "disputed")
+    .reduce((total, deal) => total + (deal.quote?.depositPaisa || 0), 0);
   const cards = [
     ["Awaiting funding", awaiting.reduce((total, deal) => total + (deal.quote?.depositPaisa || 0), 0)],
     ["Held", held],
     ["Available", sum(ledger, userId, "available")],
     ["Released", sum(ledger, userId, "released")],
-    ["Refunded", sum(ledger, userId, "refunded")],
-    ["Disputed", sum(ledger, userId, "disputed")],
+    ["Refunded", refunded],
+    ["Disputed", disputed],
     ["Withdrawn", sum(ledger, userId, "withdrawn")],
   ] as const;
 
@@ -53,7 +61,11 @@ export function PaymentsPanel({
             <p className="font-medium text-[#102A36]">{deal.kind === "rental" ? "Space rental" : "Visiting assignment"}</p>
             <p className="text-sm text-[#64748B]">
               {DEAL_STATUS_LABELS[deal.status]}
-              {deal.quote ? ` · Deposit ${formatPkrFromPaisa(deal.quote.depositPaisa)} · Payout ${formatPkrFromPaisa(deal.quote.payoutPaisa)}` : ""}
+              {deal.status === "refunded" && deal.quote
+                ? ` · Returned ${formatPkrFromPaisa(deal.settlement?.refundPaisa ?? deal.quote.depositPaisa)} · Payout Rs 0 · Fees Rs 0`
+                : deal.quote
+                  ? ` · Deposit ${formatPkrFromPaisa(deal.quote.depositPaisa)} · Payout ${formatPkrFromPaisa(deal.quote.payoutPaisa)}`
+                  : ""}
             </p>
           </Link>
         ))}

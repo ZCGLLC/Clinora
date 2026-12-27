@@ -20,4 +20,14 @@ describe("off-platform warnings", () => {
     expect(isOffPlatformPaymentRequest("Please make a bank transfer for this booking.")).toBe(true);
     expect(isOffPlatformPaymentRequest("The agreed amount is Rs 25,000.")).toBe(false);
   });
+
+  it("blocks cash and Roman Urdu settlement requests and allows Clinova payment wording", () => {
+    expect(isOffPlatformPaymentRequest("Can I pay you directly in cash instead of through Clinova?")).toBe(true);
+    expect(isOffPlatformPaymentRequest("Can we pay outside Clinova via WhatsApp? Contact demo@example.invalid")).toBe(true);
+    expect(isOffPlatformPaymentRequest("Clinova ke bahar cash de doon?")).toBe(true);
+    expect(isOffPlatformPaymentRequest("10:00 to 14:00 for PKR 16,000")).toBe(false);
+    expect(isOffPlatformPaymentRequest("Please keep payment on Clinova for 10:00 to 14:00 at PKR 16,000.")).toBe(false);
+    expect(isOffPlatformPaymentRequest("Do not pay cash outside Clinova.")).toBe(false);
+    expect(isOffPlatformPaymentRequest("I paid the deposit")).toBe(false);
+  });
 });

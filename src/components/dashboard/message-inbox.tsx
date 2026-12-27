@@ -162,7 +162,9 @@ export function MessageInbox({
     const onStorage = () => router.refresh();
     channel?.addEventListener("message", onStorage);
     window.addEventListener("storage", onStorage);
-    const timer = window.setInterval(() => router.refresh(), 8000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, 15000);
     return () => {
       channel?.close();
       window.removeEventListener("storage", onStorage);
@@ -329,7 +331,7 @@ export function MessageInbox({
             <div className="mt-2 flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => { setWarning([]); setBody(""); }}>Edit message</Button>
               {paymentBlocked || warning.includes(PAYMENT_REQUEST_BLOCKED) ? (
-                <Button type="button" onClick={() => { setWarning([]); setBody(""); document.getElementById("clinova-offer-amount")?.focus(); }}>Use in-platform offer</Button>
+                <Button type="button" onClick={() => { setWarning([]); setBody(""); document.getElementById("clinova-offer-amount")?.focus(); }}>Make an offer</Button>
               ) : (
                 <Button type="button" onClick={() => void submit(true)}>Send anyway</Button>
               )}

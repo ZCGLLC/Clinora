@@ -5,6 +5,7 @@ import { practitionerNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { isOpportunityPubliclyOpen } from "@/lib/opportunities/lifecycle";
+import { practitionerOverviewCounts } from "@/lib/dashboard/counts";
 
 export default async function Page() {
   const session = await getSession();
@@ -20,6 +21,7 @@ export default async function Page() {
   const notifications = store.notifications.filter((n) => n.userId === session.userId && !n.read);
   const savedClinics = store.favorites.filter((f) => f.userId === session.userId && f.entityType === "clinic");
   const savedOpps = store.favorites.filter((f) => f.userId === session.userId && f.entityType === "opportunity");
+  const dealCounts = practitionerOverviewCounts(store, session.userId);
 
   return (
     <DashboardShell session={session} title="Practitioner" items={practitionerNav}>
@@ -31,8 +33,8 @@ export default async function Page() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
             ["Requested bookings", bookings.filter((b) => b.status === "requested").length, "/dashboard/practitioner/bookings"],
-            ["Awaiting deposit", bookings.filter((b) => b.status === "awaiting_deposit").length, "/dashboard/practitioner/bookings"],
-            ["Confirmed bookings", bookings.filter((b) => b.status === "approved" || b.status === "funded" || b.status === "in_progress").length, "/dashboard/practitioner/bookings"],
+            ["Awaiting deposit", dealCounts.awaitingDeposit, "/dashboard/practitioner/payments"],
+            ["Confirmed bookings", dealCounts.confirmed, "/dashboard/practitioner/bookings"],
             ["Completed bookings", completedEngagements.length, "/dashboard/practitioner/bookings"],
             ["Cancelled bookings", bookings.filter((b) => b.status === "cancelled").length, "/dashboard/practitioner/bookings"],
             ["Pending applications", applications.filter((a) => a.status === "submitted" || a.status === "shortlisted").length, "/dashboard/practitioner/applications"],

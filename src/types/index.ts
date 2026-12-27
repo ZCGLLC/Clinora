@@ -441,6 +441,8 @@ export interface DemoStore {
   auditLogs: AuditLog[];
   verificationDecisions: VerificationDecision[];
   passwordResetTokens: { email: string; token: string; expiresAt: string }[];
+  emailVerificationTokens?: { email: string; token: string; expiresAt: string }[];
+  localMail?: { id: string; email: string; subject: string; body: string; href: string; createdAt: string }[];
   complaints?: Complaint[];
   disputes?: Dispute[];
   deals?: import("@/lib/deals/types").DealRecord[];

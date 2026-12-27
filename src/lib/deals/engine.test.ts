@@ -294,6 +294,19 @@ describe("deal lifecycle", () => {
     expect(data.ledger).toHaveLength(0);
   });
 
+  it("requires the other party to approve a funded cancellation", () => {
+    const data = store();
+    const deal = agreeAssignment(data);
+    expect(fundDeal(data, { dealId: deal.id, actorUserId: "user-clinic-1", amountPaisa: 2_625_000, outcome: "succeeded", idempotencyKey: "fund-cancel", now: NOW }).ok).toBe(true);
+    expect(cancelDeal(data, { dealId: deal.id, actorUserId: "user-prac-1", decision: "request", idempotencyKey: "cancel-request", now: NOW }).ok).toBe(true);
+    expect(data.deals![0].status).toBe("funded");
+    expect(data.deals![0].settled).toBe(false);
+    expect(cancelDeal(data, { dealId: deal.id, actorUserId: "user-prac-1", decision: "approve", idempotencyKey: "self-approve", now: NOW }).ok).toBe(false);
+    expect(cancelDeal(data, { dealId: deal.id, actorUserId: "user-clinic-1", decision: "approve", idempotencyKey: "other-approve", now: NOW }).ok).toBe(true);
+    expect(data.deals![0].status).toBe("refunded");
+    expect(data.deals![0].settlement).toEqual({ earnedBasePaisa: 0, refundPaisa: 2_625_000, payoutPaisa: 0, platformFeePaisa: 0 });
+  });
+
   it("partially settles a disputed deposit", () => {
     const data = store();
     const deal = agreeAssignment(data);

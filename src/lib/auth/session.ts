@@ -29,7 +29,17 @@ export async function getSession(): Promise<SessionPayload | null> {
       password: await getSessionPassword(),
     });
     if (!data?.userId) return null;
-    return data;
+    const { getDemoStore } = await import("@/lib/demo/store");
+    const store = await getDemoStore();
+    const user = store.users.find((item) => item.id === data.userId);
+    if (!user || user.suspended || !user.emailVerified) return null;
+    return {
+      userId: user.id,
+      email: user.email,
+      roles: user.roles,
+      activeDashboard: user.activeDashboard,
+      fullName: user.fullName,
+    };
   } catch {
     return null;
   }
