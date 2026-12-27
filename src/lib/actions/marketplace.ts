@@ -11,7 +11,7 @@ import type { Opportunity, Specialty } from "@/types";
 import { marketplaceNow } from "@/lib/marketplace/clock";
 import { opportunityApplicationBlock } from "@/lib/opportunities/lifecycle";
 import { applicationEligibility } from "@/lib/opportunities/eligibility";
-import { createDeal, ensureConversation, postTextMessage, respondToOffer } from "@/lib/deals/engine";
+import { cancelDeal, createDeal, ensureConversation, postTextMessage, respondToOffer } from "@/lib/deals/engine";
 import { quoteSettlement } from "@/lib/money/settlement";
 import { practitionerAvailableForSession } from "@/lib/demo/hours";
 
@@ -119,7 +119,7 @@ export async function createBookingRequest(input: {
       booking.resourceId === input.resourceId &&
       booking.startAt === input.startAt &&
       booking.endAt === input.endAt &&
-      (booking.status === "requested" || booking.status === "approved"),
+      ["requested", "awaiting_deposit", "approved", "funded", "in_progress"].includes(booking.status),
   );
   if (duplicate) {
     return { success: false, error: "This booking request has already been submitted." };
@@ -277,8 +277,12 @@ export async function respondToBooking(
     row.updatedAt = new Date().toISOString();
     const deal = s.deals?.find((item) => item.bookingId === bookingId);
     if (deal && !deal.settled && ["proposed", "awaiting_deposit", "funding_pending"].includes(deal.status)) {
-      deal.status = "cancelled";
-      deal.updatedAt = new Date().toISOString();
+      cancelDeal(s, {
+        dealId: deal.id,
+        actorUserId: session.userId,
+        idempotencyKey: `booking-cancel:${bookingId}`,
+        now: marketplaceNow(),
+      });
     }
   });
   if (actionError) return { success: false, error: actionError };
@@ -634,6 +638,9 @@ export async function reviewApplication(
   const clinic = store.clinics.find((c) => c.id === opportunity?.clinicId);
   if (!application || !clinic || clinic.ownerUserId !== session.userId) {
     return { success: false, error: "Forbidden" };
+  }
+  if (decision === "accepted" && opportunity && (opportunity.status === "reserved" || opportunity.status === "filled")) {
+    return { success: false, error: "This assignment is already reserved or filled." };
   }
   let reviewError: string | undefined;
   await updateDemoStore((s) => {

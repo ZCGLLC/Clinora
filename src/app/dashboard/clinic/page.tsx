@@ -21,7 +21,7 @@ export default async function Page() {
   const bookings = store.bookings.filter((b) => clinicIds.has(b.clinicId));
   const completedEngagements = (store.engagements || []).filter((item) => clinicIds.has(item.clinicId) && item.status === "completed");
   const opportunities = store.opportunities.filter((o) => clinicIds.has(o.clinicId) && isOpportunityPubliclyOpen(o, store.applications));
-  const approved = bookings.filter((b) => b.status === "approved" || b.status === "completed");
+  const approved = bookings.filter((b) => b.status === "approved" || b.status === "funded" || b.status === "in_progress" || b.status === "completed");
   const approvedHours = approved.reduce((sum, b) => {
     return sum + (new Date(b.endAt).getTime() - new Date(b.startAt).getTime()) / 3600000;
   }, 0);
@@ -32,7 +32,7 @@ export default async function Page() {
     .reduce((sum, b) => sum + b.totalPrice, 0);
   const resourceCounts = resources.map((resource) => ({
     name: resource.name,
-    count: bookings.filter((b) => b.resourceId === resource.id && (b.status === "approved" || b.status === "completed")).length,
+    count: bookings.filter((b) => b.resourceId === resource.id && (b.status === "approved" || b.status === "funded" || b.status === "in_progress" || b.status === "completed")).length,
   }));
 
   return (
@@ -48,6 +48,7 @@ export default async function Page() {
             ["Booked chair hours", Math.round(approvedHours), "/dashboard/clinic/bookings"],
             ["Chair utilization %", utilization, "/dashboard/clinic/analytics"],
             ["Pending requests", bookings.filter((b) => b.status === "requested").length, "/dashboard/clinic/bookings"],
+            ["Awaiting deposit", bookings.filter((b) => b.status === "awaiting_deposit").length, "/dashboard/clinic/bookings"],
             ["Upcoming assignments", opportunities.length, "/dashboard/clinic/opportunities"],
             ["Completed rental value", formatPKR(collected), "/dashboard/clinic/analytics"],
             ["Completed engagements", completedEngagements.length, "/dashboard/clinic/bookings"],

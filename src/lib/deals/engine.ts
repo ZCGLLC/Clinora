@@ -5,6 +5,7 @@ import {
   quoteSettlementFromPaisa,
   type SettlementQuote,
 } from "@/lib/money/settlement";
+import { isOffPlatformPaymentRequest, PAYMENT_REQUEST_BLOCKED } from "@/lib/messages/safety";
 import {
   AUTO_RELEASE_HOURS,
   OFFER_LIFETIME_HOURS,
@@ -163,6 +164,7 @@ export function postTextMessage(
   const body = input.body.trim();
   if (!body) return { ok: false, error: "Message cannot be empty." };
   if (body.length > DEMO_LIMITS.messageLength) return { ok: false, error: "Message is too long." };
+  if (isOffPlatformPaymentRequest(body)) return { ok: false, error: PAYMENT_REQUEST_BLOCKED };
   if (!messageRoom(store, conversation.id)) return { ok: false, error: "This demonstration conversation is full." };
   store.messages.push({
     id: id("msg"),
@@ -257,6 +259,18 @@ export function createDeal(
   const clinic = store.clinics.find((item) => item.id === input.clinicId);
   const practitioner = store.practitioners.find((item) => item.id === input.practitionerId);
   if (!clinic || !practitioner) return { ok: false, error: "Clinic or practitioner not found." };
+  if (input.opportunityId) {
+    const opportunity = store.opportunities.find((item) => item.id === input.opportunityId);
+    if (opportunity && (opportunity.status === "reserved" || opportunity.status === "filled")) {
+      const holder = store.deals!.find(
+        (deal) =>
+          deal.opportunityId === input.opportunityId &&
+          deal.practitionerId === input.practitionerId &&
+          !["cancelled", "refunded", "released", "partially_settled"].includes(deal.status),
+      );
+      if (!holder) return { ok: false, error: "This assignment is already reserved or filled." };
+    }
+  }
   const quote = quoteSettlementFromPaisa(input.basePaisa);
   if (!quote) return { ok: false, error: "Enter a fixed price greater than zero." };
 
@@ -368,7 +382,10 @@ export function sendOffer(
   }
   if (!messageRoom(store, deal.conversationId)) return { ok: false, error: "This demonstration conversation is full." };
 
-  for (const offer of store.offers!.filter((item) => item.dealId === deal.id && item.status === "active")) {
+  if (["awaiting_deposit", "funding_pending"].includes(deal.status)) {
+    releaseUnfundedHold(store, deal, input.now);
+  }
+  for (const offer of store.offers!.filter((item) => item.dealId === deal.id && (item.status === "active" || item.status === "accepted"))) {
     offer.status = "superseded";
   }
   const version = store.offers!.filter((item) => item.dealId === deal.id).length + 1;
@@ -395,8 +412,17 @@ export function sendOffer(
   store.offers!.push(offer);
   deal.activeOfferId = offer.id;
   deal.status = "proposed";
+  deal.quote = undefined;
+  deal.agreedOfferId = undefined;
   deal.sessionStartAt = input.startAt;
   deal.sessionEndAt = input.endAt;
+  if (deal.bookingId) {
+    const booking = store.bookings.find((item) => item.id === deal.bookingId);
+    if (booking && booking.status === "awaiting_deposit") {
+      booking.status = "requested";
+      booking.updatedAt = input.now.toISOString();
+    }
+  }
   deal.resourceId = offer.resourceId;
   deal.updatedAt = input.now.toISOString();
   store.messages.push({
@@ -463,6 +489,7 @@ export function respondToOffer(
   deal.sessionEndAt = offer.endAt;
   deal.fundingDeadlineAt = fundingDeadline(offer.startAt, input.now);
   deal.updatedAt = input.now.toISOString();
+  reserveOpportunity(store, deal, input.now);
   if (deal.bookingId) {
     const booking = store.bookings.find((item) => item.id === deal.bookingId);
     if (booking) {
@@ -489,6 +516,39 @@ export function respondToOffer(
     input.now,
   );
   return { ok: true, id: deal.id };
+}
+
+const HOLDING_DEAL_STATUSES = [
+  "awaiting_deposit",
+  "funding_pending",
+  "funded",
+  "in_progress",
+  "completion_requested",
+  "released",
+  "disputed",
+];
+
+function reserveOpportunity(store: DemoStore, deal: DealRecord, now: Date): void {
+  if (!deal.opportunityId) return;
+  const opportunity = store.opportunities.find((item) => item.id === deal.opportunityId);
+  if (!opportunity || opportunity.status === "filled" || opportunity.status === "cancelled") return;
+  opportunity.status = "reserved";
+  opportunity.updatedAt = now.toISOString();
+}
+
+function releaseUnfundedHold(store: DemoStore, deal: DealRecord, now: Date): void {
+  if (!deal.opportunityId) return;
+  const opportunity = store.opportunities.find((item) => item.id === deal.opportunityId);
+  if (!opportunity || opportunity.status !== "reserved") return;
+  const stillHeld = store.deals!.some(
+    (item) =>
+      item.id !== deal.id &&
+      item.opportunityId === deal.opportunityId &&
+      HOLDING_DEAL_STATUSES.includes(item.status),
+  );
+  if (stillHeld) return;
+  opportunity.status = "open";
+  opportunity.updatedAt = now.toISOString();
 }
 
 function validateSchedule(
@@ -521,9 +581,9 @@ function validateSchedule(
       (item) =>
         item.id !== deal.id &&
         item.opportunityId === deal.opportunityId &&
-        ["funded", "in_progress", "completion_requested", "released"].includes(item.status),
+        ["awaiting_deposit", "funding_pending", "funded", "in_progress", "completion_requested", "released", "disputed"].includes(item.status),
     );
-    if (taken) return { ok: false, error: "This assignment already has a confirmed practitioner." };
+    if (taken) return { ok: false, error: "This assignment is already reserved or confirmed for another practitioner." };
   }
   return { ok: true };
 }
@@ -680,6 +740,10 @@ export function requestCompletion(
   const requestedAt = input.now.toISOString();
   const later = Math.max(new Date(deal.sessionEndAt).getTime(), input.now.getTime());
   deal.status = "completion_requested";
+  if (deal.bookingId) {
+    const booking = store.bookings.find((item) => item.id === deal.bookingId);
+    if (booking && booking.status !== "completed") booking.status = "in_progress";
+  }
   deal.completionRequestedAt = requestedAt;
   deal.completionNote = input.note.trim().slice(0, 400);
   deal.autoReleaseAt = new Date(later + AUTO_RELEASE_HOURS * HOUR).toISOString();
@@ -767,6 +831,7 @@ export function cancelDeal(
       const booking = store.bookings.find((item) => item.id === deal.bookingId);
       if (booking) booking.status = "cancelled";
     }
+    releaseUnfundedHold(store, deal, input.now);
     event(store, deal.id, input.actorUserId, "cancelled", "Withdrawn before funding. No charge.", input.now, input.idempotencyKey);
     systemMessage(store, deal.conversationId, "The request was withdrawn before funding. No demonstration charge was made.", input.now);
     markProcessed(store, input.idempotencyKey);
@@ -937,6 +1002,7 @@ function expireDeal(store: DemoStore, deal: DealRecord, now: Date, reason: strin
     const booking = store.bookings.find((item) => item.id === deal.bookingId);
     if (booking && booking.status !== "completed") booking.status = "cancelled";
   }
+  releaseUnfundedHold(store, deal, now);
   event(store, deal.id, "system", "expired", reason, now);
   systemMessage(store, deal.conversationId, reason, now);
 }
@@ -956,11 +1022,14 @@ export function reconcileDeals(store: DemoStore, now: Date): boolean {
     }
   }
   for (const deal of store.deals!) {
-    if (["awaiting_deposit", "funding_pending", "proposed", "agreed"].includes(deal.status) && now.getTime() >= new Date(deal.fundingDeadlineAt).getTime() && now.getTime() >= new Date(deal.sessionStartAt).getTime() - 1) {
-      if (now.getTime() >= Math.min(new Date(deal.fundingDeadlineAt).getTime(), new Date(deal.sessionStartAt).getTime())) {
-        expireDeal(store, deal, now, "The unfunded hold expired and the slot was released.");
-        changed = true;
-      }
+    const fundingDeadlinePassed = now.getTime() >= new Date(deal.fundingDeadlineAt).getTime();
+    const sessionStarted = now.getTime() >= new Date(deal.sessionStartAt).getTime();
+    if (["awaiting_deposit", "funding_pending"].includes(deal.status) && fundingDeadlinePassed) {
+      expireDeal(store, deal, now, "The unfunded hold expired and the slot was released.");
+      changed = true;
+    } else if (["proposed", "agreed"].includes(deal.status) && sessionStarted) {
+      expireDeal(store, deal, now, "The session started before these terms were funded.");
+      changed = true;
     }
     if (
       deal.status === "completion_requested" &&

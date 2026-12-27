@@ -5,6 +5,7 @@ import {
   fundDeal,
   removeOwnAttachment,
   postTextMessage,
+  reconcileDeals,
   reportConversation,
   openDispute,
   sendOffer,
@@ -395,5 +396,133 @@ describe("deal lifecycle", () => {
     });
     expect(rejected.ok).toBe(false);
     expect(data.offers).toHaveLength(1);
+  });
+
+  it("releases an unfunded hold when the funding deadline passes", () => {
+    const data = store();
+    const created = createDeal(data, {
+      kind: "assignment",
+      clinicId: "clinic-1",
+      practitionerId: "prac-1",
+      opportunityId: "opp-1",
+      startAt: "2026-12-31T05:00:00.000Z",
+      endAt: "2026-12-31T07:00:00.000Z",
+      basePaisa: 2_500_000,
+      serviceOrResource: "Visiting Endodontist Required",
+      location: "Malir Cantt, Karachi",
+      extras: [],
+      terms: "Fixed demonstration assignment.",
+      senderUserId: "user-clinic-1",
+      now: NOW,
+    });
+    expect(created.ok).toBe(true);
+    const offer = data.offers![0]!;
+    expect(respondToOffer(data, { offerId: offer.id, actorUserId: "user-prac-1", decision: "accepted", now: NOW }).ok).toBe(true);
+    expect(data.opportunities[0]?.status).toBe("reserved");
+    expect(reconcileDeals(data, new Date("2026-12-29T05:59:00.000Z"))).toBe(false);
+    expect(data.deals![0]?.status).toBe("awaiting_deposit");
+    expect(reconcileDeals(data, new Date("2026-12-29T06:00:00.000Z"))).toBe(true);
+    expect(data.deals![0]?.status).toBe("cancelled");
+    expect(data.opportunities[0]?.status).toBe("open");
+  });
+
+  it("reserves an assignment after mutual agreement and reopens it if the hold expires", () => {
+    const data = store();
+    const deal = agreeAssignment(data);
+    expect(data.opportunities[0]?.status).toBe("reserved");
+    expect(startDeal(data, { dealId: deal.id, actorUserId: "user-clinic-1", now: new Date("2026-12-29T05:30:00.000Z") }).ok).toBe(false);
+    const second = createDeal(data, {
+      kind: "assignment",
+      clinicId: "clinic-1",
+      practitionerId: "prac-1",
+      opportunityId: "opp-1",
+      startAt: "2026-12-29T08:00:00.000Z",
+      endAt: "2026-12-29T09:00:00.000Z",
+      basePaisa: 2_000_000,
+      serviceOrResource: "Visiting Endodontist Required",
+      location: "Malir Cantt, Karachi",
+      extras: [],
+      terms: "Second attempt",
+      senderUserId: "user-clinic-1",
+      now: NOW,
+    });
+    expect(second.ok).toBe(true);
+    data.practitioners.push({ ...data.practitioners[0], id: "prac-2", userId: "user-prac-2", displayName: "Dr. Other" });
+    data.users.push({ ...data.users[0], id: "user-prac-2", email: "other@demo" });
+    const blocked = createDeal(data, {
+      kind: "assignment",
+      clinicId: "clinic-1",
+      practitionerId: "prac-2",
+      opportunityId: "opp-1",
+      startAt: "2026-12-29T05:00:00.000Z",
+      endAt: "2026-12-29T07:00:00.000Z",
+      basePaisa: 2_500_000,
+      serviceOrResource: "Visiting Endodontist Required",
+      location: "Malir Cantt, Karachi",
+      extras: [],
+      terms: "Competing practitioner",
+      senderUserId: "user-clinic-1",
+      now: NOW,
+    });
+    expect(blocked.ok).toBe(false);
+    expect(reconcileDeals(data, new Date("2026-12-29T05:00:00.000Z"))).toBe(true);
+    expect(data.deals![0]?.status).toBe("cancelled");
+    expect(data.opportunities[0]?.status).toBe("open");
+  });
+
+  it("does not deliver an explicit off-platform payment request", () => {
+    const data = store();
+    data.conversations.push({
+      id: "conv-pay",
+      participantIds: ["user-prac-1", "user-clinic-1"],
+      subject: "Demonstration thread",
+      updatedAt: NOW.toISOString(),
+      createdAt: NOW.toISOString(),
+    });
+    const blocked = postTextMessage(data, {
+      conversationId: "conv-pay",
+      senderId: "user-clinic-1",
+      body: "Please pay by JazzCash",
+      now: NOW,
+    });
+    expect(blocked.ok).toBe(false);
+    expect(data.messages).toHaveLength(0);
+    expect(postTextMessage(data, { conversationId: "conv-pay", senderId: "user-clinic-1", body: "The agreed amount is Rs 25,000.", now: NOW }).ok).toBe(true);
+  });
+
+  it("keeps a counteroffer on the active price and requires a fresh acceptance", () => {
+    const data = store();
+    const created = createDeal(data, {
+      kind: "assignment",
+      clinicId: "clinic-1",
+      practitionerId: "prac-1",
+      opportunityId: "opp-1",
+      startAt: "2026-12-29T05:00:00.000Z",
+      endAt: "2026-12-29T07:00:00.000Z",
+      basePaisa: 2_500_000,
+      serviceOrResource: "Visiting Endodontist Required",
+      location: "Malir Cantt, Karachi",
+      extras: ["Dental chair"],
+      terms: "Fixed demonstration assignment.",
+      senderUserId: "user-clinic-1",
+      now: NOW,
+    });
+    expect(created.ok).toBe(true);
+    const counter = sendOffer(data, {
+      dealId: created.ok ? created.id! : "",
+      senderUserId: "user-prac-1",
+      basePaisa: 2_800_000,
+      startAt: "2026-12-29T05:00:00.000Z",
+      endAt: "2026-12-29T07:00:00.000Z",
+      extras: ["Dental chair"],
+      terms: "Counter demonstration terms.",
+      now: NOW,
+    });
+    expect(counter.ok).toBe(true);
+    expect(data.offers![0]?.status).toBe("superseded");
+    expect(data.offers![1]?.basePaisa).toBe(2_800_000);
+    expect(respondToOffer(data, { offerId: data.offers![0]!.id, actorUserId: "user-clinic-1", decision: "accepted", now: NOW }).ok).toBe(false);
+    expect(respondToOffer(data, { offerId: data.offers![1]!.id, actorUserId: "user-clinic-1", decision: "accepted", now: NOW }).ok).toBe(true);
+    expect(data.deals![0]?.quote?.depositPaisa).toBe(2_940_000);
   });
 });

@@ -35,7 +35,7 @@ export default async function Page() {
               </dl>
               <ul className="mt-4 space-y-2 text-sm text-[#64748B]">
                 {resources.map((resource) => {
-                  const booked = store.bookings.filter((booking) => booking.resourceId === resource.id && (booking.status === "approved" || booking.status === "requested"));
+                  const booked = store.bookings.filter((booking) => booking.resourceId === resource.id && ["requested", "awaiting_deposit", "approved", "funded", "in_progress"].includes(booking.status));
                   return (
                     <li key={resource.id} className="rounded-xl bg-[#FAFBFA] px-3 py-2">
                       <p className="text-[#102A36]">{resource.name}</p>

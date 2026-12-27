@@ -15,6 +15,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const ids = new Set(conversations.map((item) => item.id));
   const deals = (store.deals || []).filter((item) => item.clinicOwnerUserId === session.userId && ids.has(item.conversationId));
   const dealIds = new Set(deals.map((item) => item.id));
+  const partyNames = Object.fromEntries(deals.map((deal) => [
+    deal.id,
+    {
+      clinic: store.clinics.find((clinic) => clinic.id === deal.clinicId)?.name || "Clinic",
+      practitioner: store.practitioners.find((practitioner) => practitioner.id === deal.practitionerId)?.displayName || "Practitioner",
+    },
+  ]));
   return (
     <DashboardShell session={session} title="Clinic owner" items={clinicNav}>
       <div className="space-y-6">
@@ -30,6 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
           offers={(store.offers || []).filter((item) => dealIds.has(item.dealId))}
           initialConversationId={conversation}
           paymentsBase="/dashboard/clinic/payments"
+          partyNames={partyNames}
         />
       </div>
     </DashboardShell>

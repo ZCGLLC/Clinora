@@ -12,12 +12,75 @@ import {
   sendOfferAction,
 } from "@/lib/actions/deals";
 import { sendMessage } from "@/lib/actions/marketplace";
-import { OFF_PLATFORM_GUIDANCE, offPlatformWarnings } from "@/lib/messages/safety";
+import { isOffPlatformPaymentRequest, OFF_PLATFORM_GUIDANCE, offPlatformWarnings, PAYMENT_REQUEST_BLOCKED } from "@/lib/messages/safety";
 import { formatPkrFromPaisa, quoteSettlementFromPaisa } from "@/lib/money/settlement";
 import { DEAL_STATUS_LABELS, DEMO_MONEY_NOTICE, type DealOffer, type DealRecord } from "@/lib/deals/types";
 import { Button } from "@/components/ui/button";
 import { DealActions } from "@/components/dashboard/deal-actions";
 import type { Conversation, Message } from "@/types";
+
+function CounterOfferForm({
+  deal,
+  offer,
+  onError,
+}: {
+  deal: DealRecord;
+  offer?: DealOffer;
+  onError: (message: string) => void;
+}) {
+  const router = useRouter();
+  const basePaisa = offer?.basePaisa ?? deal.quote?.basePaisa;
+  const [amount, setAmount] = useState(basePaisa ? String(basePaisa / 100) : "");
+  const [startAt, setStartAt] = useState(toKarachiInput(offer?.startAt || deal.sessionStartAt));
+  const [endAt, setEndAt] = useState(toKarachiInput(offer?.endAt || deal.sessionEndAt));
+  const [terms, setTerms] = useState(offer?.terms || "Fixed demonstration terms. No patient information.");
+  const previewQuote = quoteSettlementFromPaisa(Math.round(Number(amount) * 100));
+
+  return (
+    <form
+      className="mt-4 grid gap-2 rounded-xl border border-[#E5EAE9] p-3 sm:grid-cols-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void sendOfferAction({
+          dealId: deal.id,
+          amountRupees: Number(amount),
+          startAt: fromKarachiInput(startAt),
+          endAt: fromKarachiInput(endAt),
+          terms,
+        }).then((result) => {
+          if (!result.success) onError(result.error || "The offer could not be sent.");
+          else router.refresh();
+        });
+      }}
+    >
+      <label className="text-sm text-[#102A36]">
+        Counter or send a fixed price (PKR)
+        <input id="clinova-offer-amount" className="mt-1 h-11 w-full rounded-xl border border-[#E5EAE9] px-3" value={amount} onChange={(event) => setAmount(event.target.value)} />
+      </label>
+      <label className="text-sm text-[#102A36]">
+        Start, Pakistan time
+        <input type="datetime-local" className="mt-1 h-11 w-full rounded-xl border border-[#E5EAE9] px-3" value={startAt} onChange={(event) => setStartAt(event.target.value)} />
+      </label>
+      <label className="text-sm text-[#102A36]">
+        End, Pakistan time
+        <input type="datetime-local" className="mt-1 h-11 w-full rounded-xl border border-[#E5EAE9] px-3" value={endAt} onChange={(event) => setEndAt(event.target.value)} />
+      </label>
+      <label className="text-sm text-[#102A36] sm:col-span-2">
+        Terms
+        <input className="mt-1 h-11 w-full rounded-xl border border-[#E5EAE9] px-3" value={terms} onChange={(event) => setTerms(event.target.value)} />
+      </label>
+      {offer?.extras.length ? <p className="text-sm text-[#64748B] sm:col-span-2">Included extras stay on this offer: {offer.extras.join(", ")}</p> : null}
+      {previewQuote ? (
+        <p className="text-sm text-[#64748B] sm:col-span-2">
+          Payer fee {formatPkrFromPaisa(previewQuote.payerFeePaisa)} · Deposit {formatPkrFromPaisa(previewQuote.depositPaisa)} · Recipient fee {formatPkrFromPaisa(previewQuote.recipientFeePaisa)} · Payout {formatPkrFromPaisa(previewQuote.payoutPaisa)}
+        </p>
+      ) : (
+        <p className="text-sm text-[#B45309] sm:col-span-2">Enter a fixed price greater than zero to preview both fees.</p>
+      )}
+      <Button type="submit">Send offer</Button>
+    </form>
+  );
+}
 
 function karachiTime(iso: string): string {
   return new Intl.DateTimeFormat("en-PK", {
@@ -25,6 +88,25 @@ function karachiTime(iso: string): string {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(iso));
+}
+
+function toKarachiInput(iso: string): string {
+  if (!iso || Number.isNaN(new Date(iso).getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Karachi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(iso));
+  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value || "";
+  return `${value("year")}-${value("month")}-${value("day")}T${value("hour")}:${value("minute")}`;
+}
+
+function fromKarachiInput(value: string): string {
+  return new Date(`${value}:00+05:00`).toISOString();
 }
 
 export function MessageInbox({
@@ -35,6 +117,7 @@ export function MessageInbox({
   offers,
   initialConversationId,
   paymentsBase,
+  partyNames,
 }: {
   conversations: Conversation[];
   messages: Message[];
@@ -43,6 +126,7 @@ export function MessageInbox({
   offers: DealOffer[];
   initialConversationId?: string;
   paymentsBase: string;
+  partyNames?: Record<string, { clinic: string; practitioner: string }>;
 }) {
   const router = useRouter();
   const [activeId, setActiveId] = useState(initialConversationId || conversations[0]?.id || "");
@@ -52,8 +136,6 @@ export function MessageInbox({
   const [pending, setPending] = useState(false);
   const [warning, setWarning] = useState<string[]>([]);
   const [mobileThread, setMobileThread] = useState(Boolean(initialConversationId));
-  const [amount, setAmount] = useState("25000");
-  const [terms, setTerms] = useState("Fixed demonstration terms. No patient information.");
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -67,6 +149,7 @@ export function MessageInbox({
   const deal = deals.find((item) => item.conversationId === activeId);
   const activeOffer = offers.find((item) => item.id === deal?.activeOfferId);
   const draftKey = `clinova-draft:${activeId}`;
+  const paymentBlocked = isOffPlatformPaymentRequest(body);
 
   useEffect(() => {
     if (!activeId) return;
@@ -91,6 +174,11 @@ export function MessageInbox({
   }
 
   async function submit(force = false) {
+    if (isOffPlatformPaymentRequest(body)) {
+      setWarning([PAYMENT_REQUEST_BLOCKED]);
+      setError(PAYMENT_REQUEST_BLOCKED);
+      return;
+    }
     const warnings = offPlatformWarnings(body);
     if (warnings.length && !force) {
       setWarning(warnings);
@@ -182,13 +270,16 @@ export function MessageInbox({
                 {offer && quote ? (
                   <div className="space-y-1">
                     <p className="font-medium">Offer version {offer.version} · {offer.status}</p>
+                    {deal && partyNames?.[deal.id] ? (
+                      <p>{partyNames[deal.id].clinic} · {partyNames[deal.id].practitioner}</p>
+                    ) : null}
                     <p>{offer.serviceOrResource}</p>
                     <p>{offer.location}</p>
                     <p>{karachiTime(offer.startAt)} – {karachiTime(offer.endAt)} PKT</p>
                     <p>Base {formatPkrFromPaisa(offer.basePaisa)}</p>
                     <p>Payer fee {formatPkrFromPaisa(quote.payerFeePaisa)} · Deposit {formatPkrFromPaisa(quote.depositPaisa)}</p>
                     <p>Recipient fee {formatPkrFromPaisa(quote.recipientFeePaisa)} · Payout {formatPkrFromPaisa(quote.payoutPaisa)}</p>
-                    <p>{offer.extras.join(", ") || "No extras"}</p>
+                    <p>Extras: {offer.extras.join(", ") || "No extras"}</p>
                     <p>{offer.terms}</p>
                     {offer.status === "active" && offer.id === activeOffer?.id ? (
                       <div className="flex flex-wrap gap-2 pt-2">
@@ -222,41 +313,25 @@ export function MessageInbox({
             );
           })}
         </div>
-        {deal && ["proposed", "agreed"].includes(deal.status) ? (
-          <form
-            className="mt-4 grid gap-2 rounded-xl border border-[#E5EAE9] p-3 sm:grid-cols-[1fr_auto]"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void sendOfferAction({
-                dealId: deal.id,
-                amountRupees: Number(amount),
-                startAt: deal.sessionStartAt,
-                endAt: deal.sessionEndAt,
-                terms,
-              }).then((result) => {
-                if (!result.success) setError(result.error || "The offer could not be sent.");
-                else router.refresh();
-              });
-            }}
-          >
-            <label className="text-sm text-[#102A36]">
-              Counter or send a fixed price (PKR)
-              <input className="mt-1 h-11 w-full rounded-xl border border-[#E5EAE9] px-3" value={amount} onChange={(event) => setAmount(event.target.value)} />
-            </label>
-            <label className="text-sm text-[#102A36] sm:col-span-2">
-              Terms
-              <input className="mt-1 h-11 w-full rounded-xl border border-[#E5EAE9] px-3" value={terms} onChange={(event) => setTerms(event.target.value)} />
-            </label>
-            <Button type="submit">Send offer</Button>
-          </form>
+        {deal && ["proposed", "agreed", "awaiting_deposit", "funding_pending"].includes(deal.status) ? (
+          <CounterOfferForm
+            key={`${deal.id}:${activeOffer?.id || "none"}:${activeOffer?.version || 0}`}
+            deal={deal}
+            offer={activeOffer}
+            onError={setError}
+          />
         ) : null}
         {warning.length ? (
           <div className="mt-4 rounded-xl border border-[#F59E0B] bg-[#FFFBEB] p-3 text-sm text-[#102A36]">
             {warning.map((item) => <p key={item}>{item}</p>)}
             <p className="mt-2">{OFF_PLATFORM_GUIDANCE}</p>
-            <div className="mt-2 flex gap-2">
+            <div className="mt-2 flex flex-wrap gap-2">
               <Button type="button" variant="outline" onClick={() => setWarning([])}>Edit message</Button>
-              <Button type="button" onClick={() => void submit(true)}>Send anyway</Button>
+              {paymentBlocked || warning.includes(PAYMENT_REQUEST_BLOCKED) ? (
+                <Button type="button" onClick={() => { setWarning([]); document.getElementById("clinova-offer-amount")?.focus(); }}>Use in-platform offer</Button>
+              ) : (
+                <Button type="button" onClick={() => void submit(true)}>Send anyway</Button>
+              )}
             </div>
           </div>
         ) : null}
@@ -280,7 +355,7 @@ export function MessageInbox({
             className="min-h-24 rounded-xl border border-[#E5EAE9] px-3 py-2 text-sm"
           />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={pending || !activeId}>{pending ? "Sending…" : "Send"}</Button>
+            <Button type="submit" disabled={pending || !activeId || paymentBlocked}>{pending ? "Sending…" : "Send"}</Button>
             <Button
               type="button"
               variant="outline"

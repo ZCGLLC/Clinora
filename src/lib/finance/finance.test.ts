@@ -138,10 +138,12 @@ describe("practitioner earnings", () => {
     expect(result?.grossMonthlyRevenue).toBe(800000);
     expect(result?.rentalExpenses).toBe(240000);
     expect(result?.materialExpenses).toBe(60000);
-    expect(result?.netMonthlyEarnings).toBe(500000);
-    expect(result?.annualEarnings).toBe(6000000);
-    expect(result?.breakEvenMonthlyPatients).toBe(33);
-    expect(result?.earningsMargin).toBe(62.5);
+    expect(result?.rentalExpenses).toBe(240000);
+    expect(result?.serviceFee).toBe(12000);
+    expect(result?.netMonthlyEarnings).toBe(488000);
+    expect(result?.annualEarnings).toBe(5856000);
+    expect(result?.breakEvenMonthlyPatients).toBe(35);
+    expect(result?.earningsMargin).toBe(61);
   });
 
   it("keeps rental cost when patient volume is zero", () => {
@@ -150,7 +152,8 @@ describe("practitioner earnings", () => {
     const result = calculatePractitioner(input);
     expect(result?.grossMonthlyRevenue).toBe(0);
     expect(result?.rentalExpenses).toBe(240000);
-    expect(result?.netMonthlyEarnings).toBe(-240000);
+    expect(result?.serviceFee).toBe(12000);
+    expect(result?.netMonthlyEarnings).toBe(-252000);
     expect(result?.earningsMargin).toBeNull();
   });
 
@@ -161,7 +164,21 @@ describe("practitioner earnings", () => {
     const result = calculatePractitioner(input);
     expect(result?.laboratoryExpenses).toBe(8000);
     expect(result?.additionalExpenses).toBe(2000);
-    expect(result?.totalExpenses).toBe((result?.rentalExpenses || 0) + (result?.materialExpenses || 0) + 8000 + 2000);
+    expect(result?.serviceFee).toBe((result?.rentalExpenses || 0) * 0.05);
+    expect(result?.totalExpenses).toBe((result?.rentalExpenses || 0) + (result?.materialExpenses || 0) + 8000 + 2000 + (result?.serviceFee || 0));
+  });
+
+  it("charges the practitioner fee on clinic rental only", () => {
+    const input = defaultPractitionerInput();
+    input.serviceFeePercent = 5;
+    const result = calculatePractitioner(input);
+    expect(result?.grossMonthlyRevenue).toBe(800000);
+    expect(result?.serviceFee).toBe(12000);
+    expect(result?.serviceFee).not.toBe(40000);
+    input.serviceFeePercent = 0;
+    const withoutFee = calculatePractitioner(input);
+    expect(withoutFee?.serviceFee).toBe(0);
+    expect(withoutFee?.netMonthlyEarnings).toBe(500000);
   });
 
   it("does not mix procedure revenue with average patient revenue", () => {
@@ -200,7 +217,9 @@ describe("practitioner earnings", () => {
 
 describe("employment, ownership, and visiting", () => {
   it("matches the employment comparison", () => {
-    const practice = calculatePractitioner(defaultPractitionerInput());
+    const practiceInput = defaultPractitionerInput();
+    practiceInput.serviceFeePercent = 0;
+    const practice = calculatePractitioner(practiceInput);
     const comparison = compareEmployment(
       defaultEmploymentInput(),
       practice!,
@@ -264,6 +283,7 @@ describe("employment, ownership, and visiting", () => {
     practiceInput.revenuePerPatient = 8000;
     practiceInput.materialCostPerPatient = 600;
     practiceInput.hourlyRate = 3000;
+    practiceInput.serviceFeePercent = 0;
     const practice = calculatePractitioner(practiceInput)!;
     const comparison = compareEmployment(
       { ...defaultEmploymentInput(), monthlySalary: 700000 },
@@ -276,6 +296,32 @@ describe("employment, ownership, and visiting", () => {
     expect(comparison?.finalRentalHours).toBeCloseTo(86 + 40 / 60, 5);
     expect(comparison?.finalRentalCost).toBe(260000);
     expect(comparison?.matchNote).toContain("130");
+    expect(comparison?.matchNote).toContain("6 hours and 40 minutes extra");
+    expect(comparison?.matchNote).toContain("20,000 extra rent");
+    expect(comparison?.additionalRentalCost).toBe(20000);
+    expect(129 * 7400 - 86 * 3000).toBe(696600);
+    expect(130 * 7400 - (130 * 40 / 60) * 3000).toBe(702000);
+  });
+
+  it("adds the practitioner payer fee to extra rental time", () => {
+    const practiceInput = defaultPractitionerInput();
+    practiceInput.patientsPerDay = 6;
+    practiceInput.rentalHoursPerDay = 4;
+    practiceInput.workingDays = 20;
+    practiceInput.appointmentMinutes = 40;
+    practiceInput.revenuePerPatient = 8000;
+    practiceInput.materialCostPerPatient = 600;
+    practiceInput.hourlyRate = 3000;
+    practiceInput.serviceFeePercent = 5;
+    const practice = calculatePractitioner(practiceInput)!;
+    const comparison = compareEmployment(
+      { ...defaultEmploymentInput(), monthlySalary: 700000 },
+      practice,
+      20,
+      { rentalHoursPerDay: 4, workingDays: 20, appointmentMinutes: 40, hourlyRate: 3000, payerFeePercent: 5 },
+    );
+    expect(practice.serviceFee).toBe(12000);
+    expect(comparison?.additionalRentalCost).toBeGreaterThan(20000);
   });
 
   it("warns when employment matching exceeds appointment capacity", () => {
@@ -283,6 +329,7 @@ describe("employment, ownership, and visiting", () => {
     practiceInput.rentalHoursPerDay = 4;
     practiceInput.workingDays = 20;
     practiceInput.appointmentMinutes = 40;
+    practiceInput.serviceFeePercent = 0;
     const practice = calculatePractitioner(practiceInput)!;
     const comparison = compareEmployment(
       { ...defaultEmploymentInput(), monthlySalary: 900000 },

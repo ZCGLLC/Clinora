@@ -26,6 +26,7 @@ export type OpportunityStatus =
   | "draft"
   | "open"
   | "closed"
+  | "reserved"
   | "filled"
   | "cancelled"
   | "moderated";

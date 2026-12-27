@@ -92,6 +92,14 @@ export function practitionerInsights(
     });
   }
 
+  if (result.serviceFee > 0) {
+    insights.push({
+      id: "practice-rental-fee",
+      tone: "neutral",
+      text: `The Clinova practitioner fee in this projection is ${formatMoney(result.serviceFee)}, charged on clinic rental expenses only.`,
+    });
+  }
+
   if (input.calculationMode === "average" && result.contributionPerPatient && result.contributionPerPatient > 0) {
     const extra = calculatePractitioner({
       ...input,

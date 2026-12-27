@@ -6,6 +6,7 @@ export type EffectiveOpportunityStatus =
   | "published"
   | "open"
   | "deadline_passed"
+  | "reserved"
   | "filled"
   | "in_progress"
   | "completed"
@@ -18,6 +19,7 @@ export const OPPORTUNITY_STATUS_LABELS: Record<EffectiveOpportunityStatus, strin
   published: "Published",
   open: "Open",
   deadline_passed: "Application deadline passed",
+  reserved: "Reserved, awaiting deposit",
   filled: "Filled",
   in_progress: "In progress",
   completed: "Completed",
@@ -43,9 +45,14 @@ export function effectiveOpportunityStatus(
   const end = new Date(opportunity.endAt).getTime();
   const deadline = new Date(opportunity.applicationDeadline).getTime();
   const filled = stored === "filled";
+  const reserved = stored === "reserved";
 
   if (Number.isNaN(start) || Number.isNaN(end) || Number.isNaN(deadline)) return "expired";
 
+  if (reserved) {
+    if (time >= start) return "expired";
+    return "reserved";
+  }
   if (filled) {
     if (time >= end) return "completed";
     if (time >= start) return "in_progress";
@@ -74,6 +81,7 @@ export function opportunityApplicationBlock(
   const status = effectiveOpportunityStatus(opportunity, applications, now);
   if (status === "cancelled") return "This assignment has been cancelled.";
   if (status === "completed") return "This assignment has already been completed.";
+  if (status === "reserved") return "This assignment is reserved while the selected practitioner completes the demonstration deposit.";
   if (status === "filled" || status === "in_progress") return "This assignment is already filled.";
   if (status === "expired") return "This assignment has already started or ended.";
   if (status === "deadline_passed") return "The application deadline has passed.";
@@ -122,6 +130,7 @@ export function refreshDemoOpportunityDates(
 
 export function storedStatusForEffective(status: EffectiveOpportunityStatus): OpportunityStatus {
   if (status === "cancelled") return "cancelled";
+  if (status === "reserved") return "reserved";
   if (status === "filled" || status === "in_progress" || status === "completed") return "filled";
   if (status === "draft") return "draft";
   if (status === "archived" || status === "expired" || status === "deadline_passed") return "closed";
