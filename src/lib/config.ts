@@ -14,6 +14,11 @@ export function isDemoMode(): boolean {
   return !hasSupabase;
 }
 
+/** Captured verification and reset mail exists only on a local test server. */
+export function localMailCaptureEnabled(): boolean {
+  return !process.env.CURSOR_APP_ID?.trim() && !process.env.DATABASE_URL?.trim();
+}
+
 export function isSupabaseConfigured(): boolean {
   return (
     Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&

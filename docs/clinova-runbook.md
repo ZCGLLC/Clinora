@@ -32,7 +32,7 @@ Without `DATABASE_URL`, records stay in `.pglite`. Restarting `next start` keeps
 4. Finish onboarding.
 5. Sign out and sign back in at `/login`.
 
-Password reset links are written to local mail capture. They are not shown on the public forgot-password page. Outbound email is not configured.
+Password reset links are written to local mail capture on a local test server. They are not shown on the public forgot-password page. Outbound email is not configured, so the published site does not capture mail or issue reset links.
 
 ## Two-account check
 

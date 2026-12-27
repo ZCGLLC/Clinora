@@ -452,6 +452,7 @@ export async function respondToInvitation(
 ): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Unauthorized" };
+  if (decision !== "accepted" && decision !== "declined") return { success: false, error: "Choose accept or decline." };
 
   const store = await getDemoStore();
   const invitation = store.invitations.find((i) => i.id === invitationId);
@@ -789,7 +790,7 @@ export async function createClinicResource(input: {
   const resourceType = input.resourceType.trim();
   if (!name) return { success: false, error: "Enter a resource name." };
   if (!resourceType) return { success: false, error: "Enter a resource type." };
-  if (!Number.isFinite(input.hourlyPrice) || input.hourlyPrice <= 0) {
+  if (!Number.isFinite(input.hourlyPrice) || input.hourlyPrice <= 0 || input.hourlyPrice > 1_000_000) {
     return { success: false, error: "Enter an hourly price greater than zero." };
   }
   if (isOffPlatformPaymentRequest(input.description)) {
@@ -870,6 +871,7 @@ export async function saveClinicHours(clinicId: string, hours: Record<string, st
   for (const day of days) {
     const value = (hours[day] || "").trim();
     if (!value) return { success: false, error: `Enter hours or Closed for ${day}.` };
+    if (value.length > 80) return { success: false, error: `Use fewer time ranges for ${day}.` };
     if (value !== "Closed" && !value.split(",").every((part) => /^\d{2}:\d{2}-\d{2}:\d{2}$/.test(part.trim()))) {
       return { success: false, error: `Use HH:MM-HH:MM, a comma-separated lunch break, or Closed for ${day}.` };
     }
@@ -904,7 +906,7 @@ export async function setClinicPublished(clinicId: string, published: boolean): 
   }
   await updateDemoStore((current) => {
     const row = current.clinics.find((item) => item.id === clinicId);
-    if (row) row.published = published;
+    if (row) row.published = published === true;
   });
   revalidatePath("/dashboard/clinic/listings");
   revalidatePath("/clinics");
@@ -914,6 +916,9 @@ export async function setClinicPublished(clinicId: string, published: boolean): 
 export async function savePractitionerDay(day: string, start: string, end: string): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Sign in to edit availability." };
+  if (!["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].includes(day)) {
+    return { success: false, error: "Choose a day of the week." };
+  }
   if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || start >= end) {
     return { success: false, error: "Enter a start time before the end time." };
   }
@@ -954,7 +959,7 @@ export async function saveClinicClosure(clinicId: string, date: string, closed: 
     const closures = new Set(row.closures || []);
     if (closed) closures.add(date);
     else closures.delete(date);
-    row.closures = [...closures];
+    row.closures = [...closures].sort().slice(-DEMO_LIMITS.blockedDates);
   });
   revalidatePath("/dashboard/clinic/availability");
   return { success: true };
@@ -978,7 +983,7 @@ export async function saveResourceBlock(resourceId: string, date: string, blocke
     const dates = new Set(row.blockedDates || []);
     if (blocked) dates.add(date);
     else dates.delete(date);
-    row.blockedDates = [...dates];
+    row.blockedDates = [...dates].sort().slice(-DEMO_LIMITS.blockedDates);
   });
   revalidatePath("/dashboard/clinic/availability");
   return { success: true };
@@ -987,7 +992,7 @@ export async function saveResourceBlock(resourceId: string, date: string, blocke
 export async function updateClinicResource(input: { resourceId: string; hourlyPrice: number; available?: boolean; archived?: boolean }): Promise<ActionResult> {
   const session = await getSession();
   if (!session) return { success: false, error: "Sign in to edit the resource." };
-  if (!Number.isFinite(input.hourlyPrice) || input.hourlyPrice <= 0) return { success: false, error: "Enter an hourly price greater than zero." };
+  if (!Number.isFinite(input.hourlyPrice) || input.hourlyPrice <= 0 || input.hourlyPrice > 1_000_000) return { success: false, error: "Enter an hourly price greater than zero." };
   const store = await getDemoStore();
   const resource = store.resources.find((item) => item.id === input.resourceId);
   const clinic = store.clinics.find((item) => item.id === resource?.clinicId);
@@ -996,9 +1001,9 @@ export async function updateClinicResource(input: { resourceId: string; hourlyPr
     const row = current.resources.find((item) => item.id === input.resourceId);
     if (!row) return;
     row.hourlyPrice = input.hourlyPrice;
-    if (input.available !== undefined) row.available = input.available;
+    if (input.available !== undefined) row.available = input.available === true;
     if (input.archived !== undefined) {
-      row.archived = input.archived;
+      row.archived = input.archived === true;
       if (input.archived) row.available = false;
     }
   });
@@ -1051,7 +1056,7 @@ export async function saveAccountSettings(input: { preferredName: string; notify
     const user = store.users.find((item) => item.id === session.userId);
     if (!user) return;
     user.preferredName = preferredName;
-    user.notifyByEmail = input.notifyByEmail;
+    user.notifyByEmail = input.notifyByEmail === true;
     user.updatedAt = new Date().toISOString();
   });
   revalidatePath("/dashboard/clinic/settings");

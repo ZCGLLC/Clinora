@@ -1,5 +1,6 @@
 "use server";
 
+import { DEMO_LIMITS } from "@/lib/demo/limits";
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth/session";
 import { updateDemoStore, getDemoStore } from "@/lib/demo/store";
@@ -456,7 +457,10 @@ export async function uploadPrivateEvidence(formData: FormData): Promise<Onboard
   const session = await getSession();
   if (!session) return { success: false, error: "Please sign in." };
   const entityType = formData.get("entityType") === "clinic" ? "clinic" : "practitioner";
-  const type = String(formData.get("type") || "registration") as "identity" | "registration" | "degree" | "certification" | "employment_letter" | "other";
+  const requestedType = String(formData.get("type") || "registration");
+  const type = (["identity", "registration", "degree", "certification", "employment_letter", "other"].includes(requestedType)
+    ? requestedType
+    : "other") as "identity" | "registration" | "degree" | "certification" | "employment_letter" | "other";
   const store = await getDemoStore();
   const practitioner = store.practitioners.find((item) => item.userId === session.userId);
   const clinic = store.clinics.find((item) => item.ownerUserId === session.userId);
@@ -476,12 +480,28 @@ export async function uploadPrivateEvidence(formData: FormData): Promise<Onboard
     bytes = Buffer.from(await uploaded.arrayBuffer());
     text = mimeType === "text/plain" || mimeType === "application/pdf" ? bytes.toString("utf8") : "";
   }
+  const contentBase64 = bytes.toString("base64");
+  const evidenceError = (files: NonNullable<typeof store.privateFiles>) => {
+    if (files.filter((file) => file.ownerUserId === session.userId).length >= DEMO_LIMITS.evidencePerUser) {
+      return `Keep at most ${DEMO_LIMITS.evidencePerUser} evidence files. Remove one before adding another.`;
+    }
+    const used = files.reduce((sum, file) => sum + file.contentBase64.length, 0);
+    if (used + contentBase64.length > DEMO_LIMITS.evidenceTotalChars) {
+      return "Evidence storage for this preview is full. Use the synthetic example or a smaller file.";
+    }
+    return "";
+  };
+  const limitError = evidenceError(store.privateFiles || []);
+  if (limitError) return { success: false, error: limitError };
   const expectedName = entityType === "clinic" ? clinic?.name : practitioner?.legalName;
   const extracted = text ? extractEvidence(text, expectedName) : { flags: ["Image evidence needs a reviewer to read the original file."], source: "manual" as const };
   const fileId = `file-${crypto.randomUUID()}`;
   const now = new Date().toISOString();
+  let saveError = "";
   await updateDemoStore((current) => {
     current.privateFiles = current.privateFiles || [];
+    saveError = evidenceError(current.privateFiles);
+    if (saveError) return;
     current.privateFiles.push({
       id: fileId,
       ownerUserId: session.userId,
@@ -489,7 +509,7 @@ export async function uploadPrivateEvidence(formData: FormData): Promise<Onboard
       entityId: entityType === "clinic" ? clinic!.id : practitioner!.id,
       fileName,
       mimeType,
-      contentBase64: bytes.toString("base64"),
+      contentBase64,
       extracted,
       createdAt: now,
     });
@@ -509,6 +529,7 @@ export async function uploadPrivateEvidence(formData: FormData): Promise<Onboard
       if (row && row.verificationStatus === "draft") row.verificationStatus = "pending_review";
     }
   });
+  if (saveError) return { success: false, error: saveError };
   revalidatePath("/dashboard/practitioner/verification");
   revalidatePath("/dashboard/clinic/verification");
   return { success: true, message: extracted.flags.length ? extracted.flags.join(" ") : "Evidence saved for review. It is not approved yet." };

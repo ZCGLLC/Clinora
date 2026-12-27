@@ -13,9 +13,12 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const bytes = Buffer.from(file.contentBase64, "base64");
   return new Response(bytes, {
     headers: {
-      "content-type": file.mimeType,
+      "content-type": ["application/pdf", "image/png", "image/jpeg", "text/plain"].includes(file.mimeType)
+        ? file.mimeType
+        : "application/octet-stream",
       "content-disposition": `inline; filename="${file.fileName}"`,
       "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
     },
   });
 }
