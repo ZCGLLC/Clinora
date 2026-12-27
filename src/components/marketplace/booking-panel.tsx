@@ -14,6 +14,7 @@ import {
   sessionWithinHours,
 } from "@/lib/demo/hours";
 import { lowestStartingPrice, quoteBooking } from "@/lib/demo/pricing";
+import { formatPkrFromPaisa, quoteSettlement } from "@/lib/money/settlement";
 import { formatPKR } from "@/lib/utils";
 import type { Clinic, ClinicResource, PublicBookingSlot } from "@/types";
 
@@ -68,6 +69,7 @@ export function BookingPanel({
         includeConsumables,
       })
     : null;
+  const settlement = quote && quote.total > 0 ? quoteSettlement(quote.total) : null;
 
   const validation = useMemo(() => {
     if (!date) return null;
@@ -225,11 +227,19 @@ export function BookingPanel({
               ))}
             </ul>
             <p className="mt-2 flex justify-between font-semibold text-[#102A36]">
-              <span>Total</span>
+              <span>Agreed rental base</span>
               <span>{formatPKR(quote.total)}</span>
             </p>
+            {settlement ? (
+              <ul className="mt-2 space-y-1 text-[#64748B]">
+                <li className="flex justify-between gap-3"><span>Your 5% fee</span><span>{formatPkrFromPaisa(settlement.payerFeePaisa)}</span></li>
+                <li className="flex justify-between gap-3"><span>Deposit if these terms are accepted</span><span>{formatPkrFromPaisa(settlement.depositPaisa)}</span></li>
+                <li className="flex justify-between gap-3"><span>Clinic 5% fee</span><span>{formatPkrFromPaisa(settlement.recipientFeePaisa)}</span></li>
+                <li className="flex justify-between gap-3"><span>Expected clinic payout</span><span>{formatPkrFromPaisa(settlement.payoutPaisa)}</span></li>
+              </ul>
+            ) : null}
             <p className="mt-2 text-xs text-[#64748B]">
-              Figures are illustrative estimates in PKR. Optional charges apply only if selected.
+              Each side pays 5% of the rental base. The deposit is due only after both parties accept the terms. Figures are demonstration estimates in PKR.
             </p>
           </div>
         ) : null}

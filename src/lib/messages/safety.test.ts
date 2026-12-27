@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { offPlatformWarnings } from "@/lib/messages/safety";
+import { isOffPlatformPaymentRequest, offPlatformWarnings } from "@/lib/messages/safety";
 
 describe("off-platform warnings", () => {
   it("flags phones, emails, WhatsApp, and payment requests", () => {
@@ -12,5 +12,12 @@ describe("off-platform warnings", () => {
   it("does not flag ordinary prices, dates, or times", () => {
     expect(offPlatformWarnings("The agreed amount is Rs 25,000 on 12 January at 10:00.")).toEqual([]);
     expect(offPlatformWarnings("Session runs 10:00 to 14:00.")).toEqual([]);
+  });
+
+  it("treats explicit payment requests as blocked deliveries", () => {
+    expect(isOffPlatformPaymentRequest("Please pay by JazzCash")).toBe(true);
+    expect(isOffPlatformPaymentRequest("Send the payment outside Clinova")).toBe(true);
+    expect(isOffPlatformPaymentRequest("Please make a bank transfer for this booking.")).toBe(true);
+    expect(isOffPlatformPaymentRequest("The agreed amount is Rs 25,000.")).toBe(false);
   });
 });

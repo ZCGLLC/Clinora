@@ -43,7 +43,7 @@ export function AvailabilityCalendar({
           const reserved = bookings.some(
             (booking) =>
               dateKeyInKarachi(booking.startAt) === day &&
-              (booking.status === "approved" || booking.status === "requested"),
+              ["requested", "awaiting_deposit", "approved", "funded", "in_progress"].includes(booking.status),
           );
           const closed = !hours;
           const past = day < today;

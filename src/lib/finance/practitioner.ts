@@ -110,7 +110,7 @@ export function defaultPractitionerInput(): PractitionerCalculatorInput {
     hourlyRate: 3000,
     materialCostPerPatient: 600,
     expenses: emptyPractitionerExpenses(),
-    serviceFeePercent: 0,
+    serviceFeePercent: 5,
     appointmentMinutes: 40,
     calculationMode: "average",
     procedures: DENTAL_PROCEDURE_SAMPLES.map((sample, index) => ({
@@ -178,13 +178,13 @@ export function calculatePractitioner(
     const laboratoryExpenses = sum(
       input.procedures.map((procedure) => procedure.count * procedure.laboratoryCost),
     );
-    const serviceFee = grossMonthlyRevenue * (input.serviceFeePercent / 100);
+    const serviceFee = rentalExpenses * (input.serviceFeePercent / 100);
     const totalExpenses =
       rentalExpenses + materialExpenses + laboratoryExpenses + serviceFee + additionalExpenses;
     const netMonthlyEarnings = grossMonthlyRevenue - totalExpenses;
     const requiredHours =
       sum(input.procedures.map((procedure) => procedure.count * procedure.minutes)) / 60;
-    const contributionPool = grossMonthlyRevenue - materialExpenses - laboratoryExpenses - serviceFee;
+    const contributionPool = grossMonthlyRevenue - materialExpenses - laboratoryExpenses;
     const contributionPerPatient = safeDivide(contributionPool, monthlyPatients);
     return finishPractitioner({
       mode: "procedure",
@@ -227,11 +227,10 @@ export function calculatePractitioner(
   const grossMonthlyRevenue = monthlyPatients * input.revenuePerPatient;
   const materialExpenses = monthlyPatients * input.materialCostPerPatient;
   const laboratoryExpenses = input.expenses.laboratory;
-  const serviceFee = grossMonthlyRevenue * (input.serviceFeePercent / 100);
+  const serviceFee = rentalExpenses * (input.serviceFeePercent / 100);
   const totalExpenses = rentalExpenses + materialExpenses + laboratoryExpenses + serviceFee + additionalExpenses;
   const netMonthlyEarnings = grossMonthlyRevenue - totalExpenses;
-  const contributionPerPatient =
-    input.revenuePerPatient * (1 - input.serviceFeePercent / 100) - input.materialCostPerPatient;
+  const contributionPerPatient = input.revenuePerPatient - input.materialCostPerPatient;
   const requiredHours =
     Number.isFinite(input.appointmentMinutes) && input.appointmentMinutes > 0
       ? (monthlyPatients * input.appointmentMinutes) / 60
@@ -287,7 +286,7 @@ function finishPractitioner(input: {
       "The entered pricing does not cover the variable cost of treatment, so a patient break-even cannot be calculated.";
   } else {
     breakEvenMonthlyPatients = roundUp(
-      (input.rentalExpenses + input.additionalExpenses) / input.contributionPerPatient,
+      (input.rentalExpenses + input.serviceFee + input.additionalExpenses) / input.contributionPerPatient,
     );
   }
 

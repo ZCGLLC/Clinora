@@ -88,13 +88,15 @@ export async function sendOfferAction(input: {
   let error: string | undefined;
   let offerId: string | undefined;
   await updateDemoStore((store) => {
+    const deal = store.deals?.find((item) => item.id === input.dealId);
+    const current = store.offers?.find((item) => item.id === deal?.activeOfferId) || store.offers?.find((item) => item.id === deal?.agreedOfferId);
     const result = sendOffer(store, {
       dealId: input.dealId,
       senderUserId: session.userId,
       basePaisa: paisa,
       startAt: input.startAt,
       endAt: input.endAt,
-      extras: [],
+      extras: current?.extras || [],
       terms: input.terms,
       now: marketplaceNow(),
     });

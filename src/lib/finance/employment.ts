@@ -57,6 +57,7 @@ export type CapacitySchedule = {
   workingDays: number;
   appointmentMinutes: number;
   hourlyRate: number;
+  payerFeePercent?: number;
 };
 
 export function monthlyAppointmentCapacity(schedule: CapacitySchedule): number | null {
@@ -107,7 +108,7 @@ export function compareEmployment(
       "The entered pricing does not cover the variable cost of treatment, so the patient volume needed to match employment cannot be calculated.";
   } else {
     requiredMonthlyPatients = roundUp(
-      (employmentMonthlyValue + practice.rentalExpenses + practice.additionalExpenses) /
+      (employmentMonthlyValue + practice.rentalExpenses + practice.serviceFee + practice.additionalExpenses) /
         practice.contributionPerPatient,
     );
   }
@@ -124,7 +125,8 @@ export function compareEmployment(
   let finalRentalHours: number | null = schedule
     ? schedule.rentalHoursPerDay * schedule.workingDays
     : null;
-  let finalRentalCost: number | null = schedule ? practice.rentalExpenses : null;
+  const feeFactor = 1 + Math.max(0, schedule?.payerFeePercent || 0) / 100;
+  let finalRentalCost: number | null = schedule ? practice.rentalExpenses * feeFactor : null;
   let targetImpossibleReason: string | null = matchNote;
 
   if (practice.contributionPerPatient !== null && practice.contributionPerPatient <= 0) {
@@ -151,9 +153,9 @@ export function compareEmployment(
       if (maxMonthlyAppointments !== null && solved.appointments > maxMonthlyAppointments) {
         const scheduledHours = schedule.rentalHoursPerDay * schedule.workingDays;
         additionalRentalHours = Math.round((solved.rentalHours - scheduledHours) * 100) / 100;
-        additionalRentalCost = Math.max(0, solved.rentalCost - practice.rentalExpenses);
+        additionalRentalCost = Math.max(0, solved.rentalCost - practice.rentalExpenses * feeFactor);
         capacityWarning = `Your current rental schedule accommodates approximately ${maxMonthlyAppointments} appointments per month.`;
-        matchNote = `${capacityWarning} The smallest whole number of appointments that matches employment income, after the extra rental time those appointments require, is ${solved.appointments}. That volume uses about ${formatHoursAndMinutes(solved.rentalHours)} and ${Math.round(solved.rentalCost).toLocaleString("en-PK")} in rental expense. This schedule check is not a clinical recommendation.`;
+        matchNote = `${capacityWarning} The smallest whole number of appointments that matches employment income, after the extra rental time those appointments require, is ${solved.appointments}. That target needs ${formatHoursAndMinutes(additionalRentalHours)} extra and ${Math.round(additionalRentalCost).toLocaleString("en-PK")} extra rent, for ${formatHoursAndMinutes(solved.rentalHours)} and ${Math.round(solved.rentalCost).toLocaleString("en-PK")} in rental expense. This schedule check is not a clinical recommendation.`;
         targetImpossibleReason = null;
       } else {
         targetImpossibleReason = null;
@@ -196,6 +198,10 @@ export function compareEmployment(
   };
 }
 
+export function formatRentalDuration(hours: number): string {
+  return formatHoursAndMinutes(hours);
+}
+
 function formatHoursAndMinutes(hours: number): string {
   const totalMinutes = Math.round(hours * 60);
   const wholeHours = Math.floor(totalMinutes / 60);
@@ -214,8 +220,10 @@ function smallestMatchingAppointments(input: {
   const scheduledHours = input.schedule.rentalHoursPerDay * input.schedule.workingDays;
   for (let appointments = 1; appointments <= 5000; appointments += 1) {
     const rentalHours = (appointments * input.schedule.appointmentMinutes) / 60;
-    const rentalCost =
+    const feeFactor = 1 + Math.max(0, input.schedule.payerFeePercent || 0) / 100;
+    const rentalBase =
       rentalHours > scheduledHours ? rentalHours * input.schedule.hourlyRate : input.scheduledRentalCost;
+    const rentalCost = rentalBase * feeFactor;
     const net = appointments * input.contributionPerPatient - rentalCost - input.additionalExpenses;
     if (net + 1e-6 >= input.employmentMonthlyValue) {
       return { appointments, rentalHours: Math.max(rentalHours, scheduledHours), rentalCost };

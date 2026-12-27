@@ -65,6 +65,12 @@ describe("opportunity lifecycle", () => {
     expect(effectiveOpportunityStatus(opportunity(), applications, new Date("2026-12-24T12:00:00.000Z"))).toBe("open");
   });
 
+  it("hides a reserved assignment from open applications", () => {
+    const reserved = opportunity({ status: "reserved" });
+    expect(effectiveOpportunityStatus(reserved, [], new Date("2026-12-24T12:00:00.000Z"))).toBe("reserved");
+    expect(opportunityApplicationBlock(reserved, [], "prac-2", new Date("2026-12-24T12:00:00.000Z"))).toMatch(/reserved/);
+  });
+
   it("rolls stale demo listings forward and leaves owner dates unchanged", () => {
     const demo = opportunity();
     const owned = opportunity({ id: "opp-owned", isDemo: false, startAt: "2026-12-20T05:00:00.000Z", endAt: "2026-12-20T07:00:00.000Z", applicationDeadline: "2026-12-19T13:00:00.000Z" });

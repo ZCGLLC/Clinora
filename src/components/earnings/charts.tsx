@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatMoney } from "@/lib/finance/numbers";
+import { formatMoney, formatPercent } from "@/lib/finance/numbers";
 
 const TEAL = "#087F78";
 const NAVY = "#102A36";
@@ -11,6 +11,16 @@ const GOLD = "#B45309";
 
 function money(value: number) {
   return Number.isFinite(value) ? formatMoney(value) : "Unavailable";
+}
+
+function chartValue(label: string, value: number) {
+  if (!Number.isFinite(value)) return "Unavailable";
+  if (/percent/i.test(label)) return formatPercent(value);
+  return formatMoney(value);
+}
+
+function percentChart(rows: { label: string }[]) {
+  return rows.length > 0 && rows.every((row) => /percent/i.test(row.label));
 }
 
 function PeriodToggle({
@@ -58,7 +68,9 @@ export function BarChart({
     <figure className="rounded-2xl border border-[#E5EAE9] bg-white p-4">
       <figcaption className="text-sm font-semibold text-[#102A36]">{title}</figcaption>
       <p className="mt-1 text-xs text-[#64748B]">
-        Projected {scalable ? period : "monthly"} figures in PKR. These are not historical records.
+        {percentChart(rows)
+          ? "Projected occupancy figures. These are not historical records."
+          : `Projected ${scalable ? period : "monthly"} figures in PKR. These are not historical records.`}
       </p>
       {scalable ? <PeriodToggle period={period} onChange={setPeriod} /> : null}
       <div className="mt-4 space-y-3">
@@ -77,7 +89,7 @@ export function BarChart({
             >
               <div className="mb-1 flex justify-between gap-3 text-xs text-[#64748B]">
                 <span>{row.label}</span>
-                <span>{money(row.value)}</span>
+                <span>{chartValue(row.label, row.value)}</span>
               </div>
               <div className="h-3 rounded-full bg-[#F3F6F5]">
                 <div
@@ -93,7 +105,7 @@ export function BarChart({
         })}
       </div>
       <p className="mt-3 min-h-5 text-xs text-[#102A36]" aria-live="polite">
-        {activeRow ? `${activeRow.label}: ${money(activeRow.value)}` : "Hover or focus a bar for the exact projected value."}
+        {activeRow ? `${activeRow.label}: ${chartValue(activeRow.label, activeRow.value)}` : "Hover or focus a bar for the exact projected value."}
       </p>
       <table className="sr-only">
         <caption>{title}</caption>
@@ -101,7 +113,7 @@ export function BarChart({
           {scaled.map((row) => (
             <tr key={row.label}>
               <th>{row.label}</th>
-              <td>{money(row.value)}</td>
+              <td>{chartValue(row.label, row.value)}</td>
             </tr>
           ))}
         </tbody>

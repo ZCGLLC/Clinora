@@ -31,10 +31,11 @@ export default async function Page() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
             ["Requested bookings", bookings.filter((b) => b.status === "requested").length, "/dashboard/practitioner/bookings"],
-            ["Confirmed bookings", bookings.filter((b) => b.status === "approved").length, "/dashboard/practitioner/bookings"],
+            ["Awaiting deposit", bookings.filter((b) => b.status === "awaiting_deposit").length, "/dashboard/practitioner/bookings"],
+            ["Confirmed bookings", bookings.filter((b) => b.status === "approved" || b.status === "funded" || b.status === "in_progress").length, "/dashboard/practitioner/bookings"],
             ["Completed bookings", completedEngagements.length, "/dashboard/practitioner/bookings"],
             ["Cancelled bookings", bookings.filter((b) => b.status === "cancelled").length, "/dashboard/practitioner/bookings"],
-            ["Pending applications", applications.filter((a) => a.status === "submitted").length, "/dashboard/practitioner/applications"],
+            ["Pending applications", applications.filter((a) => a.status === "submitted" || a.status === "shortlisted").length, "/dashboard/practitioner/applications"],
             ["Invitations", invitations.length, "/dashboard/practitioner/invitations"],
             ["Saved clinics", savedClinics.length, "/dashboard/practitioner/saved"],
             ["Unread notifications", notifications.length, "/dashboard/practitioner/notifications"],

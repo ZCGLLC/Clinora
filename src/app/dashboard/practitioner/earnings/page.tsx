@@ -13,7 +13,7 @@ export default async function Page() {
   const practitioner = store.practitioners.find((item) => item.userId === session.userId);
   const bookings = store.bookings.filter((item) => item.practitionerId === practitioner?.id);
   const completed = bookings.filter((item) => item.status === "completed");
-  const upcoming = bookings.filter((item) => item.status === "approved" || item.status === "requested");
+  const upcoming = bookings.filter((item) => ["requested", "awaiting_deposit", "approved", "funded", "in_progress"].includes(item.status));
   const completedEngagements = (store.engagements || []).filter((item) => item.practitionerId === practitioner?.id && item.status === "completed");
   const total = completed.reduce((sum, item) => sum + item.totalPrice, 0);
   const upcomingTotal = upcoming.reduce((sum, item) => sum + item.totalPrice, 0);
@@ -30,7 +30,7 @@ export default async function Page() {
         <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
           <p className="text-sm text-[#64748B]">Upcoming booking amounts</p>
           <p className="mt-2 text-3xl font-semibold text-[#102A36]">{formatPKR(upcomingTotal)}</p>
-          <p className="mt-1 text-sm text-[#64748B]">{upcoming.length} requested or approved bookings</p>
+          <p className="mt-1 text-sm text-[#64748B]">{upcoming.length} requested, awaiting deposit, or confirmed bookings</p>
         </div>
         <div className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
           <p className="text-sm text-[#64748B]">Completed engagements</p>

@@ -12,6 +12,7 @@ import { matchPractitionersToOpportunity } from "@/lib/matching/engine";
 import { marketplaceMetrics } from "@/lib/marketplace/metrics";
 import { reputationFromStore } from "@/lib/reputation/dataset";
 import { formatHours } from "@/lib/format";
+import { formatPkrFromPaisa, quoteSettlement } from "@/lib/money/settlement";
 import {
   OPPORTUNITY_STATUS_LABELS,
   effectiveOpportunityStatus,
@@ -57,6 +58,7 @@ export default async function OpportunityDetailPage({
       ).filter((match) => match.eligible)
     : [];
 
+  const listedQuote = quoteSettlement(opportunity.compensation);
   const facts = [
     ["Procedure", opportunity.procedureCategory],
     ["Compensation", formatPKR(opportunity.compensation)],
@@ -91,6 +93,12 @@ export default async function OpportunityDetailPage({
               </div>
             ))}
           </dl>
+          {listedQuote ? (
+            <div className="mt-4 rounded-2xl border border-[#E5EAE9] bg-white p-4 text-sm text-[#102A36]">
+              <p className="font-medium">Listed compensation before agreement</p>
+              <p className="mt-2 text-[#64748B]">Posting and applying stay free. If both parties accept this listed amount, the clinic deposits {formatPkrFromPaisa(listedQuote.depositPaisa)}, including its 5% fee of {formatPkrFromPaisa(listedQuote.payerFeePaisa)}. The practitioner fee is {formatPkrFromPaisa(listedQuote.recipientFeePaisa)}, and the expected payout is {formatPkrFromPaisa(listedQuote.payoutPaisa)}. A negotiated offer replaces these figures and must be accepted again.</p>
+            </div>
+          ) : null}
           <section className="mt-10">
             <h2 className="text-xl font-semibold text-[#102A36]">Requirements</h2>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-[#64748B]">
