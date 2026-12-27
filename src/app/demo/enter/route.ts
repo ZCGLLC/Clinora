@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { setSession } from "@/lib/auth/session";
 import { isDemoMode } from "@/lib/config";
-import { getDemoStore } from "@/lib/demo/store";
 
 function sameHostRedirect(request: Request, path: string) {
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
@@ -16,19 +14,11 @@ export async function GET(request: Request) {
   }
   const url = new URL(request.url);
   const role = url.searchParams.get("role");
-  // Administrative access requires the account password.
-  if (role !== "practitioner" && role !== "clinic") {
-    return sameHostRedirect(request, "/login");
+  if (role === "clinic") {
+    return sameHostRedirect(request, "/login?email=owner%40dental7.demo");
   }
-  const store = await getDemoStore();
-  const email = role === "clinic" ? "owner@dental7.demo" : "sara.ahmed@clinova.demo";
-  const user = store.users.find((item) => item.email === email);
-  if (!user) {
-    return sameHostRedirect(request, "/login");
+  if (role === "practitioner") {
+    return sameHostRedirect(request, "/login?email=sara.ahmed%40clinova.demo");
   }
-  await setSession({
-    ...user,
-    activeDashboard: role === "clinic" ? "clinic" : "practitioner",
-  });
-  return sameHostRedirect(request, role === "clinic" ? "/dashboard/clinic" : "/dashboard/practitioner");
+  return sameHostRedirect(request, "/login");
 }

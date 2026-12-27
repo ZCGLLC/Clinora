@@ -12,7 +12,7 @@ export default async function ClinicOnboardingPage() {
       <div className="container-page py-16">
         <h1 className="section-heading">Sign In To Register A Clinic</h1>
         <p className="prose-muted mt-3 max-w-xl">
-          Clinic onboarding saves to your account. Use Explore as a Clinic Owner on the login page to try the demonstration workflow.
+          Clinic onboarding saves to your account. Sign in as the demonstration clinic owner on the login page to try the demonstration workflow.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Button asChild>
