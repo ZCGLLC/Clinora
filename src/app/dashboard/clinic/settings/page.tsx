@@ -21,7 +21,7 @@ export default async function Page() {
           <p className="text-[#102A36]">{session.fullName}</p>
           <p className="mt-1 text-[#64748B]">{session.email}</p>
           <p className="mt-3 text-[#64748B]">Clinics on this demonstration account: {clinics.map((clinic) => clinic.name).join(", ") || "None"}</p>
-          <p className="mt-3 text-[#64748B]">Use Switch Demo Role in the banner to open the practitioner demonstration. Reset demo restores the fictional records.</p>
+          <p className="mt-3 text-[#64748B]">Use Switch Demo Role in the banner to sign in to the practitioner demonstration. Reset demo restores the fictional records.</p>
         </section>
       </div>
     </DashboardShell>

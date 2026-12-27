@@ -39,15 +39,6 @@ export async function loginAction(
     return { success: false, error: "Enter a valid email and password." };
   }
 
-  if (!isDemoMode()) {
-    // Supabase path placeholder — demo mode covers local exploration.
-    return {
-      success: false,
-      error:
-        "Sign-in is temporarily unavailable. Please try again later.",
-    };
-  }
-
   const { clearLoginFailures, loginLocked, recordLoginFailure } = await import("@/lib/auth/login-attempts");
   if (await loginLocked(parsed.data.email)) {
     return { success: false, error: "Too many sign-in attempts. Please wait and try again." };
@@ -97,14 +88,6 @@ export async function registerAction(
     };
   }
 
-  if (!isDemoMode()) {
-    return {
-      success: false,
-      error:
-        "Registration is temporarily unavailable. Please try again later.",
-    };
-  }
-
   const currentUsers = (await getDemoStore()).users;
   const existing = currentUsers.find(
     (u) => u.email === parsed.data.email,
@@ -113,7 +96,7 @@ export async function registerAction(
     return { success: false, error: "An account with this email already exists." };
   }
   const registeredUsers = currentUsers.filter((user) => user.isDemo === false).length;
-  if (registeredUsers >= DEMO_LIMITS.registeredUsers) {
+  if (isDemoMode() && registeredUsers >= DEMO_LIMITS.registeredUsers) {
     return { success: false, error: "This preview has reached its registered account limit." };
   }
 
@@ -206,19 +189,11 @@ export async function exploreDemoAction(
   if (!isDemoMode()) {
     return { success: false, error: "Demonstration previews are available in demonstration mode only." };
   }
-  // Administrative access requires the account password. A public preview must not open it.
   if (role !== "practitioner" && role !== "clinic") {
     return { success: false, error: "Administrative access requires signing in." };
   }
-  const store = await getDemoStore();
   const email = role === "clinic" ? "owner@dental7.demo" : "sara.ahmed@clinova.demo";
-  const user = store.users.find((u) => u.email === email);
-  if (!user) return { success: false, error: "Demonstration preview is unavailable." };
-  await setSession({
-    ...user,
-    activeDashboard: role === "clinic" ? "clinic" : "practitioner",
-  });
-  redirect(role === "clinic" ? "/dashboard/clinic" : "/dashboard/practitioner");
+  redirect(`/login?email=${encodeURIComponent(email)}`);
 }
 
 export async function resetDemoAction(): Promise<void> {

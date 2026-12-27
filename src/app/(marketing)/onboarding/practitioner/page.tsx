@@ -12,7 +12,7 @@ export default async function PractitionerOnboardingPage() {
       <div className="container-page py-16">
         <h1 className="section-heading">Sign In To Continue Onboarding</h1>
         <p className="prose-muted mt-3 max-w-xl">
-          Practitioner onboarding saves to your account. Use Explore as a Practitioner on the login page to try the demonstration workflow.
+          Practitioner onboarding saves to your account. Sign in as the demonstration practitioner on the login page to try the demonstration workflow.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
           <Button asChild>

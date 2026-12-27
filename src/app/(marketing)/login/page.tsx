@@ -7,8 +7,14 @@ import { isDemoMode } from "@/lib/config";
 
 export const metadata = { title: "Log In" };
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ email?: string }>;
+}) {
   const demo = isDemoMode();
+  const params = await searchParams;
+  const email = typeof params.email === "string" && params.email.includes("@") ? params.email.slice(0, 120) : "";
 
   return (
     <div className="container-page flex justify-center py-16 md:py-24">
@@ -23,7 +29,7 @@ export default function LoginPage() {
             action={loginAction}
             submitLabel="Log in"
             fields={[
-              { name: "email", label: "Email", type: "email", placeholder: "you@clinic.com" },
+              { name: "email", label: "Email", type: "email", placeholder: "you@clinic.com", defaultValue: email },
               { name: "password", label: "Password", type: "password" },
             ]}
             footer={
