@@ -117,7 +117,7 @@ export function buildFinancialPdf(report: FinancialReport): Blob {
       `(${pdfSafe(chart.title)}) Tj`,
       "0 -16 Td",
       "/F1 10 Tf",
-      "(Projected figures. Currency values are in PKR. Not historical activity.) Tj",
+      `(${chart.rows.every((row) => /percent/i.test(row.label)) ? "Projected occupancy figures. Not historical activity." : "Projected figures. Currency values are in PKR. Not historical activity."}) Tj`,
       "ET",
     ];
     chart.rows.slice(0, 12).forEach((row, index) => {

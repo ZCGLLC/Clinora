@@ -771,7 +771,7 @@ function ClinicPanel({
             <BarChart title="Occupancy Vs Revenue" rows={occupancyRows} highlight={`${input.multiSpace ? Math.round(result.occupancyPercent) : input.occupancyPercent}%`} scalable />
             <BarChart title="Gross Vs Net Revenue" rows={[{ label: "Gross monthly revenue", value: result.grossMonthlyRevenue }, { label: "Net monthly contribution", value: result.netMonthlyContribution }]} scalable />
             <LineChart title="Monthly And Annual Revenue Projection" points={cumulative} scalable />
-            <BarChart title="Break-Even Occupancy" rows={[{ label: "Current occupancy %", value: result.occupancyPercent }, { label: "Break-even occupancy %", value: result.breakEvenOccupancy ?? 0 }]} />
+            <BarChart title="Break-Even Occupancy" rows={[{ label: "Current occupancy percent", value: result.occupancyPercent }, { label: "Break-even occupancy percent", value: result.breakEvenOccupancy ?? 0 }]} />
             <BreakdownChart
               title="Revenue Breakdown"
               rows={[
