@@ -39,6 +39,10 @@ describe("clinic revenue", () => {
     const net = calculateClinic(input);
     expect(net?.commission).toBe(22500);
     expect(net?.netMonthlyContribution).toBe(427500);
+    expect(net?.availableHours).toBe(300);
+    expect(net?.bookedHours).toBe(150);
+    expect(net?.unbookedHours).toBe(150);
+    expect(net?.annualNetContribution).toBe(5130000);
   });
 
   it("matches the clinic owner expense case", () => {
@@ -142,6 +146,9 @@ describe("practitioner earnings", () => {
     expect(result?.serviceFee).toBe(12000);
     expect(result?.netMonthlyEarnings).toBe(488000);
     expect(result?.annualEarnings).toBe(5856000);
+    const higher = calculatePractitioner({ ...defaultPractitionerInput(), revenuePerPatient: 9000 });
+    expect(higher?.netMonthlyEarnings).toBe(588000);
+    expect(higher?.serviceFee).toBe(12000);
     expect(result?.breakEvenMonthlyPatients).toBe(35);
     expect(result?.earningsMargin).toBe(61);
   });
@@ -272,6 +279,10 @@ describe("employment, ownership, and visiting", () => {
     expect(withFee?.monthlyPlatformFee).toBe(3750);
     expect(withFee?.monthlyExpenses).toBe(7500);
     expect(withFee?.monthlyNet).toBe(63750);
+    expect(withFee?.annualNet).toBe(765000);
+    expect(withFee?.expensesPerAssignment).toBe(1500);
+    expect((withFee?.expensesPerAssignment || 0) + (withFee!.monthlyPlatformFee / 5)).toBe(2250);
+    expect(withFee?.netPerAssignment).toBe(12750);
   });
 
   it("uses one employment target after extra rental time", () => {

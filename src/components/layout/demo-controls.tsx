@@ -9,12 +9,14 @@ export function DemoControls({ role, signedIn }: { role?: "practitioner" | "clin
   return (
     <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
       {role ? (
-        <a
-          className="underline decoration-white/40 underline-offset-2 hover:decoration-white"
-          href={other === "clinic" ? "/login?email=owner%40dental7.demo" : "/login?email=sara.ahmed%40clinova.demo"}
-        >
-          Switch Demo Role
-        </a>
+        <>
+          <a className="underline decoration-white/40 underline-offset-2 hover:decoration-white" href={`/demo/enter?role=${other}`}>
+            Switch Demo Role
+          </a>
+          <a className="underline decoration-white/40 underline-offset-2 hover:decoration-white" href="/demo/exit">
+            Exit demo
+          </a>
+        </>
       ) : null}
       {signedIn ? (
         confirm ? (

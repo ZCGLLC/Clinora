@@ -4,6 +4,7 @@ import { practitionerNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { WEEKDAYS } from "@/lib/demo/constants";
+import { PractitionerDayForm } from "@/components/dashboard/practitioner-day-form";
 
 export default async function Page() {
   const session = await getSession();
@@ -31,6 +32,7 @@ export default async function Page() {
                     {slots.map((slot) => <li key={`${slot.start}-${slot.end}`}>{slot.start} – {slot.end}</li>)}
                   </ul>
                 )}
+                <PractitionerDayForm day={day} start={slots[0]?.start || "09:00"} end={slots[0]?.end || "17:00"} />
               </section>
             );
           })}

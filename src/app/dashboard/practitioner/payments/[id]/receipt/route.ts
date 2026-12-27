@@ -2,6 +2,7 @@ import { getSession } from "@/lib/auth/session";
 import { getDemoStore } from "@/lib/demo/store";
 import { formatPkrFromPaisa } from "@/lib/money/settlement";
 import { DEMO_MONEY_NOTICE } from "@/lib/deals/types";
+import { formatDateTime } from "@/lib/utils";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   const session = await getSession();
@@ -18,15 +19,19 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     DEMO_MONEY_NOTICE,
     `Transaction: ${deal.id}`,
     `Status: ${deal.status}`,
-    quote ? `Agreed base: ${formatPkrFromPaisa(quote.basePaisa)}` : "No agreed price yet",
-    quote ? `Payer fee: ${formatPkrFromPaisa(quote.payerFeePaisa)}` : "",
-    quote ? `Deposit: ${formatPkrFromPaisa(quote.depositPaisa)}` : "",
-    quote ? `Recipient fee: ${formatPkrFromPaisa(quote.recipientFeePaisa)}` : "",
-    deal.status === "refunded" && quote ? `Refunded: ${formatPkrFromPaisa(deal.settlement?.refundPaisa ?? quote.depositPaisa)}` : "",
-    deal.status === "refunded" ? "Net payout: Rs 0" : quote ? `Net payout: ${formatPkrFromPaisa(quote.payoutPaisa)}` : "",
-    deal.status === "refunded" ? "Clinova fees: Rs 0" : quote ? `Clinova fees: ${formatPkrFromPaisa(quote.platformFeePaisa)}` : "",
-    deal.status === "refunded" && quote ? `Original projected payout: ${formatPkrFromPaisa(quote.payoutPaisa)}` : "",
-    deal.status === "refunded" && quote ? `Original Clinova fees: ${formatPkrFromPaisa(quote.platformFeePaisa)}` : "",
+    `Updated: ${formatDateTime(deal.updatedAt)}`,
+    deal.settlement ? `Returned deposit: ${formatPkrFromPaisa(deal.settlement.refundPaisa)}` : "",
+    deal.settlement ? "Still held: Rs 0" : "",
+    deal.settlement ? `Paid to the recipient: ${formatPkrFromPaisa(deal.settlement.payoutPaisa)}` : quote ? `Projected payout: ${formatPkrFromPaisa(quote.payoutPaisa)}` : "",
+    deal.settlement ? `Clinova fees earned: ${formatPkrFromPaisa(deal.settlement.platformFeePaisa)}` : quote ? `Projected Clinova fees: ${formatPkrFromPaisa(quote.platformFeePaisa)}` : "",
+    quote && !deal.settlement ? `Agreed base: ${formatPkrFromPaisa(quote.basePaisa)}` : "",
+    quote && !deal.settlement ? `Payer fee: ${formatPkrFromPaisa(quote.payerFeePaisa)}` : "",
+    quote && !deal.settlement ? `Deposit: ${formatPkrFromPaisa(quote.depositPaisa)}` : "",
+    quote && !deal.settlement ? `Recipient fee: ${formatPkrFromPaisa(quote.recipientFeePaisa)}` : "",
+    deal.settlement && quote ? "Original agreed terms" : "",
+    deal.settlement && quote ? `Agreed base: ${formatPkrFromPaisa(quote.basePaisa)}` : "",
+    deal.settlement && quote ? `Projected payout: ${formatPkrFromPaisa(quote.payoutPaisa)}` : "",
+    deal.settlement && quote ? `Projected Clinova fees: ${formatPkrFromPaisa(quote.platformFeePaisa)}` : "",
     `Fee policy: ${quote?.feePolicyVersion || "none"}`,
   ].filter(Boolean).join("\n");
   return new Response(body, {

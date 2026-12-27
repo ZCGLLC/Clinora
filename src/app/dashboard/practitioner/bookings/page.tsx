@@ -11,13 +11,14 @@ import { DEAL_STATUS_LABELS, type DealRecord } from "@/lib/deals/types";
 import { formatPkrFromPaisa } from "@/lib/money/settlement";
 import type { Booking } from "@/types";
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ state?: string }> }) {
   const session = await getSession();
   if (!session) redirect("/login");
   if (!session.roles.includes("practitioner") && !session.roles.includes("admin")) redirect("/dashboard");
   const store = await getDemoStore();
   const practitioner = store.practitioners.find((item) => item.userId === session.userId);
-  const bookings = store.bookings.filter((item) => item.practitionerId === practitioner?.id);
+  const state = (await searchParams).state || "";
+  const bookings = store.bookings.filter((item) => item.practitionerId === practitioner?.id && (!state || item.status === state || (state === "funded" && (item.status === "funded" || item.status === "in_progress"))));
   const engagements = (store.engagements || []).filter((item) => item.practitionerId === practitioner?.id);
 
   function bookingCard(booking: Booking) {
@@ -63,6 +64,7 @@ export default async function Page() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Bookings</h1>
           <p className="mt-1 text-sm text-[#64748B]">A rental is confirmed only after the demonstration deposit succeeds.</p>
+          {state ? <p className="mt-2 text-sm">Showing {state} bookings. <Link href="/dashboard/practitioner/bookings" className="text-[#087F78] hover:underline">Clear filter</Link></p> : null}
         </div>
         <section className="space-y-3">
           <h2 className="text-lg font-semibold text-[#102A36]">Upcoming Bookings</h2>

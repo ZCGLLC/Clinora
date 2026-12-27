@@ -32,11 +32,11 @@ export default async function Page() {
         </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            ["Requested bookings", bookings.filter((b) => b.status === "requested").length, "/dashboard/practitioner/bookings"],
-            ["Awaiting deposit", dealCounts.awaitingDeposit, "/dashboard/practitioner/payments"],
-            ["Confirmed bookings", dealCounts.confirmed, "/dashboard/practitioner/bookings"],
-            ["Completed bookings", completedEngagements.length, "/dashboard/practitioner/bookings"],
-            ["Cancelled bookings", bookings.filter((b) => b.status === "cancelled").length, "/dashboard/practitioner/bookings"],
+            ["Requested bookings", bookings.filter((b) => b.status === "requested").length, "/dashboard/practitioner/bookings?state=requested"],
+            ["Awaiting deposit", dealCounts.awaitingDeposit, "/dashboard/practitioner/payments?state=awaiting"],
+            ["Confirmed bookings", dealCounts.confirmed, "/dashboard/practitioner/bookings?state=funded"],
+            ["Completed bookings", completedEngagements.length, "/dashboard/practitioner/bookings?state=completed"],
+            ["Cancelled bookings", bookings.filter((b) => b.status === "cancelled").length, "/dashboard/practitioner/bookings?state=cancelled"],
             ["Pending applications", applications.filter((a) => a.status === "submitted" || a.status === "shortlisted").length, "/dashboard/practitioner/applications"],
             ["Invitations", invitations.length, "/dashboard/practitioner/invitations"],
             ["Saved clinics", savedClinics.length, "/dashboard/practitioner/saved"],

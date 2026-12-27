@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth/session";
 import { bookingsOverlap } from "@/lib/demo/booking-conflicts";
-import { sessionWithinClinicHours } from "@/lib/demo/hours";
+import { dateKeyInKarachi, sessionWithinClinicHours } from "@/lib/demo/hours";
 import { quoteBooking } from "@/lib/demo/pricing";
 import { DEMO_LIMITS } from "@/lib/demo/limits";
 import { getDemoStore, updateDemoStore } from "@/lib/demo/store";
@@ -49,6 +49,9 @@ export async function createBookingRequest(input: {
   if ((input.notes || "").length > DEMO_LIMITS.bookingNotes) {
     return { success: false, error: "Booking notes are too long." };
   }
+  if (isOffPlatformPaymentRequest(input.notes || "")) {
+    return { success: false, error: PAYMENT_REQUEST_BLOCKED };
+  }
 
   const store = await getDemoStore();
   const practitioner = store.practitioners.find((p) => p.userId === session.userId);
@@ -66,7 +69,7 @@ export async function createBookingRequest(input: {
   if (!resource || resource.clinicId !== input.clinicId) {
     return { success: false, error: "Resource not found." };
   }
-  if (!resource.available) {
+  if (!resource.available || resource.archived) {
     return { success: false, error: "This resource is not available for booking." };
   }
 
@@ -75,6 +78,9 @@ export async function createBookingRequest(input: {
   const hoursCheck = sessionWithinClinicHours(clinicForHours, input.startAt, input.endAt);
   if (!hoursCheck.ok) {
     return { success: false, error: hoursCheck.reason };
+  }
+  if (resource.blockedDates?.includes(dateKeyInKarachi(input.startAt))) {
+    return { success: false, error: "This chair or room is blocked on the selected date." };
   }
   if (!practitioner.willingToRentSpace) {
     return { success: false, error: "This demonstration profile is not open to renting clinic space." };
@@ -455,16 +461,78 @@ export async function respondToInvitation(
   if (!practitioner || practitioner.userId !== session.userId) {
     return { success: false, error: "Forbidden" };
   }
+  if (invitation.status !== "sent") {
+    return { success: false, error: "This invitation is no longer open." };
+  }
+  const opportunity = store.opportunities.find((item) => item.id === invitation.opportunityId);
+  if (decision === "accepted") {
+    if (!opportunity || opportunity.status === "closed" || opportunity.status === "filled" || opportunity.status === "reserved") {
+      return { success: false, error: "This invitation can no longer be accepted." };
+    }
+    if (new Date(opportunity.applicationDeadline).getTime() <= marketplaceNow().getTime()) {
+      return { success: false, error: "This invitation has expired." };
+    }
+    const clinic = store.clinics.find((item) => item.id === invitation.clinicId);
+    const eligibility = applicationEligibility({
+      opportunity,
+      practitioner,
+      clinic,
+      applications: store.applications,
+      actorUserId: session.userId,
+    });
+    if (!eligibility.eligible && !eligibility.existingApplicationId) {
+      return { success: false, error: eligibility.reasons[0] || "You are not eligible for this assignment." };
+    }
+  }
 
+  let acceptError: string | undefined;
   await updateDemoStore((s) => {
     const row = s.invitations.find((i) => i.id === invitationId);
-    if (row) {
-      row.status = decision;
-      row.updatedAt = new Date().toISOString();
+    if (!row || row.status !== "sent") return;
+    row.status = decision;
+    row.updatedAt = new Date().toISOString();
+    if (decision !== "accepted" || !opportunity) return;
+    let application = s.applications.find((item) => item.opportunityId === opportunity.id && item.practitionerId === practitioner.id);
+    if (!application) {
+      application = {
+        id: `app-${crypto.randomUUID()}`,
+        opportunityId: opportunity.id,
+        practitionerId: practitioner.id,
+        coverMessage: "Accepted a clinic invitation.",
+        proposedCompensation: opportunity.compensation,
+        status: "accepted",
+        createdAt: row.updatedAt,
+        updatedAt: row.updatedAt,
+      };
+      s.applications.push(application);
+    } else {
+      application.status = "accepted";
+      application.updatedAt = row.updatedAt;
     }
+    const clinic = s.clinics.find((item) => item.id === invitation.clinicId);
+    const created = createDeal(s, {
+      kind: "assignment",
+      clinicId: invitation.clinicId,
+      practitionerId: practitioner.id,
+      opportunityId: opportunity.id,
+      applicationId: application.id,
+      startAt: opportunity.startAt,
+      endAt: opportunity.endAt,
+      basePaisa: Math.round(opportunity.compensation * 100),
+      serviceOrResource: opportunity.title,
+      location: clinic ? `${clinic.area}, ${clinic.city}` : "Pakistan",
+      extras: opportunity.equipmentProvided,
+      terms: "Invitation accepted. Both parties must agree the terms, then the clinic funds the demonstration deposit.",
+      senderUserId: clinic?.ownerUserId || session.userId,
+      now: marketplaceNow(),
+    });
+    if (!created.ok) acceptError = created.error;
   });
+  if (acceptError) return { success: false, error: acceptError };
 
   revalidatePath("/dashboard/practitioner/invitations");
+  revalidatePath("/dashboard/practitioner/messages");
+  revalidatePath("/dashboard/clinic/applicants");
   return { success: true };
 }
 
@@ -570,6 +638,9 @@ export async function invitePractitioner(input: {
   if (isOffPlatformPaymentRequest(input.message)) {
     return { success: false, error: PAYMENT_REQUEST_BLOCKED };
   }
+  if (opportunity.status === "reserved" || opportunity.status === "filled" || opportunity.status === "closed") {
+    return { success: false, error: "This assignment is already reserved, filled, or closed." };
+  }
   if (store.invitations.length >= DEMO_LIMITS.invitationsTotal) {
     return { success: false, error: "This demonstration has reached its invitation limit." };
   }
@@ -649,8 +720,12 @@ export async function reviewApplication(
   if (!application || !clinic || clinic.ownerUserId !== session.userId) {
     return { success: false, error: "Forbidden" };
   }
-  if (decision === "accepted" && opportunity && (opportunity.status === "reserved" || opportunity.status === "filled")) {
-    return { success: false, error: "This assignment is already reserved or filled." };
+  if (opportunity && (opportunity.status === "reserved" || opportunity.status === "filled" || opportunity.status === "closed")) {
+    return { success: false, error: "This assignment is already reserved, filled, or closed." };
+  }
+  const fundedDeal = (store.deals || []).find((deal) => deal.applicationId === application.id && ["funded", "in_progress", "completion_requested", "completed", "released"].includes(deal.status));
+  if (fundedDeal) {
+    return { success: false, error: "This applicant is already confirmed. Open the booking or payment record instead." };
   }
   let reviewError: string | undefined;
   await updateDemoStore((s) => {
@@ -717,6 +792,9 @@ export async function createClinicResource(input: {
   if (!Number.isFinite(input.hourlyPrice) || input.hourlyPrice <= 0) {
     return { success: false, error: "Enter an hourly price greater than zero." };
   }
+  if (isOffPlatformPaymentRequest(input.description)) {
+    return { success: false, error: PAYMENT_REQUEST_BLOCKED };
+  }
   if (store.resources.length >= DEMO_LIMITS.resourcesTotal) {
     return { success: false, error: "This demonstration has reached its resource limit." };
   }
@@ -779,5 +857,204 @@ export async function sendMessage(input: {
 
   revalidatePath("/dashboard/practitioner/messages");
   revalidatePath("/dashboard/clinic/messages");
+  return { success: true };
+}
+
+export async function saveClinicHours(clinicId: string, hours: Record<string, string>): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Sign in to edit availability." };
+  const store = await getDemoStore();
+  const clinic = store.clinics.find((item) => item.id === clinicId);
+  if (!clinic || clinic.ownerUserId !== session.userId) return { success: false, error: "You cannot edit this clinic." };
+  const days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+  for (const day of days) {
+    const value = (hours[day] || "").trim();
+    if (!value) return { success: false, error: `Enter hours or Closed for ${day}.` };
+    if (value !== "Closed" && !value.split(",").every((part) => /^\d{2}:\d{2}-\d{2}:\d{2}$/.test(part.trim()))) {
+      return { success: false, error: `Use HH:MM-HH:MM, a comma-separated lunch break, or Closed for ${day}.` };
+    }
+  }
+  const funded = store.bookings.filter((booking) => booking.clinicId === clinicId && ["funded", "in_progress"].includes(booking.status));
+  const nextClinic = { ...clinic, operatingHours: Object.fromEntries(days.map((day) => [day, hours[day].trim()])) };
+  for (const booking of funded) {
+    if (!sessionWithinClinicHours(nextClinic, booking.startAt, booking.endAt)) {
+      return { success: false, error: "Those hours would close a funded booking. Change the booking first." };
+    }
+  }
+  await updateDemoStore((current) => {
+    const row = current.clinics.find((item) => item.id === clinicId);
+    if (row) row.operatingHours = nextClinic.operatingHours;
+  });
+  revalidatePath("/dashboard/clinic/availability");
+  revalidatePath(`/clinics/${clinic.slug}`);
+  return { success: true };
+}
+
+export async function setClinicPublished(clinicId: string, published: boolean): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Sign in to update the listing." };
+  const store = await getDemoStore();
+  const clinic = store.clinics.find((item) => item.id === clinicId);
+  if (!clinic || clinic.ownerUserId !== session.userId) return { success: false, error: "You cannot edit this listing." };
+  if (published && clinic.verificationStatus !== "verified") {
+    return { success: false, error: "This clinic must be verified before the listing can be published." };
+  }
+  if (published && clinic.archived) {
+    return { success: false, error: "Restore the listing before publishing it." };
+  }
+  await updateDemoStore((current) => {
+    const row = current.clinics.find((item) => item.id === clinicId);
+    if (row) row.published = published;
+  });
+  revalidatePath("/dashboard/clinic/listings");
+  revalidatePath("/clinics");
+  return { success: true };
+}
+
+export async function savePractitionerDay(day: string, start: string, end: string): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Sign in to edit availability." };
+  if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || start >= end) {
+    return { success: false, error: "Enter a start time before the end time." };
+  }
+  const store = await getDemoStore();
+  const practitioner = store.practitioners.find((item) => item.userId === session.userId);
+  if (!practitioner) return { success: false, error: "Practitioner profile required." };
+  const funded = store.bookings.filter((booking) => booking.practitionerId === practitioner.id && ["funded", "in_progress"].includes(booking.status));
+  const nextAvailability = { ...practitioner.availability, [day]: [{ start, end }] };
+  for (const booking of funded) {
+    if (!practitionerAvailableForSession(nextAvailability, booking.startAt, booking.endAt)) {
+      return { success: false, error: "Those hours would leave a funded booking outside your availability. Change the booking first." };
+    }
+  }
+  await updateDemoStore((current) => {
+    const row = current.practitioners.find((item) => item.userId === session.userId);
+    if (!row) return;
+    const key = day as keyof typeof row.availability;
+    row.availability[key] = [{ start, end }];
+  });
+  revalidatePath("/dashboard/practitioner/availability");
+  return { success: true };
+}
+
+export async function saveClinicClosure(clinicId: string, date: string, closed: boolean): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Sign in to edit availability." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { success: false, error: "Choose a calendar date." };
+  const store = await getDemoStore();
+  const clinic = store.clinics.find((item) => item.id === clinicId);
+  if (!clinic || clinic.ownerUserId !== session.userId) return { success: false, error: "You cannot edit this clinic." };
+  if (closed) {
+    const conflict = store.bookings.find((booking) => booking.clinicId === clinicId && ["funded", "in_progress"].includes(booking.status) && dateKeyInKarachi(booking.startAt) === date);
+    if (conflict) return { success: false, error: "A funded booking is on that date. Open the booking before closing the clinic." };
+  }
+  await updateDemoStore((current) => {
+    const row = current.clinics.find((item) => item.id === clinicId);
+    if (!row) return;
+    const closures = new Set(row.closures || []);
+    if (closed) closures.add(date);
+    else closures.delete(date);
+    row.closures = [...closures];
+  });
+  revalidatePath("/dashboard/clinic/availability");
+  return { success: true };
+}
+
+export async function saveResourceBlock(resourceId: string, date: string, blocked: boolean): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Sign in to edit availability." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { success: false, error: "Choose a calendar date." };
+  const store = await getDemoStore();
+  const resource = store.resources.find((item) => item.id === resourceId);
+  const clinic = store.clinics.find((item) => item.id === resource?.clinicId);
+  if (!resource || !clinic || clinic.ownerUserId !== session.userId) return { success: false, error: "You cannot edit this resource." };
+  if (blocked) {
+    const conflict = store.bookings.find((booking) => booking.resourceId === resourceId && ["funded", "in_progress"].includes(booking.status) && dateKeyInKarachi(booking.startAt) === date);
+    if (conflict) return { success: false, error: "A funded booking uses this resource on that date." };
+  }
+  await updateDemoStore((current) => {
+    const row = current.resources.find((item) => item.id === resourceId);
+    if (!row) return;
+    const dates = new Set(row.blockedDates || []);
+    if (blocked) dates.add(date);
+    else dates.delete(date);
+    row.blockedDates = [...dates];
+  });
+  revalidatePath("/dashboard/clinic/availability");
+  return { success: true };
+}
+
+export async function updateClinicResource(input: { resourceId: string; hourlyPrice: number; available?: boolean; archived?: boolean }): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Sign in to edit the resource." };
+  if (!Number.isFinite(input.hourlyPrice) || input.hourlyPrice <= 0) return { success: false, error: "Enter an hourly price greater than zero." };
+  const store = await getDemoStore();
+  const resource = store.resources.find((item) => item.id === input.resourceId);
+  const clinic = store.clinics.find((item) => item.id === resource?.clinicId);
+  if (!resource || !clinic || clinic.ownerUserId !== session.userId) return { success: false, error: "You cannot edit this resource." };
+  await updateDemoStore((current) => {
+    const row = current.resources.find((item) => item.id === input.resourceId);
+    if (!row) return;
+    row.hourlyPrice = input.hourlyPrice;
+    if (input.available !== undefined) row.available = input.available;
+    if (input.archived !== undefined) {
+      row.archived = input.archived;
+      if (input.archived) row.available = false;
+    }
+  });
+  revalidatePath("/dashboard/clinic/resources");
+  revalidatePath(`/clinics/${clinic.slug}`);
+  return { success: true };
+}
+
+export async function closeOpportunity(opportunityId: string): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Sign in to close the opening." };
+  const store = await getDemoStore();
+  const opportunity = store.opportunities.find((item) => item.id === opportunityId);
+  const clinic = store.clinics.find((item) => item.id === opportunity?.clinicId);
+  if (!opportunity || !clinic || clinic.ownerUserId !== session.userId) return { success: false, error: "You cannot close this opening." };
+  if (opportunity.status === "filled" || opportunity.status === "reserved") {
+    return { success: false, error: "A reserved or filled opening stays in history and cannot be closed from here." };
+  }
+  await updateDemoStore((current) => {
+    const row = current.opportunities.find((item) => item.id === opportunityId);
+    if (row) {
+      row.status = "closed";
+      row.updatedAt = new Date().toISOString();
+    }
+  });
+  revalidatePath("/dashboard/clinic/opportunities");
+  revalidatePath("/opportunities");
+  return { success: true };
+}
+
+export async function markNotificationsRead(): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Sign in to update notifications." };
+  await updateDemoStore((store) => {
+    for (const item of store.notifications) {
+      if (item.userId === session.userId) item.read = true;
+    }
+  });
+  revalidatePath("/dashboard/clinic/notifications");
+  revalidatePath("/dashboard/practitioner/notifications");
+  return { success: true };
+}
+
+export async function saveAccountSettings(input: { preferredName: string; notifyByEmail: boolean }): Promise<ActionResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Sign in to save settings." };
+  const preferredName = input.preferredName.trim().slice(0, 80);
+  if (!preferredName) return { success: false, error: "Enter a preferred name." };
+  await updateDemoStore((store) => {
+    const user = store.users.find((item) => item.id === session.userId);
+    if (!user) return;
+    user.preferredName = preferredName;
+    user.notifyByEmail = input.notifyByEmail;
+    user.updatedAt = new Date().toISOString();
+  });
+  revalidatePath("/dashboard/clinic/settings");
+  revalidatePath("/dashboard/practitioner/settings");
   return { success: true };
 }

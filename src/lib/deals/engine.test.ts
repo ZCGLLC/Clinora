@@ -302,6 +302,10 @@ describe("deal lifecycle", () => {
     expect(data.deals![0].status).toBe("funded");
     expect(data.deals![0].settled).toBe(false);
     expect(cancelDeal(data, { dealId: deal.id, actorUserId: "user-prac-1", decision: "approve", idempotencyKey: "self-approve", now: NOW }).ok).toBe(false);
+    expect(cancelDeal(data, { dealId: deal.id, actorUserId: "user-prac-1", decision: "withdraw", idempotencyKey: "withdraw-1", now: NOW }).ok).toBe(true);
+    expect(data.messages.some((message) => message.body === "Cancellation request withdrawn. The booking remains confirmed.")).toBe(true);
+    expect(data.notifications.some((item) => item.title === "Cancellation request withdrawn")).toBe(true);
+    expect(cancelDeal(data, { dealId: deal.id, actorUserId: "user-prac-1", decision: "request", idempotencyKey: "cancel-request-2", now: NOW }).ok).toBe(true);
     expect(cancelDeal(data, { dealId: deal.id, actorUserId: "user-clinic-1", decision: "approve", idempotencyKey: "other-approve", now: NOW }).ok).toBe(true);
     expect(data.deals![0].status).toBe("refunded");
     expect(data.deals![0].settlement).toEqual({ earnedBasePaisa: 0, refundPaisa: 2_625_000, payoutPaisa: 0, platformFeePaisa: 0 });

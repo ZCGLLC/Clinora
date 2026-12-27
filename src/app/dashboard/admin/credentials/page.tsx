@@ -18,7 +18,7 @@ export default async function Page() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-[#102A36]">Credential Review</h1>
-          <p className="mt-1 text-sm text-[#64748B]">Demonstration review of submitted qualifications. Private files are not displayed.</p>
+          <p className="mt-1 text-sm text-[#64748B]">Demonstration review of submitted qualifications. Private files open only for the reviewer.</p>
         </div>
         <div className="space-y-4">
           {queue.slice(0, 12).map((practitioner) => (
@@ -35,6 +35,14 @@ export default async function Page() {
                   <p className="mt-2 text-sm text-[#64748B]">
                     Reviewer notes: {store.verificationDecisions.find((d) => d.entityId === practitioner.id)?.notes || "No decision recorded yet."}
                   </p>
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {(store.privateFiles || []).filter((file) => file.entityId === practitioner.id).map((file) => (
+                      <li key={file.id}>
+                        <a href={`/private-files/${file.id}`} className="text-[#087F78] hover:underline">{file.fileName}</a>
+                        <span className="text-[#64748B]"> · {(file.extracted?.flags || []).join(" ") || "No extraction flags"}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
                 <PractitionerReviewButtons practitionerId={practitioner.id} />
               </div>

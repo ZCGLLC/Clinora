@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { setSession, getSession } from "@/lib/auth/session";
 import { isDemoMode } from "@/lib/config";
+import { createDemoWorkspace, demoWorkspaceCookie, getDemoStore, isDemoWorkspaceId } from "@/lib/demo/store";
 
 function sameHostRedirect(request: Request, path: string) {
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
@@ -14,11 +17,35 @@ export async function GET(request: Request) {
   }
   const url = new URL(request.url);
   const role = url.searchParams.get("role");
-  if (role === "clinic") {
-    return sameHostRedirect(request, "/login?email=owner%40dental7.demo");
+  if (role !== "practitioner" && role !== "clinic") {
+    return sameHostRedirect(request, "/login");
   }
-  if (role === "practitioner") {
-    return sameHostRedirect(request, "/login?email=sara.ahmed%40clinova.demo");
+
+  const session = await getSession();
+  if (session) {
+    const store = await getDemoStore();
+    const actor = store.users.find((user) => user.id === session.userId);
+    if (actor && actor.isDemo === false) {
+      return sameHostRedirect(request, session.activeDashboard === "clinic" ? "/dashboard/clinic" : "/dashboard/practitioner");
+    }
   }
-  return sameHostRedirect(request, "/login");
+
+  const jar = await cookies();
+  let workspace = jar.get(demoWorkspaceCookie)?.value || "";
+  if (!isDemoWorkspaceId(workspace)) {
+    workspace = await createDemoWorkspace();
+    jar.set(demoWorkspaceCookie, workspace, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7 });
+  }
+
+  const store = await getDemoStore();
+  const email = role === "clinic" ? "owner@dental7.demo" : "sara.ahmed@clinova.demo";
+  const user = store.users.find((item) => item.email === email && item.isDemo);
+  if (!user) {
+    return sameHostRedirect(request, "/login");
+  }
+  await setSession({
+    ...user,
+    activeDashboard: role === "clinic" ? "clinic" : "practitioner",
+  });
+  return sameHostRedirect(request, role === "clinic" ? "/dashboard/clinic" : "/dashboard/practitioner");
 }

@@ -61,8 +61,8 @@ export function PaymentsPanel({
             <p className="font-medium text-[#102A36]">{deal.kind === "rental" ? "Space rental" : "Visiting assignment"}</p>
             <p className="text-sm text-[#64748B]">
               {DEAL_STATUS_LABELS[deal.status]}
-              {deal.status === "refunded" && deal.quote
-                ? ` · Returned ${formatPkrFromPaisa(deal.settlement?.refundPaisa ?? deal.quote.depositPaisa)} · Payout Rs 0 · Fees Rs 0`
+              {deal.settlement
+                ? ` · Returned ${formatPkrFromPaisa(deal.settlement.refundPaisa)} · Paid out ${formatPkrFromPaisa(deal.settlement.payoutPaisa)} · Fees ${formatPkrFromPaisa(deal.settlement.platformFeePaisa)}`
                 : deal.quote
                   ? ` · Deposit ${formatPkrFromPaisa(deal.quote.depositPaisa)} · Payout ${formatPkrFromPaisa(deal.quote.payoutPaisa)}`
                   : ""}

@@ -66,6 +66,8 @@ export interface UserAccount {
   email: string;
   passwordHash: string;
   fullName: string;
+  preferredName?: string;
+  notifyByEmail?: boolean;
   phone?: string;
   emailVerified: boolean;
   roles: UserRole[];
@@ -202,6 +204,8 @@ export interface Clinic {
   latitude: number;
   longitude: number;
   operatingHours: Record<string, string>;
+  closures?: string[];
+  archived?: boolean;
   contactPhone: string;
   contactEmail: string;
   photos: ClinicPhoto[];
@@ -248,6 +252,8 @@ export interface ClinicResource {
   photoUrl?: string;
   availableHours?: string;
   additionalCharges?: { label: string; amount: number }[];
+  blockedDates?: string[];
+  archived?: boolean;
 }
 
 export type PublicBookingSlot = Pick<Booking, "resourceId" | "startAt" | "endAt" | "status">;
@@ -417,6 +423,24 @@ export interface Dispute {
   createdAt: string;
 }
 
+export interface PrivateEvidenceFile {
+  id: string;
+  ownerUserId: string;
+  entityType: "practitioner" | "clinic";
+  entityId: string;
+  fileName: string;
+  mimeType: string;
+  contentBase64: string;
+  extracted?: {
+    name?: string;
+    issuer?: string;
+    registrationId?: string;
+    expiresOn?: string;
+    flags: string[];
+  };
+  createdAt: string;
+}
+
 export interface DemoStore {
   schemaVersion?: number;
   engagements?: import("@/lib/reputation/types").MarketplaceEngagement[];
@@ -443,6 +467,7 @@ export interface DemoStore {
   passwordResetTokens: { email: string; token: string; expiresAt: string }[];
   emailVerificationTokens?: { email: string; token: string; expiresAt: string }[];
   localMail?: { id: string; email: string; subject: string; body: string; href: string; createdAt: string }[];
+  privateFiles?: PrivateEvidenceFile[];
   complaints?: Complaint[];
   disputes?: Dispute[];
   deals?: import("@/lib/deals/types").DealRecord[];

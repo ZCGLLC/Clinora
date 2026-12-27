@@ -329,9 +329,9 @@ export function MessageInbox({
             {visibleWarnings.map((item) => <p key={item}>{item}</p>)}
             <p className="mt-2">{OFF_PLATFORM_GUIDANCE}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button type="button" variant="outline" onClick={() => { setWarning([]); setBody(""); }}>Edit message</Button>
+              <Button type="button" variant="outline" onClick={() => setWarning([])}>Edit message</Button>
               {paymentBlocked || warning.includes(PAYMENT_REQUEST_BLOCKED) ? (
-                <Button type="button" onClick={() => { setWarning([]); setBody(""); document.getElementById("clinova-offer-amount")?.focus(); }}>Make an offer</Button>
+                <Button type="button" onClick={() => { setWarning([]); document.getElementById("clinova-offer-amount")?.focus(); }}>Make an offer</Button>
               ) : (
                 <Button type="button" onClick={() => void submit(true)}>Send anyway</Button>
               )}

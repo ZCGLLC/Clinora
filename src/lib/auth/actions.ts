@@ -44,6 +44,9 @@ export async function loginAction(
     return { success: false, error: "Too many sign-in attempts. Please wait and try again." };
   }
 
+  const { cookies } = await import("next/headers");
+  (await cookies()).delete("clinova_demo_ws");
+
   const store = await getDemoStore();
   const user = store.users.find((u) => u.email === parsed.data.email);
   if (!user || user.suspended) {
@@ -88,6 +91,9 @@ export async function registerAction(
     };
   }
 
+  const { cookies: registerCookies } = await import("next/headers");
+  (await registerCookies()).delete("clinova_demo_ws");
+
   const currentUsers = (await getDemoStore()).users;
   const existing = currentUsers.find(
     (u) => u.email === parsed.data.email,
@@ -114,7 +120,7 @@ export async function registerAction(
       passwordHash,
       fullName: parsed.data.fullName,
       phone: parsed.data.phone,
-      emailVerified: true,
+      emailVerified: false,
       roles,
       activeDashboard,
       createdAt: now,
@@ -146,11 +152,27 @@ export async function registerAction(
     });
   });
 
-  const store = await getDemoStore();
-  const user = store.users.find((item) => item.id === id);
-  if (!user) return { success: false, error: "The account could not be created." };
-  await setSession(user);
-  redirect(parsed.data.role === "clinic_owner" ? "/onboarding/clinic" : "/onboarding/practitioner");
+  const token = crypto.randomUUID();
+  const href = `/verify-email?email=${encodeURIComponent(parsed.data.email)}&token=${encodeURIComponent(token)}`;
+  await updateDemoStore((store) => {
+    store.emailVerificationTokens = [
+      ...(store.emailVerificationTokens ?? []).filter((item) => item.email !== parsed.data.email),
+      { email: parsed.data.email, token, expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24).toISOString() },
+    ];
+    store.localMail = [
+      ...(store.localMail ?? []),
+      {
+        id: `mail-${crypto.randomUUID()}`,
+        email: parsed.data.email,
+        subject: "Verify your Clinova email",
+        body: "Open the verification link to activate this account.",
+        href,
+        createdAt: now,
+      },
+    ].slice(-40);
+  });
+  (await registerCookies()).set("clinova_mail_preview", href, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 30 });
+  redirect(`/verify-email?email=${encodeURIComponent(parsed.data.email)}`);
 }
 
 export async function verifyEmailAction(
@@ -178,6 +200,31 @@ export async function verifyEmailAction(
   redirect(verified.activeDashboard === "clinic" ? "/onboarding/clinic" : "/onboarding/practitioner");
 }
 
+export async function changePasswordAction(
+  _prev: AuthResult | null,
+  formData: FormData,
+): Promise<AuthResult> {
+  const session = await getSession();
+  if (!session) return { success: false, error: "Sign in to change your password." };
+  const currentPassword = String(formData.get("currentPassword") || "");
+  const nextPassword = String(formData.get("nextPassword") || "");
+  if (nextPassword.length < 8) return { success: false, error: "Use a new password of at least 8 characters." };
+  const store = await getDemoStore();
+  const user = store.users.find((item) => item.id === session.userId);
+  if (!user || user.isDemo) return { success: false, error: "Demo personas keep the demonstration sign-in. Register a Clinova account to set your own password." };
+  const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!valid) return { success: false, error: "Current password is incorrect." };
+  const passwordHash = await bcrypt.hash(nextPassword, 10);
+  await updateDemoStore((current) => {
+    const row = current.users.find((item) => item.id === session.userId);
+    if (row) {
+      row.passwordHash = passwordHash;
+      row.updatedAt = new Date().toISOString();
+    }
+  });
+  return { success: true, message: "Password updated." };
+}
+
 export async function logoutAction(): Promise<void> {
   await clearSession();
   redirect("/");
@@ -192,8 +239,7 @@ export async function exploreDemoAction(
   if (role !== "practitioner" && role !== "clinic") {
     return { success: false, error: "Administrative access requires signing in." };
   }
-  const email = role === "clinic" ? "owner@dental7.demo" : "sara.ahmed@clinova.demo";
-  redirect(`/login?email=${encodeURIComponent(email)}`);
+  redirect(role === "clinic" ? "/demo/enter?role=clinic" : "/demo/enter?role=practitioner");
 }
 
 export async function resetDemoAction(): Promise<void> {
@@ -258,16 +304,33 @@ export async function requestPasswordResetAction(
     };
   }
 
-  await updateDemoStore((store) => {
-    store.passwordResetTokens = store.passwordResetTokens.filter((token) => token.email !== email).slice(-40);
-    store.localMail = (store.localMail ?? []).filter((item) => item.email !== email);
-  });
-  const { cookies } = await import("next/headers");
-  (await cookies()).delete("clinova_mail_preview");
+  const store = await getDemoStore();
+  const user = store.users.find((item) => item.email === email);
+  if (user) {
+    const token = crypto.randomUUID();
+    const href = `/reset-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
+    await updateDemoStore((current) => {
+      current.passwordResetTokens = [
+        ...current.passwordResetTokens.filter((item) => item.email !== email),
+        { email, token, expiresAt: new Date(Date.now() + 1000 * 60 * 30).toISOString() },
+      ].slice(-40);
+      current.localMail = [
+        ...(current.localMail ?? []),
+        {
+          id: `mail-${crypto.randomUUID()}`,
+          email,
+          subject: "Reset your Clinova password",
+          body: "Open the reset link to choose a new password.",
+          href,
+          createdAt: new Date().toISOString(),
+        },
+      ].slice(-40);
+    });
+  }
 
   return {
     success: true,
-    message: "If an account exists for that email, reset instructions would be sent when email delivery is configured. No reset link is shown on this page.",
+    message: "If an account exists for that email, a reset message was placed in the local mail capture. This page does not display the reset link.",
   };
 }
 

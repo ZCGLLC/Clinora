@@ -2,11 +2,17 @@ import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { practitionerNav } from "@/components/dashboard/nav-items";
 import { getSession } from "@/lib/auth/session";
+import { AuthForm } from "@/components/auth/auth-form";
+import { changePasswordAction } from "@/lib/auth/actions";
+import { getDemoStore } from "@/lib/demo/store";
+import { AccountSettingsForm } from "@/components/dashboard/account-settings-form";
 
 export default async function Page() {
   const session = await getSession();
   if (!session) redirect("/login");
   if (!session.roles.includes("practitioner") && !session.roles.includes("admin")) redirect("/dashboard");
+  const store = await getDemoStore();
+  const user = store.users.find((item) => item.id === session.userId);
   return (
     <DashboardShell session={session} title="Practitioner" items={practitionerNav}>
       <div className="space-y-6">
@@ -18,7 +24,21 @@ export default async function Page() {
           <p className="text-[#102A36]">{session.fullName}</p>
           <p className="mt-1 text-[#64748B]">{session.email}</p>
           <p className="mt-3 text-[#64748B]">Active demonstration role: Practitioner</p>
-          <p className="mt-3 text-[#64748B]">Use Switch Demo Role in the banner to sign in to the clinic owner demonstration. Reset demo restores the fictional records.</p>
+          <p className="mt-3 text-[#64748B]">{user?.isDemo ? "Use Switch Demo Role in the banner to open the clinic owner demonstration. Reset demo restores the fictional records." : "This is your Clinova account. Demo role switching is not available here."}</p>
+          <AccountSettingsForm preferredName={user?.preferredName || session.fullName} notifyByEmail={user?.notifyByEmail !== false} />
+        </section>
+        <section className="rounded-2xl border border-[#E5EAE9] bg-white p-5">
+          <h2 className="font-semibold text-[#102A36]">Change Password</h2>
+          <div className="mt-3">
+            <AuthForm
+              action={changePasswordAction}
+              submitLabel="Update password"
+              fields={[
+                { name: "currentPassword", label: "Current password", type: "password" },
+                { name: "nextPassword", label: "New password", type: "password" },
+              ]}
+            />
+          </div>
         </section>
       </div>
     </DashboardShell>
