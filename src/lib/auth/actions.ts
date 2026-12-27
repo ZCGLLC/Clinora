@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDemoStore, updateDemoStore } from "@/lib/demo/store";
 import { clearSession, getSession, setSession } from "@/lib/auth/session";
+import { adminPasswordMatches } from "@/lib/auth/admin-password";
 import { isDemoMode, localMailCaptureEnabled } from "@/lib/config";
 import { DEMO_LIMITS } from "@/lib/demo/limits";
 import type { ActiveDashboard, UserRole } from "@/types";
@@ -58,7 +59,9 @@ export async function loginAction(
     return { success: false, error: "Invalid email or password." };
   }
 
-  const valid = await bcrypt.compare(parsed.data.password, user.passwordHash);
+  const valid = user.roles.includes("admin")
+    ? adminPasswordMatches(parsed.data.password)
+    : await bcrypt.compare(parsed.data.password, user.passwordHash);
   if (!valid) {
     await recordLoginFailure(parsed.data.email);
     return { success: false, error: "Invalid email or password." };
@@ -200,7 +203,7 @@ export async function verifyEmailAction(
     current.emailVerificationTokens = (current.emailVerificationTokens ?? []).filter((item) => !(item.email === email && item.token === token));
   });
   const verified = (await getDemoStore()).users.find((item) => item.email === email);
-  if (!verified || verified.suspended) return { success: false, error: "Account not found." };
+  if (!verified || verified.suspended || verified.roles.includes("admin")) return { success: false, error: "Account not found." };
   const { cookies } = await import("next/headers");
   (await cookies()).delete("clinova_mail_preview");
   await setSession(verified);
@@ -218,6 +221,7 @@ export async function changePasswordAction(
   if (nextPassword.length < 8) return { success: false, error: "Use a new password of at least 8 characters." };
   const store = await getDemoStore();
   const user = store.users.find((item) => item.id === session.userId);
+  if (user?.roles.includes("admin")) return { success: false, error: "Change the administrator password in the deployment settings." };
   if (!user || user.isDemo) return { success: false, error: "Demo personas keep the demonstration sign-in. Register a Clinova account to set your own password." };
   const valid = await bcrypt.compare(currentPassword, user.passwordHash);
   if (!valid) return { success: false, error: "Current password is incorrect." };
@@ -255,7 +259,7 @@ export async function resetDemoAction(): Promise<void> {
   if (!session) redirect("/login");
   const store = await getDemoStore();
   const actor = store.users.find((user) => user.id === session.userId);
-  if (!actor?.isDemo) {
+  if (!actor?.isDemo || actor.roles.includes("admin")) {
     redirect("/dashboard");
   }
   const { resetDemoStore } = await import("@/lib/demo/store");
@@ -320,7 +324,7 @@ export async function requestPasswordResetAction(
   await leaveDemoWorkspace();
   const store = await getDemoStore();
   const user = store.users.find((item) => item.email === email);
-  if (user && !user.isDemo && !user.suspended) {
+  if (user && !user.isDemo && !user.suspended && !user.roles.includes("admin")) {
     const token = crypto.randomUUID();
     const href = `/reset-password?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
     await updateDemoStore((current) => {

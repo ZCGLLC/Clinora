@@ -19,7 +19,7 @@ export async function DemoBanner() {
           : "Signed-in Clinova account. Payments in this preview are simulated. Demo only. No real money moves and no messages leave this demo."}{" "}
         Build {BUILD_ID}.
       </span>
-      <DemoControls role={role} signedIn={demoAccount} />
+      <DemoControls role={role} signedIn={demoAccount && !session?.roles.includes("admin")} />
     </div>
   );
 }

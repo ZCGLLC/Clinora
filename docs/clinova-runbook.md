@@ -21,7 +21,7 @@ Without `DATABASE_URL`, records stay in `.pglite`. Restarting `next start` keeps
 - `/demo/enter?role=practitioner` and `/demo/enter?role=clinic` open an isolated fictional workspace. They do not ask for a password.
 - Switch Demo Role keeps that workspace. Exit demo returns to the public site.
 - A signed-in Clinova account is not switched into a demo persona.
-- Admin access requires signing in. Demo entry does not open admin controls.
+- Admin access requires signing in as `admin@clinova.demo` with the separate `ADMIN_PASSWORD`. Demo entry does not open admin controls.
 - The demonstration password is not published here.
 
 ## Registered accounts

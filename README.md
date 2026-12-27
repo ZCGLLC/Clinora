@@ -60,7 +60,7 @@ All demonstration data is fictional and clearly labeled. Demonstration mode neve
 2. Review booking requests, opportunities, and applicants.
 
 ### Administrator
-1. Sign in with the administrative account created for this deployment.
+1. Set `ADMIN_PASSWORD` (12 to 72 characters, different from `CLINOVA_DEMO_PASSWORD`) and sign in as `admin@clinova.demo`.
 2. Review verification queues and approve or request more information.
 
 ### New registration
@@ -78,7 +78,7 @@ Login and registration check the password stored for each account. Setting `CLIN
 
 ## Create an administrative account securely
 
-Create the administrative account in the app database and give it the `admin` role. Users cannot self-assign admin privileges.
+Administrator sign-in uses `ADMIN_PASSWORD`. It is off when that value is unset or matches the demonstration password. Users cannot self-assign admin privileges.
 
 ---
 
