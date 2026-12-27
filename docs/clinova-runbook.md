@@ -27,11 +27,10 @@ Demo reset is available only to demonstration accounts. Registered accounts are 
 
 1. Open `/register?role=clinic` or `/register?role=practitioner`.
 2. Create the account.
-3. Open the local email capture link on `/verify-email`.
-4. Finish onboarding.
-5. Sign out and sign back in at `/login`.
+3. Finish onboarding.
+4. Sign out and sign back in at `/login`.
 
-No email leaves the app. The capture link is shown only to the browser that just registered or requested a reset.
+Password reset links are not displayed in the app. Email delivery is not configured on this preview.
 
 ## Simulated payment and refund
 
