@@ -262,7 +262,8 @@ function makeUsers(): UserAccount[] {
     {
       id: "user-admin",
       email: "admin@clinova.demo",
-      passwordHash,
+      // Administrator sign-in checks ADMIN_PASSWORD and never uses this stored hash.
+      passwordHash: bcrypt.hashSync(randomBytes(32).toString("hex"), 10),
       fullName: "Clinova Admin",
       phone: "+92 300 0000001",
       emailVerified: true,
